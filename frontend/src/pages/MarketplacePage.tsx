@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "@/api/client";
+import { api } from "@/api/client";
 import { useTranslation } from "react-i18next";
 import {
   ShoppingBag, Package, CheckCircle2, XCircle, AlertCircle,
@@ -89,25 +89,25 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
 
   const qStats = useQuery<Stats>({
     queryKey: ["marketplace-stats", tenantId],
-    queryFn: () => apiFetch("/api/v1/marketplace/stats"),
+    queryFn: () => api.get("/api/v1/marketplace/stats"),
     refetchInterval: 30_000,
   });
 
   const qCatalog = useQuery<Integration[]>({
     queryKey: ["marketplace-catalog", tenantId],
-    queryFn: () => apiFetch("/api/v1/marketplace"),
+    queryFn: () => api.get("/api/v1/marketplace"),
   });
 
   const qInstalled = useQuery<TenantIntegration[]>({
     queryKey: ["marketplace-installed", tenantId],
-    queryFn: () => apiFetch("/api/v1/marketplace/installed"),
+    queryFn: () => api.get("/api/v1/marketplace/installed"),
   });
 
   const installedIds = new Set((qInstalled.data ?? []).map((i) => i.integration_id));
 
   const mutInstall = useMutation({
     mutationFn: (integrationId: string) =>
-      apiFetch(`/api/v1/marketplace/${integrationId}/install`, { method: "POST", body: { config: {} } }),
+      api.post(`/api/v1/marketplace/${integrationId}/install`, { config: {} }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["marketplace-installed", tenantId] });
       qc.invalidateQueries({ queryKey: ["marketplace-stats", tenantId] });
@@ -118,7 +118,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
 
   const mutUninstall = useMutation({
     mutationFn: (integrationId: string) =>
-      apiFetch(`/api/v1/marketplace/${integrationId}/install`, { method: "DELETE" }),
+      api.delete(`/api/v1/marketplace/${integrationId}/install`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["marketplace-installed", tenantId] });
       qc.invalidateQueries({ queryKey: ["marketplace-stats", tenantId] });
@@ -127,10 +127,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
 
   const mutToggle = useMutation({
     mutationFn: ({ integrationId, state }: { integrationId: string; state: string }) =>
-      apiFetch(`/api/v1/marketplace/${integrationId}/install`, {
-        method: "PATCH",
-        body: { state },
-      }),
+      api.patch(`/api/v1/marketplace/${integrationId}/install`, { state }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["marketplace-installed", tenantId] });
       qc.invalidateQueries({ queryKey: ["marketplace-stats", tenantId] });

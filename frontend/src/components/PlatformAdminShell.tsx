@@ -8,7 +8,7 @@
 import { useState, useEffect } from "react";
 import { useSession } from "@/hooks/useSession";
 import { FullPageSpinner } from "@/components/ui/spinner";
-import { api, logout } from "@/api/client";
+import { logout } from "@/api/client";
 import {
   Building2, Server, GitMerge, Users, Package, FileText,
   Activity, Tv2, Network, ClipboardList, BarChart3, CreditCard,

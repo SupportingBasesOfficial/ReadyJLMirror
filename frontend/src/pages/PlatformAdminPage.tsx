@@ -3518,7 +3518,7 @@ const MKT_CATEGORY_LABELS: Record<string, string> = {
 
 function MarketplaceCatalogTab() {
   const qc = useQueryClient();
-  const { showToast } = useToast();
+  const { toast } = useToast();
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<CatalogIntegration | null>(null);
   const [form, setForm] = useState({
@@ -3538,9 +3538,9 @@ function MarketplaceCatalogTab() {
       qc.invalidateQueries({ queryKey: ["admin-marketplace-catalog"] });
       setShowCreate(false);
       setForm({ integration_id: "", name: "", description: "", category: "other", icon_emoji: "🔌", vendor: "", website_url: "" });
-      showToast("Integração criada", "success");
+      toast("Integração criada", "success");
     },
-    onError: (e: Error) => showToast(e.message ?? "Erro ao criar", "error"),
+    onError: (e: Error) => toast(e.message ?? "Erro ao criar", "error"),
   });
 
   const mutPatch = useMutation({
@@ -3549,9 +3549,9 @@ function MarketplaceCatalogTab() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-marketplace-catalog"] });
       setEditing(null);
-      showToast("Integração atualizada", "success");
+      toast("Integração atualizada", "success");
     },
-    onError: (e: Error) => showToast(e.message ?? "Erro ao atualizar", "error"),
+    onError: (e: Error) => toast(e.message ?? "Erro ao atualizar", "error"),
   });
 
   const toggleEnabled = (item: CatalogIntegration) =>
