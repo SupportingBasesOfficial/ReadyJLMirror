@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
-import { usePermission } from "@/hooks/useSession";
+import { usePermission } from "@/hooks/usePermission";
 import { FileText, BarChart3, AlertCircle, Info, Bug, Zap, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 

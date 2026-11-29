@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { usePermission } from "@/hooks/useSession";
+import { usePermission } from "@/hooks/usePermission";
 import {
   Gauge, AlertTriangle, CheckCircle2, XCircle,
   TrendingUp, TrendingDown, Minus, Settings, Trash2, ChevronDown, ChevronRight,

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { usePermission } from "@/hooks/useSession";
+import { usePermission } from "@/hooks/usePermission";
 import {
   Webhook, Plus, Trash2, TestTube2, CheckCircle2, XCircle,
   Clock, ChevronDown, ChevronRight, Eye, EyeOff, Edit2,
