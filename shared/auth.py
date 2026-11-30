@@ -147,3 +147,25 @@ def utcnow() -> datetime:
 
 def default_session_lifetime() -> timedelta:
     return timedelta(hours=8)
+
+
+def _require_ctx(request) -> tuple[str, str]:
+    from fastapi import HTTPException
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    tid = ctx.get("tenant_id")
+    pid = ctx.get("principal_id")
+    if not tid or not pid:
+        raise HTTPException(status_code=403, detail="tenant context required")
+    return tid, pid
+
+
+async def _require_operate(request) -> tuple[str, str]:
+    from fastapi import HTTPException
+    from shared import access
+    from shared.db import db_connection
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        perms = await access.effective_permissions(conn, pid, tid)
+    if "monitoring:operate" not in perms and "tenant:admin" not in perms:
+        raise HTTPException(status_code=403, detail="monitoring:operate required")
+    return tid, pid
