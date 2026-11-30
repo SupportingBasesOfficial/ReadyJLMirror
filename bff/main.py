@@ -1650,8 +1650,14 @@ async def shell_cache_control(request: Request, call_next):
     if path in ("/", "/index.html"):
         resp.headers["Cache-Control"] = "no-cache"
     elif path.startswith("/assets/"):
-        # Vite hashed filenames are content-addressed — safe to cache indefinitely
-        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        # Only cache the real asset — if the file was missing and spa_catch_all
+        # returned the HTML fallback, caching it as immutable would poison the
+        # browser cache for 1 year (the user would see a white screen forever).
+        content_type = resp.headers.get("content-type", "")
+        if "html" not in content_type:
+            resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            resp.headers["Cache-Control"] = "no-store"
     return resp
 
 

@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,300..700;1,14..32,300..700&display=swap');
 @import "tailwindcss";
+/* cache-bust: 2026-11-30 */
 
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
