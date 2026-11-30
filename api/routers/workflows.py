@@ -200,7 +200,7 @@ async def update_workflow(request: Request, workflow_id: UUID, body: WorkflowUpd
     return {"id": str(workflow_id), "updated": True}
 
 
-@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def archive_workflow(request: Request, workflow_id: UUID):
     ctx = _require_operate(request)
     async with db_connection() as conn:
@@ -283,7 +283,7 @@ async def update_step(request: Request, workflow_id: UUID, step_id: UUID, body: 
     return {"id": str(step_id), "updated": True}
 
 
-@router.delete("/{workflow_id}/steps/{step_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{workflow_id}/steps/{step_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_step(request: Request, workflow_id: UUID, step_id: UUID):
     ctx = _require_operate(request)
     tenant_id = ctx["tenant_id"]

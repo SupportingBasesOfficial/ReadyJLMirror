@@ -198,7 +198,7 @@ async def update_session(session_id: str, body: SessionUpdate, request: Request)
     return {"ok": True}
 
 
-@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_session(session_id: str, request: Request):
     ctx = await _require_operate(request)
     tid = ctx["tenant_id"]

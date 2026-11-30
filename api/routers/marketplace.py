@@ -289,7 +289,7 @@ async def update_installation(
     return {"integration_id": integration_id, "updated": True}
 
 
-@router.delete("/{integration_id}/install", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{integration_id}/install", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def uninstall_integration(request: Request, integration_id: str):
     """Uninstall an integration from the current tenant."""
     _, tenant_id = await _require_admin(request)

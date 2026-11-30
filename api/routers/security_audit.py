@@ -207,7 +207,7 @@ async def update_rule(
     return {"rule_id": rule_id, "updated": True}
 
 
-@router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_rule(request: Request, rule_id: str):
     tenant_id = await _require_operator(request)
     actor = _principal(request)

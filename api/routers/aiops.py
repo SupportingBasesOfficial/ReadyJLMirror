@@ -585,7 +585,8 @@ async def record_prediction_outcome(
 
 
 @router.delete("/predictions/outcomes/{resource_id}/{metric_id}",
-               status_code=status.HTTP_204_NO_CONTENT)
+               status_code=status.HTTP_204_NO_CONTENT,
+               response_model=None)
 async def clear_prediction_outcome(
     request: Request, resource_id: str, metric_id: str
 ) -> None:
@@ -703,7 +704,8 @@ async def mark_anomaly_false_positive(
 
 
 @router.delete("/anomalies/false-positives/{resource_id}/{metric_id}",
-               status_code=status.HTTP_204_NO_CONTENT)
+               status_code=status.HTTP_204_NO_CONTENT,
+               response_model=None)
 async def clear_anomaly_false_positive(
     request: Request, resource_id: str, metric_id: str
 ) -> None:
@@ -818,7 +820,8 @@ async def upsert_anomaly_config(
 
 
 @router.delete("/anomalies/config/{resource_id}/{metric_id}",
-               status_code=status.HTTP_204_NO_CONTENT)
+               status_code=status.HTTP_204_NO_CONTENT,
+               response_model=None)
 async def reset_anomaly_config(
     request: Request, resource_id: str, metric_id: str
 ) -> None:
