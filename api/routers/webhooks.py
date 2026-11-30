@@ -1,4 +1,4 @@
-"""Webhooks de saída — CRUD de endpoints, dispatch com HMAC-SHA256, delivery history."""
+﻿"""Webhooks de saída — CRUD de endpoints, dispatch com HMAC-SHA256, delivery history."""
 from __future__ import annotations
 
 import hashlib
@@ -312,7 +312,7 @@ async def update_endpoint(request: Request, endpoint_id: str, body: WebhookEndpo
     return {"endpoint_id": str(row[0])}
 
 
-@router.delete("/{endpoint_id}", status_code=204)
+@router.delete("/{endpoint_id}", status_code=204, response_model=None)
 async def delete_endpoint(request: Request, endpoint_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:

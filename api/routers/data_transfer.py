@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, HTTPException
+﻿from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel
 from typing import Optional
 from uuid import UUID
@@ -142,7 +142,7 @@ async def update_template(request: Request, template_id: UUID, body: TemplateCre
     return dict(row)
 
 
-@router.delete("/templates/{template_id}", status_code=204)
+@router.delete("/templates/{template_id}", status_code=204, response_model=None)
 async def delete_template(request: Request, template_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]

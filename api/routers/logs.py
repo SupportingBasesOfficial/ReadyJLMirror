@@ -1,4 +1,4 @@
-"""Logs — ingestão individual e batch, busca e estatísticas por tenant."""
+﻿"""Logs — ingestão individual e batch, busca e estatísticas por tenant."""
 from __future__ import annotations
 
 import re
@@ -246,7 +246,7 @@ async def log_stats(
     }
 
 
-@router.delete("", status_code=204)
+@router.delete("", status_code=204, response_model=None)
 async def clear_old_logs(
     request: Request,
     days: int = Query(30, ge=1, le=365, description="Delete logs older than N days"),

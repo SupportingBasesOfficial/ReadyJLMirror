@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, HTTPException, Query
+﻿from fastapi import APIRouter, Request, HTTPException, Query
 from pydantic import BaseModel, field_validator
 from typing import Optional, List
 from datetime import datetime
@@ -227,7 +227,7 @@ async def update_cluster(request: Request, cluster_id: str, body: ClusterUpdate)
         await conn.close()
 
 
-@router.delete("/k8s/clusters/{cluster_id}", status_code=204)
+@router.delete("/k8s/clusters/{cluster_id}", status_code=204, response_model=None)
 async def delete_cluster(request: Request, cluster_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]
@@ -353,7 +353,7 @@ async def upsert_resource(request: Request, cluster_id: str, body: ResourceUpser
         await conn.close()
 
 
-@router.delete("/k8s/clusters/{cluster_id}/resources", status_code=204)
+@router.delete("/k8s/clusters/{cluster_id}/resources", status_code=204, response_model=None)
 async def clear_resources(request: Request, cluster_id: str, kind: Optional[str] = Query(None)):
     """Worker clears stale resources before a full sync."""
     access = await _require_operate(request)

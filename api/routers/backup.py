@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, HTTPException
+﻿from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, field_validator
 from typing import Optional, List
 from datetime import datetime, timezone
@@ -244,7 +244,7 @@ async def update_job(request: Request, job_id: str, body: JobUpdate):
         await conn.close()
 
 
-@router.delete("/backup/jobs/{job_id}", status_code=204)
+@router.delete("/backup/jobs/{job_id}", status_code=204, response_model=None)
 async def delete_job(request: Request, job_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]
@@ -362,7 +362,7 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
         await conn.close()
 
 
-@router.delete("/backup/snapshots/{snapshot_id}", status_code=204)
+@router.delete("/backup/snapshots/{snapshot_id}", status_code=204, response_model=None)
 async def delete_snapshot(request: Request, snapshot_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]

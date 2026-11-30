@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import hmac
 import json
 import time
@@ -140,7 +140,7 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
     return dict(row)
 
 
-@router.delete("/workspaces/{workspace_id}", status_code=204)
+@router.delete("/workspaces/{workspace_id}", status_code=204, response_model=None)
 async def delete_workspace(request: Request, workspace_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]
@@ -251,7 +251,7 @@ async def create_binding(request: Request, workspace_id: UUID, body: BindingCrea
     return dict(row)
 
 
-@router.delete("/workspaces/{workspace_id}/bindings/{binding_id}", status_code=204)
+@router.delete("/workspaces/{workspace_id}/bindings/{binding_id}", status_code=204, response_model=None)
 async def delete_binding(request: Request, workspace_id: UUID, binding_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]

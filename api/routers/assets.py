@@ -1,4 +1,4 @@
-from typing import Optional
+﻿from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -242,7 +242,7 @@ async def update_asset(request: Request, asset_id: UUID, body: AssetUpdate):
 
 # ── Delete ────────────────────────────────────────────────────────────────────
 
-@router.delete("/{asset_id}", status_code=204)
+@router.delete("/{asset_id}", status_code=204, response_model=None)
 async def delete_asset(request: Request, asset_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]

@@ -1,4 +1,4 @@
-from typing import Optional
+﻿from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -427,7 +427,7 @@ async def update_job_worker(request: Request, job_id: UUID, body: JobWorkerUpdat
     return dict(row)
 
 
-@router.post("/jobs/{job_id}/cancel", status_code=204)
+@router.post("/jobs/{job_id}/cancel", status_code=204, response_model=None)
 async def cancel_job(request: Request, job_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]

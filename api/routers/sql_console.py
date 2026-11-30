@@ -1,4 +1,4 @@
-import asyncio
+﻿import asyncio
 import re
 import time
 from typing import Optional
@@ -141,7 +141,7 @@ async def list_history(request: Request, limit: int = 50):
     return [dict(r) for r in rows]
 
 
-@router.delete("/history/{history_id}", status_code=204)
+@router.delete("/history/{history_id}", status_code=204, response_model=None)
 async def delete_history(request: Request, history_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]

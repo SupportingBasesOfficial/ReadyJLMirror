@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, HTTPException
+﻿from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, field_validator
 from typing import Optional, List
 from datetime import datetime
@@ -293,7 +293,7 @@ async def update_ruleset(request: Request, ruleset_id: str, body: RulesetUpdate)
         await conn.close()
 
 
-@router.delete("/firewall/rulesets/{ruleset_id}", status_code=204)
+@router.delete("/firewall/rulesets/{ruleset_id}", status_code=204, response_model=None)
 async def delete_ruleset(request: Request, ruleset_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]
@@ -394,7 +394,7 @@ async def update_rule(request: Request, rule_id: str, body: RuleUpdate):
         await conn.close()
 
 
-@router.delete("/firewall/rules/{rule_id}", status_code=204)
+@router.delete("/firewall/rules/{rule_id}", status_code=204, response_model=None)
 async def delete_rule(request: Request, rule_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]

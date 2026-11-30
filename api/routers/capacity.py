@@ -1,4 +1,4 @@
-"""Capacity metrics — ingestão, thresholds e forecast simples por regressão linear."""
+﻿"""Capacity metrics — ingestão, thresholds e forecast simples por regressão linear."""
 from __future__ import annotations
 
 import math
@@ -301,7 +301,7 @@ async def upsert_threshold(request: Request, body: ThresholdUpsert) -> dict:
     return {"threshold_id": str(row[0])}
 
 
-@router.delete("/thresholds/{threshold_id}", status_code=204)
+@router.delete("/thresholds/{threshold_id}", status_code=204, response_model=None)
 async def delete_threshold(request: Request, threshold_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:

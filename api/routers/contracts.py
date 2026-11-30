@@ -1,4 +1,4 @@
-"""Contratos por tenant — CRUD, lançamento de horas, fechamento mensal."""
+﻿"""Contratos por tenant — CRUD, lançamento de horas, fechamento mensal."""
 from __future__ import annotations
 
 import json
@@ -265,7 +265,7 @@ async def update_contract(request: Request, contract_id: str, body: ContractUpda
     return {"contract_id": str(row[0])}
 
 
-@router.delete("/{contract_id}", status_code=204)
+@router.delete("/{contract_id}", status_code=204, response_model=None)
 async def delete_contract(request: Request, contract_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:
@@ -332,7 +332,7 @@ async def add_hours(request: Request, contract_id: str, body: HourEntry) -> dict
     return {"entry_id": str(row[0]), "created_at": row[1].isoformat()}
 
 
-@router.delete("/{contract_id}/hours/{entry_id}", status_code=204)
+@router.delete("/{contract_id}/hours/{entry_id}", status_code=204, response_model=None)
 async def delete_hour_entry(request: Request, contract_id: str, entry_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:
