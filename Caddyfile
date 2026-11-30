@@ -11,10 +11,14 @@
     header X-Content-Type-Options "nosniff"
     header X-Frame-Options "DENY"
     header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-    header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' {$KEYCLOAK_PUBLIC_URL} wss:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; connect-src 'self' {$KEYCLOAK_PUBLIC_URL} wss:; font-src 'self' data: https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     header Permissions-Policy "camera=(), microphone=(), geolocation=()"
 
-    reverse_proxy bff:8080
+    reverse_proxy bff:8080 {
+        header_up Host {host}
+        # Strip BFF's own CSP so the browser sees only one policy (this one)
+        header_down -Content-Security-Policy
+    }
 }
 
 # ── Keycloak (autenticação) ───────────────────────────────────────────────────
