@@ -1313,7 +1313,7 @@ function PlansTab() {
 
   const { data: plans = [], isLoading, error } = useQuery<Plan[]>({
     queryKey: ["platform-plans"],
-    queryFn: () => api.get("/api/v1/platform/plans").then((r) => r.data),
+    queryFn: () => api.get<Plan[]>("/api/v1/platform/plans"),
   });
 
   const toggleVisible = useMutation({
