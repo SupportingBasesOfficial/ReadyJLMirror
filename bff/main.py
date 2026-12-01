@@ -522,6 +522,8 @@ async def api_session(request: Request) -> JSONResponse:
     async with db_connection() as conn:
         memberships = await access.accessible_tenants(
             conn, session["principal_id"])
+        is_platform_admin_unbound = await access.principal_is_platform_admin(
+            conn, session["principal_id"])
 
     if not memberships:
         return JSONResponse({"state": "forbidden"})
@@ -573,6 +575,7 @@ async def api_session(request: Request) -> JSONResponse:
             "state": "needs_tenant",
             "principal_id": session["principal_id"],
             "memberships": memberships,
+            "is_platform_admin": is_platform_admin_unbound,
         }
     )
 
