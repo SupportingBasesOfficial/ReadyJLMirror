@@ -47,6 +47,7 @@ from workers.cert_checker import _process_pending as cert_checker
 from workers.synthetic_checker import _process_pending as synthetic_checker
 from workers.config_drift import _process_pending as config_drift
 from workers.lgpd_processor import _process_pending as lgpd_processor
+from workers.data_retention import _process_pending as data_retention
 
 logger = logging.getLogger("workers.run_all")
 
@@ -75,6 +76,7 @@ _PROCESSORS = (
     ("synthetic_checker", synthetic_checker),
     ("config_drift", config_drift),
     ("lgpd_processor", lgpd_processor),
+    ("data_retention", data_retention),
 )
 
 # One persistent connection per processor, keyed by name.

@@ -11,7 +11,7 @@ import email.mime.text
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 
 from shared import access
 from shared.audit import record_audit_event
@@ -180,7 +180,7 @@ async def get_usage(request: Request) -> dict:
 
 
 class SmtpTestBody(BaseModel):
-    to_email: str
+    to_email: EmailStr
 
 
 @router.post("/smtp/test")
