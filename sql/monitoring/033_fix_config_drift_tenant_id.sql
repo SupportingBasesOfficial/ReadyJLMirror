@@ -16,5 +16,12 @@ CREATE POLICY config_baseline_tenant_policy
     WITH CHECK (monitoring.tenant_matches(tenant_id));
 
 -- config_drift_event
+DROP POLICY IF EXISTS config_drift_event_tenant_policy ON monitoring.config_drift_event;
+
 ALTER TABLE monitoring.config_drift_event
     ALTER COLUMN tenant_id TYPE TEXT;
+
+CREATE POLICY config_drift_event_tenant_policy
+    ON monitoring.config_drift_event
+    USING  (monitoring.tenant_matches(tenant_id))
+    WITH CHECK (monitoring.tenant_matches(tenant_id));
