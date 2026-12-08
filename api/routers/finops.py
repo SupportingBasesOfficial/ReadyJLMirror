@@ -1,12 +1,13 @@
 """G13 FinOps — usage metering and entitlement visibility API.
 
-Read-only. No pricing, no quota enforcement.
+Read-only. Applies data_retention_days quota cap on history queries.
 """
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
 from shared.db import db_connection
+from shared import quota as quota_enforcement
 
 
 def _get_context(request: Request) -> dict:
@@ -112,6 +113,11 @@ async def finops_usage(
     limit = min(limit, 500)
 
     async with db_connection() as conn:
+        retention_limit = await quota_enforcement.get_quota_value(
+            conn, tenant_id, "data_retention_days"
+        )
+        if retention_limit and retention_limit > 0:
+            days = min(days, retention_limit)
         cur = await conn.execute(
             """
             SELECT usage_id, meter, quantity, window_start, window_end, created_at

@@ -338,6 +338,9 @@ async def create_source(body: SourceCreateRequest, request: Request) -> SourceRe
             await quota_enforcement.check_quota(
                 conn, tenant_id, "max_devices", source_count
             )
+            await quota_enforcement.check_quota(
+                conn, tenant_id, "max_agents", source_count
+            )
 
             result = await create_zabbix_source(
                 conn,

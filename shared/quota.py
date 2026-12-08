@@ -49,6 +49,39 @@ async def _send_quota_email(email: str, event_id: str) -> None:
         )
 
 
+async def get_quota_value(
+    conn,
+    tenant_id: str,
+    quota_key: str,
+) -> int | None:
+    """Return the plan quota value for a key, or None if unlimited / no plan.
+
+    Returns -1 if the row exists but is set to unlimited.
+    """
+    cur = await conn.execute(
+        """
+        SELECT pq.quota_value
+          FROM g1.tenants t
+          JOIN g1.commercial_accounts ca
+            ON ca.organization_id = t.organization_id
+          JOIN g1.contracts c
+            ON c.account_id = ca.account_id
+           AND c.state = 'active'
+          JOIN g1.plan_quotas pq
+            ON pq.plan_id = c.plan_ref
+           AND pq.quota_key = %s
+         WHERE t.tenant_id = %s
+         ORDER BY pq.quota_value DESC
+         LIMIT 1
+        """,
+        (quota_key, tenant_id),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None
+    return int(row[0])
+
+
 async def check_quota(
     conn,
     tenant_id: str,
