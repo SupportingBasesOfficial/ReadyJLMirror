@@ -90,6 +90,8 @@ async def save_layout(
             detail=f"layout exceeds {_MAX_LAYOUT_BYTES // 1024} KB limit")
 
     ctx = _require_context(request)
+    if ctx.get("kind") == "display_principal":
+        raise HTTPException(status_code=403, detail="display principals are read-only")
     tenant_id = ctx["tenant_id"]
     principal_id = ctx["principal_id"]
 
