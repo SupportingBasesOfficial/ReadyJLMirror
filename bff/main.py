@@ -11,6 +11,7 @@ Implements the accepted IR-D-001/G1 shape:
 
 from __future__ import annotations
 
+import asyncio
 import collections
 import hashlib
 import hmac
@@ -105,6 +106,16 @@ async def _check_membership_cached(principal_id: str, tenant_id: str) -> Optiona
     if len(_membership_cache) > 2000:
         _prune_membership_cache()
     return result
+
+
+async def _fire_auth_audit(tenant_id: str, **kwargs) -> None:
+    """Fire-and-forget auth audit write — does not block the response."""
+    try:
+        async with db_tenant_connection(tenant_id) as conn:
+            await record_audit_event(conn, tenant_id, **kwargs)
+            await conn.commit()
+    except Exception:
+        pass
 
 
 @asynccontextmanager
@@ -392,6 +403,27 @@ async def _establish_session(
         )
         if principal is None or not principal["active"]:
             # Unknown/inactive principal — fail closed, no existence leakage
+            if principal is not None:
+                try:
+                    _rc = await conn.execute(
+                        "SELECT tenant_id FROM g1.membership"
+                        " WHERE principal_id = %s LIMIT 1",
+                        (principal["principal_id"],))
+                    _rr = await _rc.fetchone()
+                    if _rr:
+                        await conn.execute(
+                            "SET LOCAL jlmirror.tenant_id = %s", (_rr[0],))
+                        await record_audit_event(
+                            conn, _rr[0],
+                            action="auth.login_failed",
+                            actor_kind="system",
+                            actor_id=None,
+                            subject_type="principal",
+                            subject_id=principal["principal_id"],
+                            detail={"reason": "inactive",
+                                    "idp_issuer": idp_issuer})
+                except Exception:
+                    pass
             await conn.commit()
             return RedirectResponse("/?error=forbidden", status_code=status.HTTP_302_FOUND)
 
@@ -421,6 +453,26 @@ async def _establish_session(
                     now + timedelta(hours=settings.session_lifetime_hours),
                 ),
             )
+        try:
+            _rc = await conn.execute(
+                "SELECT tenant_id FROM g1.membership"
+                " WHERE principal_id = %s LIMIT 1",
+                (principal["principal_id"],))
+            _rr = await _rc.fetchone()
+            if _rr:
+                await conn.execute(
+                    "SET LOCAL jlmirror.tenant_id = %s", (_rr[0],))
+                await record_audit_event(
+                    conn, _rr[0],
+                    action="auth.login",
+                    actor_kind="principal",
+                    actor_id=principal["principal_id"],
+                    subject_type="principal",
+                    subject_id=principal["principal_id"],
+                    session_ref=idp_session_ref,
+                    detail={"idp_issuer": idp_issuer})
+        except Exception:
+            pass
         await conn.commit()
 
     response = RedirectResponse(post_login_redirect, status_code=status.HTTP_302_FOUND)
@@ -463,6 +515,22 @@ async def auth_logout(request: Request) -> Response:
                 _prow = await _cur.fetchone()
                 if _prow:
                     sub = _prow[0] or ""
+            if session.get("bound_tenant_id"):
+                try:
+                    await conn.execute(
+                        "SET LOCAL jlmirror.tenant_id = %s",
+                        (session["bound_tenant_id"],))
+                    await record_audit_event(
+                        conn, session["bound_tenant_id"],
+                        action="auth.logout",
+                        actor_kind="principal",
+                        actor_id=session["principal_id"],
+                        subject_type="session",
+                        subject_id=session["handle_digest"],
+                        session_ref=str(session.get("idp_session_ref") or "")
+                            or None)
+                except Exception:
+                    pass
             await conn.commit()
         # Server-side Keycloak session termination — guarantees the SSO
         # session is gone regardless of RP-initiated logout redirect outcome.
@@ -733,10 +801,24 @@ async def proxy_to_api(request: Request, path: str) -> Response:
                             status_code=status.HTTP_401_UNAUTHORIZED)
 
     if not _rate_limit_ok(session["principal_id"], path):
+        _pt = session.get("bound_tenant_id")
+        if _pt:
+            asyncio.create_task(_fire_auth_audit(
+                _pt, action="auth.rate_limited",
+                actor_kind="principal", actor_id=session["principal_id"],
+                subject_type="principal", subject_id=session["principal_id"],
+                detail={"path": path}))
         return JSONResponse({"state": "rate_limited"},
                             status_code=status.HTTP_429_TOO_MANY_REQUESTS)
 
     if request.method != "GET" and not _csrf_ok(request, session):
+        _pt = session.get("bound_tenant_id")
+        if _pt:
+            asyncio.create_task(_fire_auth_audit(
+                _pt, action="auth.csrf_failed",
+                actor_kind="principal", actor_id=session["principal_id"],
+                subject_type="session", subject_id=session["handle_digest"],
+                detail={"method": request.method, "path": path}))
         return JSONResponse({"state": "forbidden"},
                             status_code=status.HTTP_403_FORBIDDEN)
 
@@ -755,6 +837,11 @@ async def proxy_to_api(request: Request, path: str) -> Response:
         membership = await _check_membership_cached(
             session["principal_id"], tenant)
         if membership is None:
+            asyncio.create_task(_fire_auth_audit(
+                tenant, action="auth.membership_revoked",
+                actor_kind="system", actor_id=None,
+                subject_type="principal", subject_id=session["principal_id"],
+                detail={"tenant_id": tenant, "path": path}))
             return JSONResponse({"state": "forbidden",
                                  "reason": "membership_revoked"},
                                 status_code=status.HTTP_403_FORBIDDEN)

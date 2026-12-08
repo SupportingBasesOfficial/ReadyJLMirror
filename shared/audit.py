@@ -38,6 +38,9 @@ async def record_audit_event(
     detail: dict | None = None,
     correlation_id: str | None = None,
     audit_event_id: str | None = None,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+    session_ref: str | None = None,
 ) -> str:
     """Append one immutable audit event; returns its id."""
     event_id = audit_event_id or new_audit_id()
@@ -45,12 +48,14 @@ async def record_audit_event(
         """
         INSERT INTO audit.audit_event
             (tenant_id, audit_event_id, action, actor_kind, actor_id,
-             subject_type, subject_id, detail, correlation_id)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+             subject_type, subject_id, detail, correlation_id,
+             ip_address, user_agent, session_ref)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s,
+                %s::inet, %s, %s)
         """,
         (tenant_id, event_id, action, actor_kind, actor_id,
          subject_type, subject_id, json.dumps(detail or {}),
-         correlation_id))
+         correlation_id, ip_address, user_agent, session_ref))
     return event_id
 
 
