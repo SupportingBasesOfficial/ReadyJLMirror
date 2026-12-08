@@ -190,6 +190,9 @@ export function NOCDashboard({ tenantId }: Props) {
     saveTemplate(tenantId, cfg);
     setTemplateExists(true);
     setTemplateSaved(true);
+    // Publish to backend so all TV displays receive it (F2-02)
+    void api.post("/api/v1/layout/default?view_type=tv_mode", { layout: cfg })
+      .catch(() => { /* localStorage fallback already saved */ });
     setTimeout(() => setTemplateSaved(false), 2000);
   }
 

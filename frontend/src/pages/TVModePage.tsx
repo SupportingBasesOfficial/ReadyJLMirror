@@ -143,11 +143,21 @@ export function TVModePage() {
     setReconnectKey(k => k + 1);
   }, []);
 
-  // Load template from localStorage when tenantId is known
+  // Load template: backend default first, localStorage fallback (F2-02)
   useEffect(() => {
     if (!tenantId) return;
-    const tpl = loadTemplate(tenantId);
-    setTemplate(tpl);
+    void api.get<{ layout: Partial<WidgetConfig> }>("/api/v1/layout/default?view_type=tv_mode")
+      .then(res => {
+        if (res.layout && Object.keys(res.layout).length > 0) {
+          setTemplate({
+            visible: { ...DEFAULT_TV_TEMPLATE.visible, ...(res.layout.visible ?? {}) },
+            order: (res.layout as WidgetConfig).order ?? DEFAULT_TV_TEMPLATE.order,
+          });
+        } else {
+          setTemplate(loadTemplate(tenantId));
+        }
+      })
+      .catch(() => setTemplate(loadTemplate(tenantId)));
   }, [tenantId]);
 
   // SSE + REST bootstrap — re-runs on manual reconnect
