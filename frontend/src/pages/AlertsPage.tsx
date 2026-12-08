@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -164,6 +165,7 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
   const [filter, setFilter] = useState<"active" | "all">(() => loadAlertFilter(tenantId));
   const [severityFilter, setSeverityFilter] = useState<string>("all");
   const [page, setPage] = useState(0);
+  const { search, setSearch, deferred: q_lower } = useSearch();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // Track whether we already auto-opened for the current highlight value so that
   // navigating back to the list doesn't immediately re-open the detail.
@@ -226,10 +228,15 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
 
   const allAlerts = q.data ?? [];
 
-  // Client-side severity filter
-  const filteredAlerts = severityFilter === "all"
-    ? allAlerts
-    : allAlerts.filter((a) => a.source_evidence_summary?.severity_class === severityFilter);
+  // Client-side severity + text filter
+  const filteredAlerts = allAlerts.filter((a) => {
+    if (severityFilter !== "all" && a.source_evidence_summary?.severity_class !== severityFilter) return false;
+    if (q_lower) {
+      const hay = `${alertTitle(a)} ${a.monitoring_resource_id ?? ""} ${a.monitoring_source_id ?? ""} ${a.source_kind}`.toLowerCase();
+      if (!hay.includes(q_lower)) return false;
+    }
+    return true;
+  });
 
   // Pagination
   const totalPages = Math.max(1, Math.ceil(filteredAlerts.length / PAGE_SIZE));
@@ -267,6 +274,13 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
             ))}
           </div>
         }
+      />
+
+      <SearchInput
+        value={search}
+        onChange={(v) => { setSearch(v); setPage(0); }}
+        placeholder={t("alerts.search", { defaultValue: "Buscar alerta…" })}
+        className="max-w-xs"
       />
 
       {/* Severity filter */}

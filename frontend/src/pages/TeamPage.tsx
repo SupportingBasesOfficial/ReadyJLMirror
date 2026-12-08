@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -305,13 +306,18 @@ function MembersSection({ tenantId }: { tenantId: string }) {
     onError: () => toast("Erro ao atualizar função", "error"),
   });
 
+  const { search, setSearch, deferred: q_lower } = useSearch();
   const members = q.data ?? [];
-  const active = members.filter((m) => m.state !== "revoked");
-  const revoked = members.filter((m) => m.state === "revoked");
+  const matches = (m: Member) =>
+    !q_lower ||
+    m.principal_id.toLowerCase().includes(q_lower) ||
+    m.role.toLowerCase().includes(q_lower);
+  const active = members.filter((m) => m.state !== "revoked" && matches(m));
+  const revoked = members.filter((m) => m.state === "revoked" && matches(m));
 
   return (
     <Card className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
         <CardHeader>
           <span className="text-sm font-semibold">Membros</span>
           <span className="text-xs text-[var(--text-muted)]">
@@ -319,6 +325,12 @@ function MembersSection({ tenantId }: { tenantId: string }) {
           </span>
         </CardHeader>
         <div className="flex items-center gap-2">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Buscar membro…"
+            className="w-48"
+          />
           {q.isFetching && <Spinner className="w-3 h-3" />}
           <Button
             size="sm"

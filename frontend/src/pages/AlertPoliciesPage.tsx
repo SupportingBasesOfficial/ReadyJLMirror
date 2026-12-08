@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -283,6 +284,7 @@ export function AlertPoliciesPage({ tenantId: _tenantId }: { tenantId: string })
   const [newVersionFor, setNewVersionFor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [deletingPolicyId, setDeletingPolicyId] = useState<string | null>(null);
+  const { search, setSearch, deferred: q_lower } = useSearch();
 
   const q = useQuery({
     queryKey: ["alert-policies"],
@@ -334,7 +336,13 @@ export function AlertPoliciesPage({ tenantId: _tenantId }: { tenantId: string })
   });
 
   const versions = q.data ?? [];
-  const grouped = groupPolicies(versions);
+  const filteredVersions = q_lower
+    ? versions.filter((v) => {
+        const hay = `${v.policy_id} ${v.monitoring_source_id ?? ""} ${v.monitoring_resource_id ?? ""} ${v.source_kind}`.toLowerCase();
+        return hay.includes(q_lower);
+      })
+    : versions;
+  const grouped = groupPolicies(filteredVersions);
   const sources = sourcesQ.data ?? [];
 
   return (
@@ -358,7 +366,13 @@ export function AlertPoliciesPage({ tenantId: _tenantId }: { tenantId: string })
             {t("alertPolicies.subtitle")}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder={t("alertPolicies.search", { defaultValue: "Buscar política…" })}
+            className="w-52"
+          />
           {q.isFetching && <Spinner className="w-3 h-3" />}
           {canOperate && (
             <Button size="sm" onClick={() => { setShowForm(true); setNewVersionFor(null); }}>

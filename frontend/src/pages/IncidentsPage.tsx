@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -354,6 +355,7 @@ export function IncidentsPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
   const [stateFilter, setStateFilter] = useState("open");
   const [selected, setSelected] = useState<Incident | null>(null);
+  const { search, setSearch, deferred: q_lower } = useSearch();
 
   const q = useQuery({
     queryKey: ["incidents", tenantId, stateFilter],
@@ -381,7 +383,15 @@ export function IncidentsPage({ tenantId }: { tenantId: string }) {
         description={t("incidents.subtitle")}
       />
 
-      <StateFilters active={stateFilter} onChange={setStateFilter} />
+      <div className="flex items-center gap-3 flex-wrap">
+        <StateFilters active={stateFilter} onChange={setStateFilter} />
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder={t("incidents.search", { defaultValue: "Buscar incidente…" })}
+          className="max-w-xs"
+        />
+      </div>
 
       {q.isLoading && (
         <div className="flex justify-center py-12"><Spinner /></div>
@@ -390,6 +400,18 @@ export function IncidentsPage({ tenantId }: { tenantId: string }) {
       {q.isError && (
         <p className="text-xs text-[var(--red)]">{t("incidents.loadError")}</p>
       )}
+
+      {q.isSuccess && q.data.length > 0 && search && (() => {
+        const count = q.data.filter(inc => {
+          const hay = `${inc.title} ${inc.incident_id} ${inc.alert_id ?? ""}`.toLowerCase();
+          return hay.includes(q_lower);
+        }).length;
+        return count === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">
+            {t("incidents.noSearchResults", { defaultValue: "Nenhum incidente encontrado para a busca." })}
+          </p>
+        ) : null;
+      })()}
 
       {q.isSuccess && q.data.length === 0 && (
         <Card>
@@ -412,7 +434,11 @@ export function IncidentsPage({ tenantId }: { tenantId: string }) {
 
       {q.isSuccess && q.data.length > 0 && (
         <div className="space-y-2">
-          {q.data.map(inc => (
+          {q.data.filter(inc => {
+            if (!q_lower) return true;
+            const hay = `${inc.title} ${inc.incident_id} ${inc.alert_id ?? ""}`.toLowerCase();
+            return hay.includes(q_lower);
+          }).map(inc => (
             <button
               key={inc.incident_id}
               onClick={() => setSelected(inc)}
