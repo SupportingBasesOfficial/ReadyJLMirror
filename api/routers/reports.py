@@ -409,6 +409,40 @@ _REPORT_QUERIES: dict[str, tuple[list[str], str]] = {
 }
 
 
+@router.get("/preview/{report_type}")
+async def preview_report(
+    request: Request,
+    report_type: str,
+    limit: int = Query(100, ge=1, le=500),
+) -> dict:
+    """Return report data as JSON for inline preview (no email, no delivery record).
+
+    report_type: alert_summary | incident_summary | sla_summary
+    limit: max rows to return (default 100, max 500)
+    """
+    tenant_id = _require_tenant(request)
+
+    if report_type not in _REPORT_QUERIES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"report_type must be one of {sorted(_REPORT_QUERIES)}")
+
+    headers, query = _REPORT_QUERIES[report_type]
+    async with db_tenant_connection(tenant_id) as conn:
+        cur = await conn.execute(query, (tenant_id,))
+        all_rows = await cur.fetchall()
+
+    rows = all_rows[:limit]
+    return {
+        "report_type": report_type,
+        "headers": headers,
+        "rows": [list(r) for r in rows],
+        "count": len(rows),
+        "total": len(all_rows),
+        "truncated": len(all_rows) > limit,
+    }
+
+
 @router.get("/download/{report_type}")
 async def download_report(
     request: Request,

@@ -289,6 +289,95 @@ function ScheduleSubscribersPanel({ scheduleId }: { scheduleId: string }) {
   );
 }
 
+interface PreviewData {
+  report_type: string;
+  headers: string[];
+  rows: (string | null)[][];
+  count: number;
+  total: number;
+  truncated: boolean;
+}
+
+function ReportPreviewModal({
+  reportType,
+  onClose,
+}: {
+  reportType: string;
+  onClose: () => void;
+}) {
+  const label = REPORT_TYPES.find((r) => r.value === reportType)?.label ?? reportType;
+  const q = useQuery<PreviewData>({
+    queryKey: ["report-preview", reportType],
+    queryFn: () => api.get<PreviewData>(`/api/v1/reports/preview/${reportType}?limit=100`),
+  });
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="bg-[var(--surface)] border border-[var(--border)] rounded-lg shadow-xl
+                   w-full max-w-4xl mx-4 max-h-[80vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--border)]">
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text)]">Preview — {label}</h3>
+            {q.data && (
+              <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
+                {q.data.count} {q.data.truncated ? `de ${q.data.total}` : ""} linha(s) · últimos 30 dias
+                {q.data.truncated && " · truncado em 100"}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            className="text-[var(--text-muted)] hover:text-[var(--text)] text-lg leading-none px-1"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="overflow-auto flex-1 p-0">
+          {q.isLoading ? (
+            <div className="flex justify-center py-10"><Spinner /></div>
+          ) : q.isError ? (
+            <p className="text-xs text-[var(--red)] p-4">Erro ao carregar preview.</p>
+          ) : !q.data || q.data.rows.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)] p-4">Nenhum dado nos últimos 30 dias.</p>
+          ) : (
+            <table className="w-full text-xs">
+              <thead className="bg-[var(--surface-2)] sticky top-0">
+                <tr className="text-left text-[var(--text-muted)] text-[10px] uppercase tracking-wider">
+                  {q.data.headers.map((h) => (
+                    <th key={h} className="px-4 py-2.5 font-medium whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {q.data.rows.map((row, i) => (
+                  <tr key={i} className="hover:bg-[var(--surface-2)] transition-colors">
+                    {row.map((cell, j) => (
+                      <td key={j} className="px-4 py-2 text-[var(--text)] font-mono text-[10px] max-w-[200px] truncate">
+                        {cell ?? "—"}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div className="px-4 py-3 border-t border-[var(--border)] flex justify-end">
+          <Button variant="secondary" size="sm" onClick={onClose}>Fechar</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function ReportsPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -299,6 +388,7 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
   const [confirmDeleteTemplateId, setConfirmDeleteTemplateId] = useState<string | null>(null);
   const [confirmDeleteScheduleId, setConfirmDeleteScheduleId] = useState<string | null>(null);
   const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null);
+  const [previewType, setPreviewType] = useState<string | null>(null);
 
   const templates = useQuery({
     queryKey: ["report-templates", tenantId],
@@ -425,6 +515,11 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => setPreviewType(tpl.report_type)}
+                          className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text)] underline">
+                          Visualizar
+                        </button>
                         {tpl.enabled && (
                           <button
                             onClick={() => triggerTemplateMut.mutate(tpl.template_id)}
@@ -556,6 +651,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
             </table>
           )}
         </Card>
+      )}
+
+      {previewType && (
+        <ReportPreviewModal
+          reportType={previewType}
+          onClose={() => setPreviewType(null)}
+        />
       )}
 
       {/* Confirm delete template */}
