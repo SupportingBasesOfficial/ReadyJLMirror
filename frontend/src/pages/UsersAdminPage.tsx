@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
-import { UserPlus, Copy, Check, X, ShieldOff, ShieldCheck, Trash2, KeyRound, Pencil, Monitor, Plus } from "lucide-react";
+import { UserPlus, Copy, Check, X, ShieldOff, ShieldCheck, Trash2, KeyRound, Pencil, Monitor, Plus, Settings } from "lucide-react";
 
 interface User {
   principal_id: string;
@@ -560,11 +560,149 @@ function TvTokenRevealModal({
   );
 }
 
+interface DeviceConfig {
+  principal_id: string;
+  brightness: number;
+  theme: string;
+  rotation: number;
+  default_view: string;
+  label: string | null;
+  updated_at: string | null;
+}
+
+function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
+  principalId: string;
+  currentLabel: string;
+  onClose: () => void;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const q = useQuery<DeviceConfig>({
+    queryKey: ["tv-device-config", principalId],
+    queryFn: () => api.get<DeviceConfig>(`/api/v1/admin/display-tokens/${principalId}/config`),
+  });
+
+  const [label, setLabel] = useState(currentLabel);
+  const [brightness, setBrightness] = useState<number | null>(null);
+  const [theme, setTheme] = useState<string | null>(null);
+  const [rotation, setRotation] = useState<number | null>(null);
+  const [defaultView, setDefaultView] = useState<string | null>(null);
+
+  const cfg = q.data;
+  const eff = {
+    brightness: brightness ?? cfg?.brightness ?? 100,
+    theme: theme ?? cfg?.theme ?? "dark",
+    rotation: rotation ?? cfg?.rotation ?? 0,
+    default_view: defaultView ?? cfg?.default_view ?? "dashboard",
+  };
+
+  const mut = useMutation({
+    mutationFn: () =>
+      api.patch(`/api/v1/admin/display-tokens/${principalId}/config`, {
+        label,
+        brightness: eff.brightness,
+        theme: eff.theme,
+        rotation: eff.rotation,
+        default_view: eff.default_view,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["display-tokens"] });
+      qc.invalidateQueries({ queryKey: ["tv-device-config", principalId] });
+      toast("Configuração salva.", "success");
+      onClose();
+    },
+    onError: (e: Error) => toast(e.message || "Erro ao salvar.", "error"),
+  });
+
+  const inputCls =
+    "w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 " +
+    "text-[var(--text)] focus:outline-none focus:border-[var(--brand)]";
+
+  return (
+    <tr>
+      <td colSpan={4} className="p-0">
+        <div className="px-4 py-3 bg-[var(--surface-2)] border-t border-[var(--border)] space-y-3">
+          {q.isLoading ? (
+            <Spinner className="w-4 h-4" />
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[var(--text-muted)]">Rótulo</label>
+                  <input value={label} onChange={e => setLabel(e.target.value)} className={inputCls} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[var(--text-muted)]">Vista padrão</label>
+                  <select
+                    value={eff.default_view}
+                    onChange={e => setDefaultView(e.target.value)}
+                    className={inputCls}
+                  >
+                    {["dashboard", "alerts", "incidents", "monitoring"].map(v => (
+                      <option key={v} value={v}>{v}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[var(--text-muted)]">Tema</label>
+                  <select
+                    value={eff.theme}
+                    onChange={e => setTheme(e.target.value)}
+                    className={inputCls}
+                  >
+                    <option value="dark">Dark</option>
+                    <option value="light">Light</option>
+                    <option value="auto">Auto</option>
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[var(--text-muted)]">Brilho: {eff.brightness}%</label>
+                  <input
+                    type="range" min={0} max={100}
+                    value={eff.brightness}
+                    onChange={e => setBrightness(parseInt(e.target.value))}
+                    className="w-full accent-[var(--brand)]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[10px] text-[var(--text-muted)]">Rotação</label>
+                  <select
+                    value={eff.rotation}
+                    onChange={e => setRotation(parseInt(e.target.value))}
+                    className={inputCls}
+                  >
+                    {[0, 90, 180, 270].map(r => (
+                      <option key={r} value={r}>{r}°</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              {cfg?.updated_at && (
+                <p className="text-[10px] text-[var(--text-muted)]">
+                  Última atualização: {new Date(cfg.updated_at).toLocaleString()}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => mut.mutate()} disabled={mut.isPending}>
+                  {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onClose}>Cancelar</Button>
+              </div>
+            </>
+          )}
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 function TvTokensSection({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [showNew, setShowNew] = useState(false);
   const [revealToken, setRevealToken] = useState<{ token: string; label: string } | null>(null);
+  const [expandedConfigId, setExpandedConfigId] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: ["display-tokens", tenantId],
@@ -621,22 +759,44 @@ function TvTokensSection({ tenantId }: { tenantId: string }) {
               </thead>
               <tbody>
                 {active.map((tk) => (
-                  <tr key={tk.principal_id} className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
-                    <td className="px-2 py-2 font-medium">{tk.label}</td>
-                    <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.created_at)}</td>
-                    <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.expires_at)}</td>
-                    <td className="px-2 py-2">
-                      <button
-                        onClick={() => retire.mutate(tk.principal_id)}
-                        disabled={retire.isPending}
-                        className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--red)]
-                          cursor-pointer transition-colors"
-                        title="Retirar token"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </td>
-                  </tr>
+                  <Fragment key={tk.principal_id}>
+                    <tr className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
+                      <td className="px-2 py-2 font-medium">{tk.label}</td>
+                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.created_at)}</td>
+                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.expires_at)}</td>
+                      <td className="px-2 py-2 flex gap-1">
+                        <button
+                          onClick={() => setExpandedConfigId(
+                            expandedConfigId === tk.principal_id ? null : tk.principal_id
+                          )}
+                          className={`p-1 rounded cursor-pointer transition-colors ${
+                            expandedConfigId === tk.principal_id
+                              ? "text-[var(--brand)]"
+                              : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                          }`}
+                          title="Configurar dispositivo"
+                        >
+                          <Settings size={13} />
+                        </button>
+                        <button
+                          onClick={() => retire.mutate(tk.principal_id)}
+                          disabled={retire.isPending}
+                          className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--red)]
+                            cursor-pointer transition-colors"
+                          title="Retirar token"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                    {expandedConfigId === tk.principal_id && (
+                      <TvDeviceConfigPanel
+                        principalId={tk.principal_id}
+                        currentLabel={tk.label}
+                        onClose={() => setExpandedConfigId(null)}
+                      />
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
