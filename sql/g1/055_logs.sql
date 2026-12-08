@@ -11,11 +11,18 @@ CREATE TABLE IF NOT EXISTS g1.log_entry (
     PRIMARY KEY (entry_id, logged_at)
 );
 
-SELECT create_hypertable('g1.log_entry', 'logged_at', if_not_exists => true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+    PERFORM create_hypertable('g1.log_entry', 'logged_at', if_not_exists => true);
+  END IF;
+END;
+$$;
 
 ALTER TABLE g1.log_entry ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.log_entry FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS log_entry_tenant ON g1.log_entry;
 CREATE POLICY log_entry_tenant ON g1.log_entry
     USING (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 

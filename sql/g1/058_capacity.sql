@@ -10,9 +10,16 @@ CREATE TABLE IF NOT EXISTS g1.capacity_metric (
     sampled_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     PRIMARY KEY (metric_id, sampled_at)
 );
-SELECT create_hypertable('g1.capacity_metric', 'sampled_at', if_not_exists => true);
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+    PERFORM create_hypertable('g1.capacity_metric', 'sampled_at', if_not_exists => true);
+  END IF;
+END;
+$$;
 ALTER TABLE g1.capacity_metric ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.capacity_metric FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS capacity_metric_tenant ON g1.capacity_metric;
 CREATE POLICY capacity_metric_tenant ON g1.capacity_metric
     USING (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
