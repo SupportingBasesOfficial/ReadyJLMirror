@@ -1,4 +1,17 @@
 -- G1-056: webhook_endpoint + webhook_delivery — webhooks de saida por tenant
+-- Rename legacy incoming webhook_delivery (TypeScript era) if it exists with old schema
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'g1' AND table_name = 'webhook_delivery'
+    AND column_name = 'received_at'
+  ) THEN
+    ALTER TABLE g1.webhook_delivery RENAME TO legacy_webhook_delivery;
+  END IF;
+END;
+$$;
+
 CREATE TABLE IF NOT EXISTS g1.webhook_endpoint (
     endpoint_id  UUID         NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
     tenant_id    TEXT         NOT NULL REFERENCES g1.tenants(tenant_id),
