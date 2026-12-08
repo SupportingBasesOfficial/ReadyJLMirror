@@ -24,6 +24,9 @@ lint: ## Run ruff linter
 format: ## Run ruff formatter
 	ruff format shared/ api/ bff/ workers/ scripts/ tests/
 
+lint-migrations: ## Lint SQL migrations for idempotency and safety issues
+	python -m scripts.lint_migrations
+
 migrate: ## Run database migrations (sql/)
 	python -m scripts.migrate
 
