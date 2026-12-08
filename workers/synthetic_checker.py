@@ -1,13 +1,15 @@
 """G37 Synthetic monitoring worker — periodic HTTP health checks.
 
 On consecutive failures (>= ALERT_THRESHOLD), sends an email alert
-to the on-call person (if any) or to tenant admins via SMTP.
+to the on-call person (if any) or to tenant admins via SMTP, and
+promotes the failure into alerting.alert (F2-06).
 Clears the alert when the check recovers.
 """
 
 from __future__ import annotations
 
 import ipaddress
+import json
 import logging
 import os
 import secrets
@@ -166,13 +168,114 @@ def _send_alert_email(smtp: dict, recipients: list[str],
         srv.sendmail(from_addr, recipients, msg.as_string())
 
 
+def _open_alert(conn: psycopg.Connection,
+                tenant_id: str, check_id: str, check_name: str,
+                url: str, consecutive_failures: int,
+                status_code: int | None, error: str | None) -> str:
+    """Insert alerting.alert for a synthetic failure. Returns new alert_id."""
+    alert_id = f"alert_{secrets.token_urlsafe(12)}"
+    summary = json.dumps({
+        "check_id":   check_id,
+        "check_name": check_name or check_id,
+        "url":        url,
+        "consecutive_failures": consecutive_failures,
+        "last_status_code":     status_code,
+        "error":      error,
+        "source_kind": "synthetic_check",
+    })
+    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
+    conn.execute(
+        """
+        INSERT INTO alerting.alert
+            (tenant_id, alert_id, policy_id, policy_version,
+             source_kind, source_subject_id,
+             monitoring_source_id, monitoring_resource_id,
+             source_instance_generation,
+             source_occurrence_revision, current_source_revision,
+             lifecycle_state, source_evidence_summary)
+        VALUES (%s, %s, %s, 1,
+                'synthetic_check', %s,
+                %s, %s,
+                'synthetic_check',
+                1, 1,
+                'active', %s::jsonb)
+        ON CONFLICT (tenant_id, policy_id, source_kind, source_subject_id)
+        WHERE lifecycle_state = 'active'
+        DO NOTHING
+        """,
+        (tenant_id, alert_id, check_id,
+         check_id,           # source_subject_id
+         check_id, url,      # monitoring_source_id, monitoring_resource_id
+         summary),
+    )
+    conn.execute(
+        """
+        INSERT INTO alerting.alert_transition
+            (tenant_id, alert_transition_id, alert_id,
+             policy_id, policy_version,
+             from_lifecycle_state, to_lifecycle_state,
+             source_revision, source_evidence_summary)
+        VALUES (%s, %s, %s,
+                %s, 1,
+                NULL, 'active',
+                1, %s::jsonb)
+        ON CONFLICT DO NOTHING
+        """,
+        (tenant_id, f"tr_{secrets.token_urlsafe(12)}", alert_id,
+         check_id, summary),
+    )
+    return alert_id
+
+
+def _resolve_alert(conn: psycopg.Connection,
+                   tenant_id: str, check_id: str,
+                   alert_id: str, check_name: str, url: str,
+                   response_ms: int) -> None:
+    """Resolve alerting.alert on synthetic check recovery."""
+    summary = json.dumps({
+        "check_id":    check_id,
+        "check_name":  check_name or check_id,
+        "url":         url,
+        "recovery_ms": response_ms,
+        "source_kind": "synthetic_check",
+    })
+    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
+    conn.execute(
+        """
+        UPDATE alerting.alert
+           SET lifecycle_state = 'resolved',
+               resolved_at     = transaction_timestamp(),
+               updated_at      = transaction_timestamp()
+         WHERE tenant_id = %s AND alert_id = %s
+           AND lifecycle_state = 'active'
+        """,
+        (tenant_id, alert_id),
+    )
+    conn.execute(
+        """
+        INSERT INTO alerting.alert_transition
+            (tenant_id, alert_transition_id, alert_id,
+             policy_id, policy_version,
+             from_lifecycle_state, to_lifecycle_state,
+             source_revision, source_evidence_summary)
+        VALUES (%s, %s, %s,
+                %s, 1,
+                'active', 'resolved',
+                1, %s::jsonb)
+        ON CONFLICT DO NOTHING
+        """,
+        (tenant_id, f"tr_{secrets.token_urlsafe(12)}", alert_id,
+         check_id, summary),
+    )
+
+
 def _process_pending(conn: psycopg.Connection) -> int:
     cur = conn.execute(
         """
         SELECT check_id, tenant_id, url, method,
                expected_status, timeout_seconds, headers,
                consecutive_failures, alert_fired,
-               name
+               name, alert_id
           FROM monitoring.synthetic_check
          WHERE enabled = true
            AND (
@@ -189,7 +292,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
 
     for (check_id, tenant_id, url, method,
          exp_status, timeout, headers_obj,
-         consecutive_failures, alert_fired, check_name) in rows:
+         consecutive_failures, alert_fired, check_name,
+         open_alert_id) in rows:
         headers: dict = headers_obj or {}
         ok, status_code, response_ms, error = _run_check(
             url, method, exp_status, timeout, headers)
@@ -215,10 +319,40 @@ def _process_pending(conn: psycopg.Connection) -> int:
                  status_code, response_ms, error))
 
             new_alert_fired = alert_fired
+            new_open_alert_id = open_alert_id
+            firing_now = False
+            recovering_now = False
+
             if ok and alert_fired:
-                new_alert_fired = False  # recovery
+                new_alert_fired = False
+                recovering_now = True
             elif not ok and new_failures > _ALERT_THRESHOLD and not alert_fired:
                 new_alert_fired = True
+                firing_now = True
+
+            # Open alerting.alert on first fire
+            if firing_now:
+                try:
+                    new_open_alert_id = _open_alert(
+                        conn, tenant_id, check_id, check_name or check_id,
+                        url, new_failures, status_code, error)
+                except Exception:
+                    logger.exception(
+                        "synthetic_checker: failed to open alert "
+                        "check_id=%s", check_id)
+                    new_open_alert_id = None
+
+            # Resolve alerting.alert on recovery
+            if recovering_now and open_alert_id:
+                try:
+                    _resolve_alert(
+                        conn, tenant_id, check_id, open_alert_id,
+                        check_name or check_id, url, response_ms)
+                    new_open_alert_id = None
+                except Exception:
+                    logger.exception(
+                        "synthetic_checker: failed to resolve alert "
+                        "check_id=%s alert_id=%s", check_id, open_alert_id)
 
             conn.execute(
                 """
@@ -227,11 +361,12 @@ def _process_pending(conn: psycopg.Connection) -> int:
                        last_status_code = %s, last_response_ms = %s,
                        last_error = %s,
                        consecutive_failures = %s,
-                       alert_fired = %s
+                       alert_fired = %s,
+                       alert_id = %s
                  WHERE check_id = %s
                 """,
                 (ok, status_code, response_ms, error,
-                 new_failures, new_alert_fired, check_id))
+                 new_failures, new_alert_fired, new_open_alert_id, check_id))
             conn.commit()
             processed += 1
 
@@ -241,8 +376,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     "status=%s error=%s consecutive=%s",
                     check_id, url, status_code, error, new_failures)
 
-            # Send alert when threshold crossed for the first time
-            if not ok and new_alert_fired and not alert_fired:
+            # Send alert email when threshold crossed for the first time
+            if firing_now:
                 try:
                     smtp = _smtp_config(conn, tenant_id)
                     recipients = _admin_emails(conn, tenant_id)
@@ -266,7 +401,7 @@ def _process_pending(conn: psycopg.Connection) -> int:
                         "failed to send synthetic alert check_id=%s", check_id)
 
             # Send recovery email when check recovers after an alert
-            if ok and alert_fired:
+            if recovering_now:
                 try:
                     smtp = _smtp_config(conn, tenant_id)
                     recipients = _admin_emails(conn, tenant_id)
