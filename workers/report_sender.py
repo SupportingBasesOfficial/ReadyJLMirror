@@ -321,4 +321,77 @@ def _process_pending(conn: psycopg.Connection) -> int:
 
         processed += 1
 
+    # Second pass: pick up manually-triggered pending deliveries.
+    # These are rows inserted directly into report_delivery (e.g. via API
+    # or manual trigger) that the schedule loop never created.
+    cur = conn.execute(
+        """
+        SELECT d.delivery_id, d.tenant_id, d.template_id, d.report_type,
+               d.recipient, d.period_start, d.period_end,
+               t.name, t.enabled
+          FROM g1.report_delivery d
+          JOIN g1.report_template t ON t.template_id = d.template_id
+         WHERE d.outcome = 'pending'
+         LIMIT 10
+        """,
+    )
+    pending_manual = cur.fetchall()
+
+    for (delivery_id, tenant_id, template_id, report_type,
+         recipient, period_start, period_end, name, tmpl_enabled) in pending_manual:
+
+        if not tmpl_enabled:
+            conn.execute(
+                "UPDATE g1.report_delivery SET outcome='failed', "
+                "error_detail='template disabled' WHERE delivery_id=%s",
+                (delivery_id,),
+            )
+            conn.commit()
+            processed += 1
+            continue
+
+        conn.execute(
+            "SELECT set_config('jlmirror.tenant_id', %s, false)", (tenant_id,))
+
+        try:
+            if report_type == "alert_summary":
+                rows, total = _collect_alert_summary(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "sla_summary":
+                rows, total = _collect_sla_summary(
+                    conn, tenant_id, period_start, period_end)
+            else:
+                rows, total = _collect_incident_summary(
+                    conn, tenant_id, period_start, period_end)
+
+            subject, text, html = _build_email(
+                report_type, name, tenant_id, period_start, period_end, rows, total)
+            smtp = _smtp_config(conn, tenant_id)
+            _send_email(smtp, recipient, subject, text, html)
+
+            conn.execute(
+                "UPDATE g1.report_delivery "
+                "SET outcome='sent', row_count=%s, delivered_at=now() "
+                "WHERE delivery_id=%s",
+                (total, delivery_id),
+            )
+            conn.commit()
+            logger.info("manual report sent: template=%s tenant=%s type=%s rows=%s",
+                        name, tenant_id, report_type, total)
+        except Exception as exc:
+            conn.rollback()
+            err = str(exc)[:512]
+            try:
+                conn.execute(
+                    "UPDATE g1.report_delivery SET outcome='failed', error_detail=%s "
+                    "WHERE delivery_id=%s",
+                    (err, delivery_id),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+            logger.exception("manual report delivery %s failed", delivery_id)
+
+        processed += 1
+
     return processed

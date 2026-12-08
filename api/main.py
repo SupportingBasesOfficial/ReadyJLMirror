@@ -93,6 +93,7 @@ from api.routers import (
     assets,
     workflows,
     marketplace,
+    audit,
 )
 
 logger = logging.getLogger(__name__)
@@ -619,6 +620,7 @@ app.include_router(patches.router)
 app.include_router(assets.router)
 app.include_router(workflows.router)
 app.include_router(marketplace.router)
+app.include_router(audit.router)
 
 
 @app.get("/metrics", tags=["health"])
