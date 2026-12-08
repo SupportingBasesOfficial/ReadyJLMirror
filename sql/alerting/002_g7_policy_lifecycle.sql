@@ -15,7 +15,7 @@ DROP TABLE IF EXISTS alerting.alert CASCADE;
 
 CREATE SCHEMA IF NOT EXISTS alerting;
 
-CREATE TABLE alerting.alert_policy (
+CREATE TABLE IF NOT EXISTS alerting.alert_policy (
     tenant_id TEXT NOT NULL,
     policy_id TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT transaction_timestamp(),
@@ -25,7 +25,7 @@ CREATE TABLE alerting.alert_policy (
 -- Immutable numbered versions. New-occurrence authority requires the
 -- current effective ENABLED version; a pinned version may only
 -- continue its own occurrence to terminal resolution.
-CREATE TABLE alerting.alert_policy_version (
+CREATE TABLE IF NOT EXISTS alerting.alert_policy_version (
     tenant_id TEXT NOT NULL,
     policy_id TEXT NOT NULL,
     policy_version BIGINT NOT NULL CHECK (policy_version > 0),
@@ -57,7 +57,7 @@ CREATE TABLE alerting.alert_policy_version (
 
 -- Exactly one effective version pointer per policy; enablement lives
 -- here so a superseded version can never re-acquire authority.
-CREATE TABLE alerting.alert_policy_effective_version (
+CREATE TABLE IF NOT EXISTS alerting.alert_policy_effective_version (
     tenant_id TEXT NOT NULL,
     policy_id TEXT NOT NULL,
     policy_version BIGINT NOT NULL,
@@ -72,7 +72,7 @@ CREATE TABLE alerting.alert_policy_effective_version (
 -- Occurrence: problem identity = canonical problem_id; health
 -- identity = resource that first matched. The alert is pinned to the
 -- policy_version that created it.
-CREATE TABLE alerting.alert (
+CREATE TABLE IF NOT EXISTS alerting.alert (
     tenant_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
     policy_id TEXT NOT NULL,
@@ -103,12 +103,12 @@ CREATE TABLE alerting.alert (
 );
 
 -- At most one ACTIVE alert per (policy, subject) across versions.
-CREATE UNIQUE INDEX alert_one_active_occurrence
+CREATE UNIQUE INDEX IF NOT EXISTS alert_one_active_occurrence
 ON alerting.alert(tenant_id, policy_id, source_kind,
                   source_subject_id)
 WHERE lifecycle_state='active';
 
-CREATE TABLE alerting.alert_transition (
+CREATE TABLE IF NOT EXISTS alerting.alert_transition (
     tenant_id TEXT NOT NULL,
     alert_transition_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
@@ -130,7 +130,7 @@ CREATE TABLE alerting.alert_transition (
 );
 
 -- Idempotency: one decision per (subject, revision, content_hash).
-CREATE TABLE alerting.alert_decision (
+CREATE TABLE IF NOT EXISTS alerting.alert_decision (
     tenant_id TEXT NOT NULL,
     decision_id TEXT NOT NULL,
     decision_hash TEXT NOT NULL,
@@ -146,7 +146,7 @@ CREATE TABLE alerting.alert_decision (
     FOREIGN KEY (tenant_id, alert_id)
         REFERENCES alerting.alert(tenant_id, alert_id)
 );
-CREATE UNIQUE INDEX alert_decision_idempotent
+CREATE UNIQUE INDEX IF NOT EXISTS alert_decision_idempotent
 ON alerting.alert_decision
     (tenant_id, policy_id, source_kind, source_subject_id,
      source_revision, effect_kind);

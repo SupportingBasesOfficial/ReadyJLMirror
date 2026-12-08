@@ -635,3 +635,111 @@ async def retire_display_token(request: Request, principal_id: str) -> dict:
         await conn.commit()
 
     return {"principal_id": principal_id, "retired": True}
+
+
+# ---------------------------------------------------------------------------
+# TV device config — persistent per-device settings (G13)
+# ---------------------------------------------------------------------------
+
+
+_TV_CONFIG_COLUMNS = ("brightness", "theme", "rotation", "default_view", "label")
+_VALID_THEMES = ("light", "dark", "auto")
+_VALID_ROTATIONS = (0, 90, 180, 270)
+
+
+class DeviceConfigUpdate(BaseModel):
+    brightness: int | None = None
+    theme: str | None = None
+    rotation: int | None = None
+    default_view: str | None = None
+    label: str | None = None
+
+
+@router.get("/display-tokens/{principal_id}/config")
+async def get_device_config(request: Request, principal_id: str) -> dict:
+    tenant, _ = await _require_tenant_admin(request)
+
+    async with db_tenant_connection(tenant) as conn:
+        cur = await conn.execute(
+            """
+            SELECT brightness, theme, rotation, default_view, label, updated_at
+              FROM g1.tv_device_config
+             WHERE principal_id = %s AND tenant_id = %s
+            """,
+            (principal_id, tenant),
+        )
+        row = await cur.fetchone()
+
+    if row is None:
+        return {
+            "principal_id": principal_id,
+            "brightness": 100,
+            "theme": "dark",
+            "rotation": 0,
+            "default_view": "dashboard",
+            "label": None,
+            "updated_at": None,
+        }
+
+    return {
+        "principal_id": principal_id,
+        "brightness": row[0],
+        "theme": row[1],
+        "rotation": row[2],
+        "default_view": row[3],
+        "label": row[4],
+        "updated_at": row[5].isoformat() if row[5] else None,
+    }
+
+
+@router.patch("/display-tokens/{principal_id}/config")
+async def update_device_config(
+    request: Request, principal_id: str, body: DeviceConfigUpdate
+) -> dict:
+    tenant, actor = await _require_tenant_admin(request)
+
+    if body.theme is not None and body.theme not in _VALID_THEMES:
+        raise HTTPException(422, detail=f"theme must be one of {_VALID_THEMES}")
+    if body.rotation is not None and body.rotation not in _VALID_ROTATIONS:
+        raise HTTPException(422, detail=f"rotation must be one of {_VALID_ROTATIONS}")
+    if body.brightness is not None and not (0 <= body.brightness <= 100):
+        raise HTTPException(422, detail="brightness must be 0–100")
+
+    # Verify the token belongs to this tenant
+    async with db_tenant_connection(tenant) as conn:
+        cur = await conn.execute(
+            "SELECT 1 FROM g1.display_tokens WHERE principal_id = %s AND tenant_id = %s",
+            (principal_id, tenant),
+        )
+        if await cur.fetchone() is None:
+            raise HTTPException(404, detail="display token not found")
+
+        await conn.execute(
+            """
+            INSERT INTO g1.tv_device_config
+                (principal_id, tenant_id, brightness, theme, rotation, default_view, label)
+            VALUES (%s, %s,
+                COALESCE(%s, 100), COALESCE(%s, 'dark'),
+                COALESCE(%s, 0), COALESCE(%s, 'dashboard'), %s)
+            ON CONFLICT (principal_id) DO UPDATE SET
+                brightness   = COALESCE(EXCLUDED.brightness,   g1.tv_device_config.brightness),
+                theme        = COALESCE(EXCLUDED.theme,        g1.tv_device_config.theme),
+                rotation     = COALESCE(EXCLUDED.rotation,     g1.tv_device_config.rotation),
+                default_view = COALESCE(EXCLUDED.default_view, g1.tv_device_config.default_view),
+                label        = COALESCE(EXCLUDED.label,        g1.tv_device_config.label),
+                updated_at   = now()
+            """,
+            (principal_id, tenant,
+             body.brightness, body.theme,
+             body.rotation, body.default_view, body.label),
+        )
+        await record_audit_event(
+            conn, tenant,
+            action="display_token.config_updated",
+            actor_kind="principal", actor_id=actor,
+            subject_type="principal", subject_id=principal_id,
+            detail={k: v for k, v in body.model_dump().items() if v is not None},
+        )
+        await conn.commit()
+
+    return {"principal_id": principal_id, "updated": True}

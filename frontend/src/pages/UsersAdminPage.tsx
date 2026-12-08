@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
-import { UserPlus, Copy, Check, X, ShieldOff, ShieldCheck, Trash2, KeyRound, Pencil } from "lucide-react";
+import { UserPlus, Copy, Check, X, ShieldOff, ShieldCheck, Trash2, KeyRound, Pencil, Monitor, Plus } from "lucide-react";
 
 interface User {
   principal_id: string;
@@ -434,6 +434,250 @@ function RoleCell({ user }: { user: User }) {
   );
 }
 
+// ── TV tokens section ─────────────────────────────────────────────────────────
+
+interface DisplayToken {
+  principal_id: string;
+  tenant_id: string;
+  label: string;
+  created_at: string | null;
+  expires_at: string | null;
+  retired: boolean;
+}
+
+function TvTokenNewModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (token: string, label: string) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [expiryDays, setExpiryDays] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const qc = useQueryClient();
+
+  const create = useMutation({
+    mutationFn: () =>
+      api.post<{ principal_id: string; token: string; label: string }>(
+        "/api/v1/admin/display-tokens",
+        {
+          label: label.trim(),
+          expires_in_days: expiryDays ? parseInt(expiryDays) : undefined,
+        }
+      ),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["display-tokens"] });
+      onCreated(data.token, data.label);
+    },
+    onError: (e: Error) => setError(e.message),
+  });
+
+  const inputCls =
+    "w-full px-2.5 py-1.5 rounded border border-[var(--border)] " +
+    "bg-[var(--surface-2)] text-[var(--text)] text-sm focus:outline-none " +
+    "focus:ring-1 focus:ring-[var(--brand)]";
+
+  return (
+    <Modal onClose={onClose}>
+      <h3 className="text-sm font-semibold mb-4">Novo token TV</h3>
+      <div className="space-y-3">
+        <div>
+          <label className="block text-xs text-[var(--text-muted)] mb-1">
+            Rótulo <span className="text-[var(--red)]">*</span>
+          </label>
+          <input
+            className={inputCls}
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+            placeholder="TV Recepção"
+          />
+        </div>
+        <div>
+          <label className="block text-xs text-[var(--text-muted)] mb-1">
+            Expirar em (dias) — opcional
+          </label>
+          <input
+            type="number"
+            min={1}
+            className={inputCls}
+            value={expiryDays}
+            onChange={(e) => setExpiryDays(e.target.value)}
+            placeholder="365"
+          />
+        </div>
+        {error && <p className="text-xs text-[var(--red)]">{error}</p>}
+        <div className="flex gap-2 pt-1">
+          <Button
+            onClick={() => create.mutate()}
+            disabled={!label.trim() || create.isPending}
+            className="flex-1"
+          >
+            {create.isPending ? <Spinner className="w-3 h-3" /> : "Criar token"}
+          </Button>
+          <Button variant="ghost" onClick={onClose} className="flex-1">
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function TvTokenRevealModal({
+  token,
+  label,
+  onClose,
+}: {
+  token: string;
+  label: string;
+  onClose: () => void;
+}) {
+  return (
+    <Modal onClose={onClose}>
+      <div className="flex flex-col items-center gap-4 text-center">
+        <div className="w-10 h-10 rounded-full bg-[var(--brand)] flex items-center justify-center">
+          <Monitor size={18} className="text-white" />
+        </div>
+        <div>
+          <h3 className="text-sm font-semibold">Token criado: {label}</h3>
+          <p className="text-xs text-[var(--text-muted)] mt-1">
+            Copie agora — não será exibido novamente.
+          </p>
+        </div>
+        <div className="w-full text-left">
+          <p className="text-xs text-[var(--text-muted)] mb-1">Token</p>
+          <div className="flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-2)]">
+            <span className="text-xs flex-1 font-mono break-all">{token}</span>
+            <CopyButton text={token} />
+          </div>
+        </div>
+        <Button onClick={onClose} className="w-full">Entendido</Button>
+      </div>
+    </Modal>
+  );
+}
+
+function TvTokensSection({ tenantId }: { tenantId: string }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [showNew, setShowNew] = useState(false);
+  const [revealToken, setRevealToken] = useState<{ token: string; label: string } | null>(null);
+
+  const q = useQuery({
+    queryKey: ["display-tokens", tenantId],
+    queryFn: () => api.get<DisplayToken[]>("/api/v1/admin/display-tokens"),
+    refetchInterval: 60_000,
+  });
+
+  const retire = useMutation({
+    mutationFn: (id: string) => api.post(`/api/v1/admin/display-tokens/${id}/retire`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["display-tokens"] });
+      toast("Token retirado", "success");
+    },
+    onError: (e: Error) => toast(e.message || "Erro ao retirar token", "error"),
+  });
+
+  const tokens = q.data ?? [];
+  const active = tokens.filter((t) => !t.retired);
+  const retired = tokens.filter((t) => t.retired);
+
+  return (
+    <>
+      <Card className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <CardHeader>
+            <span className="text-sm font-semibold flex items-center gap-1.5">
+              <Monitor size={14} /> Tokens TV / Display
+            </span>
+          </CardHeader>
+          <div className="flex items-center gap-2">
+            {q.isFetching && <Spinner className="w-3 h-3" />}
+            <Button size="sm" onClick={() => setShowNew(true)}>
+              <Plus size={13} /> Novo token
+            </Button>
+          </div>
+        </div>
+
+        {q.isLoading ? (
+          <Spinner className="w-5 h-5" />
+        ) : q.isError ? (
+          <p className="text-xs text-[var(--red)]">Erro ao carregar tokens</p>
+        ) : active.length === 0 ? (
+          <p className="text-xs text-[var(--text-muted)]">Nenhum token ativo.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs min-w-[480px]">
+              <thead>
+                <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                  <th className="text-left px-2 py-1.5 font-medium">Rótulo</th>
+                  <th className="text-left px-2 py-1.5 font-medium">Criado</th>
+                  <th className="text-left px-2 py-1.5 font-medium">Expira</th>
+                  <th className="px-2 py-1.5" />
+                </tr>
+              </thead>
+              <tbody>
+                {active.map((tk) => (
+                  <tr key={tk.principal_id} className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
+                    <td className="px-2 py-2 font-medium">{tk.label}</td>
+                    <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.created_at)}</td>
+                    <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.expires_at)}</td>
+                    <td className="px-2 py-2">
+                      <button
+                        onClick={() => retire.mutate(tk.principal_id)}
+                        disabled={retire.isPending}
+                        className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--red)]
+                          cursor-pointer transition-colors"
+                        title="Retirar token"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {retired.length > 0 && (
+          <details className="text-xs">
+            <summary className="text-[var(--text-muted)] cursor-pointer select-none">
+              {retired.length} token{retired.length > 1 ? "s" : ""} retirado{retired.length > 1 ? "s" : ""}
+            </summary>
+            <div className="mt-2">
+              {retired.map((tk) => (
+                <div key={tk.principal_id} className="px-2 py-1 text-[var(--text-muted)]">
+                  {tk.label} — retirado
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
+      </Card>
+
+      {showNew && (
+        <TvTokenNewModal
+          onClose={() => setShowNew(false)}
+          onCreated={(token, label) => {
+            setShowNew(false);
+            setRevealToken({ token, label });
+          }}
+        />
+      )}
+
+      {revealToken && (
+        <TvTokenRevealModal
+          token={revealToken.token}
+          label={revealToken.label}
+          onClose={() => setRevealToken(null)}
+        />
+      )}
+    </>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export function UsersAdminPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
@@ -646,6 +890,8 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
           </details>
         )}
       </Card>
+
+      <TvTokensSection tenantId={tenantId} />
 
       {showInvite && (
         <InviteModal
