@@ -90,6 +90,110 @@ function fmtInterval(s: number) {
   return `every ${Math.round(s / 86400)}d`;
 }
 
+function EditTemplateForm({ tenantId, template, onDone }: {
+  tenantId: string; template: Template; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [name, setName] = useState(template.name);
+  const [email, setEmail] = useState(template.delivery_email);
+  const [enabled, setEnabled] = useState(template.enabled);
+  const [err, setErr] = useState<string | null>(null);
+
+  const mut = useMutation({
+    mutationFn: () =>
+      api.patch(`/api/v1/reports/templates/${template.template_id}`, {
+        name, delivery_email: email, enabled,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["report-templates", tenantId] });
+      toast("Template atualizado.", "success");
+      onDone();
+    },
+    onError: (e: unknown) => setErr((e as { detail?: string })?.detail ?? "Erro."),
+  });
+
+  return (
+    <Card className="p-4 space-y-3">
+      <h3 className="text-sm font-medium">Editar template</h3>
+      <div className="flex gap-2">
+        <div className="flex-1 space-y-1">
+          <label className="text-xs text-[var(--text-muted)]">Nome *</label>
+          <input value={name} onChange={e => setName(e.target.value)}
+            className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
+        </div>
+        <div className="flex-1 space-y-1">
+          <label className="text-xs text-[var(--text-muted)]">E-mail *</label>
+          <input type="email" value={email} onChange={e => setEmail(e.target.value)}
+            className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
+        </div>
+      </div>
+      <label className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
+        <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
+        Ativo
+      </label>
+      {err && <p className="text-xs text-[var(--red)]">{err}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => { setErr(null); mut.mutate(); }}
+          disabled={mut.isPending || !name.trim() || !email.trim()}>
+          {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onDone}>Cancelar</Button>
+      </div>
+    </Card>
+  );
+}
+
+function EditScheduleForm({ tenantId, schedule, onDone }: {
+  tenantId: string; schedule: Schedule; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [intervalHours, setIntervalHours] = useState(String(Math.round(schedule.interval_secs / 3600)));
+  const [enabled, setEnabled] = useState(schedule.enabled);
+  const [err, setErr] = useState<string | null>(null);
+
+  const mut = useMutation({
+    mutationFn: () =>
+      api.patch(`/api/v1/reports/schedules/${schedule.report_schedule_id}`, {
+        interval_secs: parseInt(intervalHours) * 3600,
+        enabled,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["report-schedules", tenantId] });
+      toast("Agendamento atualizado.", "success");
+      onDone();
+    },
+    onError: (e: unknown) => setErr((e as { detail?: string })?.detail ?? "Erro."),
+  });
+
+  return (
+    <Card className="p-4 space-y-3">
+      <h3 className="text-sm font-medium">Editar agendamento</h3>
+      <div className="flex gap-2 items-end">
+        <div className="space-y-1">
+          <label className="text-xs text-[var(--text-muted)]">Intervalo (horas)</label>
+          <input type="number" min="1" value={intervalHours}
+            onChange={e => setIntervalHours(e.target.value)}
+            className="w-28 text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
+        </div>
+        <label className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer pb-1.5">
+          <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
+          Ativo
+        </label>
+      </div>
+      {err && <p className="text-xs text-[var(--red)]">{err}</p>}
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => { setErr(null); mut.mutate(); }}
+          disabled={mut.isPending || !intervalHours}>
+          {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
+        </Button>
+        <Button variant="secondary" size="sm" onClick={onDone}>Cancelar</Button>
+      </div>
+    </Card>
+  );
+}
+
 function CreateTemplateForm({ tenantId, onDone }: { tenantId: string; onDone: () => void }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -389,6 +493,8 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
   const [confirmDeleteScheduleId, setConfirmDeleteScheduleId] = useState<string | null>(null);
   const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<string | null>(null);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
 
   const templates = useQuery({
     queryKey: ["report-templates", tenantId],
@@ -432,6 +538,16 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
     onError: () => toast("Erro ao enviar relatório.", "error"),
   });
 
+  const retryDeliveryMut = useMutation({
+    mutationFn: (delivery_id: string) =>
+      api.post(`/api/v1/reports/deliveries/${delivery_id}/retry`, {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["report-deliveries", tenantId] });
+      toast("Reenvio enfileirado.", "success");
+    },
+    onError: () => toast("Erro ao reenviar.", "error"),
+  });
+
   const tabs = [
     { id: "templates" as const, label: t("reports.tabTemplates") },
     { id: "schedules" as const, label: t("reports.tabSchedules") },
@@ -461,6 +577,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
       {creatingTemplate && tab === "templates" && (
         <CreateTemplateForm tenantId={tenantId} onDone={() => setCreatingTemplate(false)} />
       )}
+      {editingTemplateId && tab === "templates" && (() => {
+        const tpl = (templates.data ?? []).find(t => t.template_id === editingTemplateId);
+        return tpl ? (
+          <EditTemplateForm tenantId={tenantId} template={tpl}
+            onDone={() => setEditingTemplateId(null)} />
+        ) : null;
+      })()}
       {creatingSchedule && tab === "schedules" && (
         <AddScheduleForm
           tenantId={tenantId}
@@ -468,6 +591,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
           onDone={() => setCreatingSchedule(false)}
         />
       )}
+      {editingScheduleId && tab === "schedules" && (() => {
+        const sched = (schedules.data ?? []).find(s => s.report_schedule_id === editingScheduleId);
+        return sched ? (
+          <EditScheduleForm tenantId={tenantId} schedule={sched}
+            onDone={() => setEditingScheduleId(null)} />
+        ) : null;
+      })()}
 
       <div className="flex gap-1 border-b border-[var(--border)]">
         {tabs.map(tabItem => (
@@ -519,6 +649,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                           onClick={() => setPreviewType(tpl.report_type)}
                           className="text-[10px] text-[var(--text-muted)] hover:text-[var(--text)] underline">
                           Visualizar
+                        </button>
+                        <button
+                          onClick={() => setEditingTemplateId(
+                            editingTemplateId === tpl.template_id ? null : tpl.template_id
+                          )}
+                          className="text-[10px] text-[var(--brand)] hover:underline">
+                          Editar
                         </button>
                         {tpl.enabled && (
                           <button
@@ -586,6 +723,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                               : "Assinantes"}
                           </button>
                           <button
+                            onClick={() => setEditingScheduleId(
+                              editingScheduleId === s.report_schedule_id ? null : s.report_schedule_id
+                            )}
+                            className="text-[10px] text-[var(--brand)] hover:underline">
+                            Editar
+                          </button>
+                          <button
                             onClick={() => setConfirmDeleteScheduleId(s.report_schedule_id)}
                             className="text-[10px] text-[var(--text-muted)] hover:text-[var(--red)] underline">
                             Excluir
@@ -630,7 +774,18 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                 {(deliveries.data ?? []).map(d => (
                   <tr key={d.delivery_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5">
-                      <Badge variant={OUTCOME_VARIANTS[d.outcome] ?? "muted"}>{d.outcome}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={OUTCOME_VARIANTS[d.outcome] ?? "muted"}>{d.outcome}</Badge>
+                        {d.outcome === "failed" && (
+                          <button
+                            onClick={() => retryDeliveryMut.mutate(d.delivery_id)}
+                            disabled={retryDeliveryMut.isPending}
+                            title={d.error_detail ?? undefined}
+                            className="text-[10px] text-[var(--brand)] hover:underline disabled:opacity-40">
+                            Retry
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">
                       {REPORT_TYPES.find(r => r.value === d.report_type)?.label ?? d.report_type}

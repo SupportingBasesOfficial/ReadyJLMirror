@@ -111,6 +111,52 @@ async def create_template(request: Request, body: CreateTemplate) -> dict:
     return {"template_id": template_id, "name": name}
 
 
+class PatchTemplate(BaseModel):
+    name: str | None = None
+    delivery_email: str | None = None
+    enabled: bool | None = None
+
+
+@router.patch("/templates/{template_id}")
+async def patch_template(request: Request, template_id: str, body: PatchTemplate) -> dict:
+    tenant_id = await _require_operator(request)
+
+    if body.name is not None:
+        name = body.name.strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="name is required")
+        if len(name) > 120:
+            raise HTTPException(status_code=422, detail="name max 120 chars")
+    if body.delivery_email is not None:
+        email = body.delivery_email.strip()
+        if "@" not in email or "." not in email:
+            raise HTTPException(status_code=422, detail="invalid delivery_email")
+
+    async with db_tenant_connection(tenant_id) as conn:
+        row = await conn.execute(
+            "SELECT name, delivery_email, enabled FROM g1.report_template "
+            "WHERE tenant_id=%s AND template_id=%s",
+            (tenant_id, template_id),
+        )
+        record = await row.fetchone()
+        if record is None:
+            raise HTTPException(status_code=404, detail="template not found")
+
+        new_name = body.name.strip() if body.name is not None else record[0]
+        new_email = body.delivery_email.strip() if body.delivery_email is not None else record[1]
+        new_enabled = body.enabled if body.enabled is not None else record[2]
+
+        await conn.execute(
+            "UPDATE g1.report_template "
+            "SET name=%s, delivery_email=%s, enabled=%s, updated_at=now() "
+            "WHERE tenant_id=%s AND template_id=%s",
+            (new_name, new_email, new_enabled, tenant_id, template_id),
+        )
+        await conn.commit()
+    return {"template_id": template_id, "name": new_name,
+            "delivery_email": new_email, "enabled": new_enabled}
+
+
 @router.delete("/templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_template(request: Request, template_id: str) -> Response:
     tenant_id = await _require_operator(request)
@@ -210,6 +256,43 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
         )
         await conn.commit()
     return {"report_schedule_id": schedule_id, "template_id": body.template_id}
+
+
+class PatchSchedule(BaseModel):
+    interval_secs: int | None = None
+    enabled: bool | None = None
+
+
+@router.patch("/schedules/{schedule_id}")
+async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule) -> dict:
+    tenant_id = await _require_operator(request)
+
+    if body.interval_secs is not None and body.interval_secs < 3600:
+        raise HTTPException(status_code=422,
+                            detail="interval_secs must be at least 3600 (1 hour)")
+
+    async with db_tenant_connection(tenant_id) as conn:
+        row = await conn.execute(
+            "SELECT interval_secs, enabled FROM g1.report_schedule "
+            "WHERE tenant_id=%s AND report_schedule_id=%s",
+            (tenant_id, schedule_id),
+        )
+        record = await row.fetchone()
+        if record is None:
+            raise HTTPException(status_code=404, detail="schedule not found")
+
+        new_interval = body.interval_secs if body.interval_secs is not None else record[0]
+        new_enabled = body.enabled if body.enabled is not None else record[1]
+
+        await conn.execute(
+            "UPDATE g1.report_schedule "
+            "SET interval_secs=%s, enabled=%s "
+            "WHERE report_schedule_id=%s",
+            (new_interval, new_enabled, schedule_id),
+        )
+        await conn.commit()
+    return {"report_schedule_id": schedule_id,
+            "interval_secs": new_interval, "enabled": new_enabled}
 
 
 @router.delete("/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -367,6 +450,34 @@ async def list_deliveries(request: Request) -> list:
         )
         cols = [d[0] for d in rows.description]
         return [dict(zip(cols, r)) for r in await rows.fetchall()]
+
+
+# ── Delivery retry ────────────────────────────────────────────────────────────
+
+@router.post("/deliveries/{delivery_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+async def retry_delivery(request: Request, delivery_id: str) -> dict:
+    """Reset a failed delivery back to 'pending' so the worker retries it."""
+    tenant_id = await _require_operator(request)
+    async with db_tenant_connection(tenant_id) as conn:
+        row = await conn.execute(
+            "SELECT outcome FROM g1.report_delivery "
+            "WHERE tenant_id=%s AND delivery_id=%s",
+            (tenant_id, delivery_id),
+        )
+        record = await row.fetchone()
+        if record is None:
+            raise HTTPException(status_code=404, detail="delivery not found")
+        if record[0] != "failed":
+            raise HTTPException(status_code=422,
+                                detail="only failed deliveries can be retried")
+        await conn.execute(
+            "UPDATE g1.report_delivery "
+            "SET outcome='pending', error_detail=NULL, delivered_at=NULL "
+            "WHERE delivery_id=%s",
+            (delivery_id,),
+        )
+        await conn.commit()
+    return {"delivery_id": delivery_id, "status": "queued"}
 
 
 # ── On-demand CSV download ─────────────────────────────────────────────────────
