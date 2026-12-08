@@ -20,6 +20,8 @@ interface User {
   first_name: string;
   last_name: string;
   kc_enabled: boolean;
+  last_login: string | null;
+  mfa_enabled: boolean | null;
 }
 
 const ROLES = ["admin", "operator", "viewer", "auditor"] as const;
@@ -683,6 +685,7 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const [search, setSearch] = useState("");
   const [showInvite, setShowInvite] = useState(false);
   const [editUser, setEditUser] = useState<User | null>(null);
   const [tempPwd, setTempPwd] = useState<{ email: string; pwd: string } | null>(null);
@@ -738,8 +741,13 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
   });
 
   const users = q.data ?? [];
-  const active = users.filter((u) => u.active && u.membership_state === "active");
-  const inactive = users.filter((u) => !u.active || u.membership_state !== "active");
+  const q_lower = search.toLowerCase();
+  const matches = (u: User) =>
+    !q_lower ||
+    fullName(u).toLowerCase().includes(q_lower) ||
+    u.email.toLowerCase().includes(q_lower);
+  const active = users.filter((u) => u.active && u.membership_state === "active" && matches(u));
+  const inactive = users.filter((u) => (!u.active || u.membership_state !== "active") && matches(u));
 
   const handleConfirm = () => {
     if (!confirmAction) return;
@@ -765,6 +773,15 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
           </CardHeader>
           <div className="flex items-center gap-2">
             {q.isFetching && <Spinner className="w-3 h-3" />}
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("users.search") || "Buscar…"}
+              className="text-xs px-2 py-1 rounded border border-[var(--border)]
+                bg-[var(--surface-2)] text-[var(--text)] placeholder:text-[var(--text-muted)]
+                outline-none focus:ring-1 focus:ring-[var(--brand)] w-40"
+            />
             <Button size="sm" onClick={() => setShowInvite(true)}>
               <UserPlus size={13} />
               {t("users.invite")}
@@ -786,7 +803,8 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
                   <th className="text-left px-2 py-1.5 font-medium">{t("users.colName")}</th>
                   <th className="text-left px-2 py-1.5 font-medium">{t("users.colEmail")}</th>
                   <th className="text-left px-2 py-1.5 font-medium">{t("users.colRole")}</th>
-                  <th className="text-left px-2 py-1.5 font-medium">{t("users.colCreated")}</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{t("users.colLastLogin") || "Último Login"}</th>
+                  <th className="text-left px-2 py-1.5 font-medium">2FA</th>
                   <th className="px-2 py-1.5" />
                 </tr>
               </thead>
@@ -807,8 +825,17 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
                     <td className="px-2 py-2">
                       <RoleCell user={u} />
                     </td>
-                    <td className="px-2 py-2 text-[var(--text-muted)]">
-                      {fmt(u.created_at)}
+                    <td className="px-2 py-2 text-[var(--text-muted)] whitespace-nowrap">
+                      {fmt(u.last_login)}
+                    </td>
+                    <td className="px-2 py-2">
+                      {u.mfa_enabled === true ? (
+                        <Badge variant="success" className="text-[10px]">MFA</Badge>
+                      ) : u.mfa_enabled === false ? (
+                        <Badge variant="muted" className="text-[10px]">Sem MFA</Badge>
+                      ) : (
+                        <span className="text-[var(--text-muted)]">—</span>
+                      )}
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex items-center gap-1 justify-end">

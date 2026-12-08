@@ -66,10 +66,14 @@ async def list_users(request: Request) -> list[dict]:
             """
             SELECT p.principal_id, p.active, p.created_at,
                    p.display_name, p.email, p.idp_subject_ref,
-                   tm.role, tm.state AS membership_state
+                   tm.role, tm.state AS membership_state,
+                   MAX(bs.authenticated_at) AS last_login
               FROM g1.principals p
               JOIN g1.tenant_memberships tm ON tm.principal_id = p.principal_id
+              LEFT JOIN g1.browser_sessions bs ON bs.principal_id = p.principal_id
              WHERE tm.tenant_id = %s
+             GROUP BY p.principal_id, p.active, p.created_at, p.display_name,
+                      p.email, p.idp_subject_ref, tm.role, tm.state
              ORDER BY p.created_at
             """,
             (tenant,),
@@ -91,6 +95,8 @@ async def list_users(request: Request) -> list[dict]:
             "kc_enabled": r[1],
             "role": r[6],
             "membership_state": r[7],
+            "last_login": r[8].isoformat() if r[8] else None,
+            "mfa_enabled": None,
         })
     return result
 
