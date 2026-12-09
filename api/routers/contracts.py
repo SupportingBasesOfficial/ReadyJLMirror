@@ -155,7 +155,7 @@ async def list_contracts(request: Request, status: Optional[str] = None) -> list
                        c.start_date, c.end_date, c.monthly_hours, c.hourly_rate,
                        c.currency, c.client_id, c.created_at,
                        COALESCE(SUM(h.hours), 0) AS used_hours_total
-                FROM g1.contract c
+                FROM g1.service_contract c
                 LEFT JOIN g1.contract_hour_entry h ON h.contract_id = c.contract_id
                 WHERE c.tenant_id = %s AND c.status = %s
                 GROUP BY c.contract_id
@@ -170,7 +170,7 @@ async def list_contracts(request: Request, status: Optional[str] = None) -> list
                        c.start_date, c.end_date, c.monthly_hours, c.hourly_rate,
                        c.currency, c.client_id, c.created_at,
                        COALESCE(SUM(h.hours), 0) AS used_hours_total
-                FROM g1.contract c
+                FROM g1.service_contract c
                 LEFT JOIN g1.contract_hour_entry h ON h.contract_id = c.contract_id
                 WHERE c.tenant_id = %s
                 GROUP BY c.contract_id
@@ -190,7 +190,7 @@ async def create_contract(request: Request, body: ContractCreate) -> dict:
     async with db_connection() as conn:
         cur = await conn.execute(
             """
-            INSERT INTO g1.contract
+            INSERT INTO g1.service_contract
                 (tenant_id, name, contract_type, status, start_date, end_date,
                  monthly_hours, hourly_rate, currency, client_id, notes, created_by)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -216,7 +216,7 @@ async def get_contract(request: Request, contract_id: str) -> dict:
                    c.start_date, c.end_date, c.monthly_hours, c.hourly_rate,
                    c.currency, c.client_id, c.notes, c.created_at, c.created_by,
                    COALESCE(SUM(h.hours), 0) AS used_hours_total
-            FROM g1.contract c
+            FROM g1.service_contract c
             LEFT JOIN g1.contract_hour_entry h ON h.contract_id = c.contract_id
             WHERE c.contract_id = %s AND c.tenant_id = %s
             GROUP BY c.contract_id
@@ -253,7 +253,7 @@ async def update_contract(request: Request, contract_id: str, body: ContractUpda
     params.extend([contract_id, tid])
     async with db_connection() as conn:
         cur = await conn.execute(
-            f"UPDATE g1.contract SET {', '.join(updates)} "
+            f"UPDATE g1.service_contractSET {', '.join(updates)} "
             "WHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
             params,
         )
@@ -270,7 +270,7 @@ async def delete_contract(request: Request, contract_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
-            "DELETE FROM g1.contract WHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
+            "DELETE FROM g1.service_contractWHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
             (contract_id, tid),
         )
         if not await cur.fetchone():
@@ -286,7 +286,7 @@ async def list_hours(request: Request, contract_id: str, limit: int = 100, offse
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT 1 FROM g1.contract WHERE contract_id = %s AND tenant_id = %s",
+            "SELECT 1 FROM g1.service_contract WHERE contract_id = %s AND tenant_id = %s",
             (contract_id, tid),
         )
         if not await cur.fetchone():
@@ -312,14 +312,14 @@ async def add_hours(request: Request, contract_id: str, body: HourEntry) -> dict
     entry_date = body.entry_date or date.today()
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT 1 FROM g1.contract WHERE contract_id = %s AND tenant_id = %s AND status = 'active'",
+            "SELECT 1 FROM g1.service_contract WHERE contract_id = %s AND tenant_id = %s AND status = 'active'",
             (contract_id, tid),
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="contract not found or not active")
         cur2 = await conn.execute(
             """
-            INSERT INTO g1.contract_hour_entry
+            INSERT INTO g1.service_contract_hour_entry
                 (contract_id, tenant_id, description, hours, entry_date, recorded_by)
             VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING entry_id, created_at
@@ -353,7 +353,7 @@ async def list_closures(request: Request, contract_id: str) -> list[dict]:
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT 1 FROM g1.contract WHERE contract_id = %s AND tenant_id = %s",
+            "SELECT 1 FROM g1.service_contract WHERE contract_id = %s AND tenant_id = %s",
             (contract_id, tid),
         )
         if not await cur.fetchone():
@@ -379,7 +379,7 @@ async def create_closure(request: Request, contract_id: str, body: ClosureCreate
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT monthly_hours, hourly_rate FROM g1.contract WHERE contract_id = %s AND tenant_id = %s",
+            "SELECT monthly_hours, hourly_rate FROM g1.service_contract WHERE contract_id = %s AND tenant_id = %s",
             (contract_id, tid),
         )
         contract_row = await cur.fetchone()
@@ -398,7 +398,7 @@ async def create_closure(request: Request, contract_id: str, body: ClosureCreate
 
         cur3 = await conn.execute(
             """
-            INSERT INTO g1.contract_closure
+            INSERT INTO g1.service_contract_closure
                 (contract_id, tenant_id, period_start, period_end,
                  contracted_hours, used_hours, total_amount, notes)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
