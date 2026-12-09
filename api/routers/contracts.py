@@ -253,7 +253,7 @@ async def update_contract(request: Request, contract_id: str, body: ContractUpda
     params.extend([contract_id, tid])
     async with db_connection() as conn:
         cur = await conn.execute(
-            f"UPDATE g1.service_contractSET {', '.join(updates)} "
+            f"UPDATE g1.service_contract SET {', '.join(updates)} "
             "WHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
             params,
         )
@@ -270,7 +270,7 @@ async def delete_contract(request: Request, contract_id: str) -> None:
     tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
-            "DELETE FROM g1.service_contractWHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
+            "DELETE FROM g1.service_contract WHERE contract_id = %s AND tenant_id = %s RETURNING contract_id",
             (contract_id, tid),
         )
         if not await cur.fetchone():
@@ -319,7 +319,7 @@ async def add_hours(request: Request, contract_id: str, body: HourEntry) -> dict
             raise HTTPException(status_code=404, detail="contract not found or not active")
         cur2 = await conn.execute(
             """
-            INSERT INTO g1.service_contract_hour_entry
+            INSERT INTO g1.contract_hour_entry
                 (contract_id, tenant_id, description, hours, entry_date, recorded_by)
             VALUES (%s, %s, %s, %s, %s, %s)
             RETURNING entry_id, created_at
@@ -398,7 +398,7 @@ async def create_closure(request: Request, contract_id: str, body: ClosureCreate
 
         cur3 = await conn.execute(
             """
-            INSERT INTO g1.service_contract_closure
+            INSERT INTO g1.contract_closure
                 (contract_id, tenant_id, period_start, period_end,
                  contracted_hours, used_hours, total_amount, notes)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
