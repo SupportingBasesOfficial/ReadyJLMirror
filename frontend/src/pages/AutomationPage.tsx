@@ -10,6 +10,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
+import { useColumnOrder } from "@/components/ui/use-column-order";
+import { DraggableTh } from "@/components/ui/draggable-th";
 
 interface Script {
   script_id: string;
@@ -306,6 +308,11 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
   ];
 
   const { search, setSearch, deferred: q_lower } = useSearch();
+
+  type ScriptCol = "colName" | "colType" | "colStatus" | "colApproval";
+  const SCRIPT_COLS: ScriptCol[] = ["colName", "colType", "colStatus", "colApproval"];
+  const { order: scriptColOrder, moveColumn: moveScriptCol } = useColumnOrder(SCRIPT_COLS, "jlm_auto_script_cols");
+
   const scriptToDelete = (scripts.data ?? []).find((s) => s.script_id === confirmDeleteScriptId);
   const scheduleToDelete = (schedules.data ?? []).find((s) => s.schedule_id === confirmDeleteScheduleId);
 
@@ -364,41 +371,27 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
             <table className="w-full text-xs">
               <thead className="bg-[var(--surface-2)]">
                 <tr className="text-left text-[var(--text-muted)] uppercase tracking-wider text-[10px]">
-                  <th className="px-4 py-2.5 font-medium">{t("automation.colName")}</th>
-                  <th className="px-4 py-2.5 font-medium">{t("automation.colType")}</th>
-                  <th className="px-4 py-2.5 font-medium">{t("automation.colStatus")}</th>
-                  <th className="px-4 py-2.5 font-medium">Aprovação</th>
-                  <th className="px-4 py-2.5 font-medium"></th>
+                  {scriptColOrder.map((col, idx) => (
+                    <DraggableTh key={col} index={idx} onMove={moveScriptCol}>
+                      {col === "colApproval" ? "Aprovação" : t(`automation.${col}`)}
+                    </DraggableTh>
+                  ))}
+                  <DraggableTh index={scriptColOrder.length} onMove={moveScriptCol} fixed />
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(scripts.data ?? []).filter(s => !q_lower || s.name.toLowerCase().includes(q_lower) || s.script_type.toLowerCase().includes(q_lower)).map(s => (
+                {(scripts.data ?? []).filter(s => !q_lower || s.name.toLowerCase().includes(q_lower) || s.script_type.toLowerCase().includes(q_lower)).map(s => {
+                  const scriptCell = (col: ScriptCol) => {
+                    switch (col) {
+                      case "colName": return <td key={col} className="px-4 py-2.5 font-medium text-[var(--text)]">{s.name}{s.description && <span className="ml-2 text-[10px] text-[var(--text-muted)] font-normal">{s.description}</span>}</td>;
+                      case "colType": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)]"><Badge variant="muted">{s.script_type}</Badge></td>;
+                      case "colStatus": return <td key={col} className="px-4 py-2.5"><Badge variant={s.enabled ? "success" : "muted"}>{s.enabled ? t("common.enabled") : t("common.disabled")}</Badge></td>;
+                      case "colApproval": return <td key={col} className="px-4 py-2.5">{s.approval_required ? <Badge variant={APPROVAL_VARIANTS[s.approval_status] ?? "muted"}>{APPROVAL_LABELS[s.approval_status] ?? s.approval_status}</Badge> : <span className="text-[var(--text-muted)]">—</span>}</td>;
+                    }
+                  };
+                  return (
                   <tr key={s.script_id} className="hover:bg-[var(--surface-2)] transition-colors">
-                    <td className="px-4 py-2.5 font-medium text-[var(--text)]">
-                      {s.name}
-                      {s.description && (
-                        <span className="ml-2 text-[10px] text-[var(--text-muted)] font-normal">
-                          {s.description}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-[var(--text-muted)]">
-                      <Badge variant="muted">{s.script_type}</Badge>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant={s.enabled ? "success" : "muted"}>
-                        {s.enabled ? t("common.enabled") : t("common.disabled")}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {s.approval_required ? (
-                        <Badge variant={APPROVAL_VARIANTS[s.approval_status] ?? "muted"}>
-                          {APPROVAL_LABELS[s.approval_status] ?? s.approval_status}
-                        </Badge>
-                      ) : (
-                        <span className="text-[var(--text-muted)]">—</span>
-                      )}
-                    </td>
+                    {scriptColOrder.map(scriptCell)}
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-2">
                         {canOperate && s.enabled && (!s.approval_required || s.approval_status === "approved") && (
@@ -441,7 +434,8 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           )}

@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
+import { useColumnOrder } from "@/components/ui/use-column-order";
+import { DraggableTh } from "@/components/ui/draggable-th";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -167,6 +169,10 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
   const [page, setPage] = useState(0);
   const { search, setSearch, deferred: q_lower } = useSearch();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  type AlertCol = "severity" | "event" | "state" | "source" | "opened";
+  const ALERT_COLS: AlertCol[] = ["severity", "event", "state", "source", "opened"];
+  const { order: colOrder, moveColumn } = useColumnOrder(ALERT_COLS, `jlm_alerts_cols_${tenantId}`);
   // Track whether we already auto-opened for the current highlight value so that
   // navigating back to the list doesn't immediately re-open the detail.
   const [autoOpenedFor, setAutoOpenedFor] = useState<string | null>(null);
@@ -321,12 +327,14 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
           <table className="w-full text-xs">
             <thead className="bg-[var(--surface-2)]">
               <tr className="text-left text-[var(--text-muted)] uppercase tracking-wider text-[10px]">
-                <th className="px-4 py-2.5 font-medium">{t("alerts.severity")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("alerts.event")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("alerts.state")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("alerts.source")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("alerts.opened")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("alerts.actions")}</th>
+                {colOrder.map((col, idx) => (
+                  <DraggableTh key={col} index={idx} onMove={moveColumn}>
+                    {t(`alerts.${col}`)}
+                  </DraggableTh>
+                ))}
+                <DraggableTh index={colOrder.length} onMove={moveColumn} fixed>
+                  {t("alerts.actions")}
+                </DraggableTh>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -336,6 +344,37 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
                     (snoozeMut.variables as { alertId: string } | undefined)?.alertId === a.alert_id) ||
                   (unsnoozeMut.isPending && unsnoozeMut.variables === a.alert_id);
                 const isHighlighted = highlight === a.alert_id;
+                const cellFor = (col: AlertCol) => {
+                  switch (col) {
+                    case "severity": return (
+                      <td key={col} className="px-4 py-2.5">
+                        <Badge variant={sevVariant(a.source_evidence_summary?.severity_class)}>
+                          {(a.source_evidence_summary?.severity_class ?? "unknown").toUpperCase()}
+                        </Badge>
+                      </td>
+                    );
+                    case "event": return (
+                      <td key={col} className="px-4 py-2.5 text-[var(--text)] max-w-[200px] truncate font-mono text-[10px]">
+                        {alertTitle(a)}
+                      </td>
+                    );
+                    case "state": return (
+                      <td key={col} className="px-4 py-2.5">
+                        <Badge variant={lcVariant(a.lifecycle_state)}>{a.lifecycle_state}</Badge>
+                      </td>
+                    );
+                    case "source": return (
+                      <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] max-w-[120px] truncate text-[11px]">
+                        {sourceNameMap[a.monitoring_source_id] ?? a.monitoring_source_id}
+                      </td>
+                    );
+                    case "opened": return (
+                      <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
+                        {fmtTs(a.opened_at)}
+                      </td>
+                    );
+                  }
+                };
                 return (
                   <tr
                     key={a.alert_id}
@@ -347,23 +386,7 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
                         : "hover:bg-[var(--surface-2)]",
                     ].join(" ")}
                   >
-                    <td className="px-4 py-2.5">
-                      <Badge variant={sevVariant(a.source_evidence_summary?.severity_class)}>
-                        {(a.source_evidence_summary?.severity_class ?? "unknown").toUpperCase()}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-2.5 text-[var(--text)] max-w-[200px] truncate font-mono text-[10px]">
-                      {alertTitle(a)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Badge variant={lcVariant(a.lifecycle_state)}>{a.lifecycle_state}</Badge>
-                    </td>
-                    <td className="px-4 py-2.5 text-[var(--text-muted)] max-w-[120px] truncate text-[11px]">
-                      {sourceNameMap[a.monitoring_source_id] ?? a.monitoring_source_id}
-                    </td>
-                    <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(a.opened_at)}
-                    </td>
+                    {colOrder.map(cellFor)}
                     <td className="px-4 py-2.5" onClick={(e) => e.stopPropagation()}>
                       {canOperate && a.lifecycle_state === "active" && (
                         <SnoozeControl

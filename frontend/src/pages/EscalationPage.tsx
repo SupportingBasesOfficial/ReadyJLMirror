@@ -10,6 +10,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
+import { useColumnOrder } from "@/components/ui/use-column-order";
+import { DraggableTh } from "@/components/ui/draggable-th";
 
 interface EscalationPolicy {
   policy_id: string;
@@ -481,6 +483,10 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
   const policies = allPolicies.filter(p => !q_lower || p.name.toLowerCase().includes(q_lower));
   const deletingPolicy = allPolicies.find((p) => p.policy_id === deletingId);
 
+  type EscCol = "colPolicy" | "colDescription" | "colLinked" | "colCreated";
+  const ESC_COLS: EscCol[] = ["colPolicy", "colDescription", "colLinked", "colCreated"];
+  const { order: escColOrder, moveColumn: moveEscCol } = useColumnOrder(ESC_COLS, "jlm_esc_cols");
+
   return (
     <div className="space-y-4">
       {deletingId && deletingPolicy && (
@@ -583,34 +589,31 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
           <table className="w-full text-xs">
             <thead className="bg-[var(--surface-2)]">
               <tr className="text-left text-[var(--text-muted)] uppercase tracking-wider text-[10px]">
-                <th className="px-4 py-2.5 font-medium">{t("escalation.colPolicy")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("escalation.colDescription")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("escalation.colLinked")}</th>
-                <th className="px-4 py-2.5 font-medium">{t("escalation.colCreated")}</th>
-                <th className="px-4 py-2.5 font-medium"></th>
+                {escColOrder.map((col, idx) => (
+                  <DraggableTh key={col} index={idx} onMove={moveEscCol}>
+                    {t(`escalation.${col}`)}
+                  </DraggableTh>
+                ))}
+                <DraggableTh index={escColOrder.length} onMove={moveEscCol} fixed />
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
-              {policies.map((p) => (
+              {policies.map((p) => {
+                const escCellFor = (col: EscCol) => {
+                  switch (col) {
+                    case "colPolicy": return <td key={col} className="px-4 py-2.5 font-medium text-[var(--text)]">{p.name}</td>;
+                    case "colDescription": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] max-w-[240px] truncate">{p.description ?? "—"}</td>;
+                    case "colLinked": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] font-mono text-[10px]">{p.linked_alert_policy_id ? p.linked_alert_policy_id.slice(0, 20) + "…" : "—"}</td>;
+                    case "colCreated": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">{new Date(p.created_at).toLocaleDateString()}</td>;
+                  }
+                };
+                return (
                 <tr
                   key={p.policy_id}
                   onClick={() => setSelectedPolicyId(p.policy_id)}
                   className="hover:bg-[var(--surface-2)] cursor-pointer transition-colors"
                 >
-                  <td className="px-4 py-2.5 font-medium text-[var(--text)]">
-                    {p.name}
-                  </td>
-                  <td className="px-4 py-2.5 text-[var(--text-muted)] max-w-[240px] truncate">
-                    {p.description ?? "—"}
-                  </td>
-                  <td className="px-4 py-2.5 text-[var(--text-muted)] font-mono text-[10px]">
-                    {p.linked_alert_policy_id
-                      ? p.linked_alert_policy_id.slice(0, 20) + "…"
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                    {new Date(p.created_at).toLocaleDateString()}
-                  </td>
+                  {escColOrder.map(escCellFor)}
                   <td
                     className="px-4 py-2.5"
                     onClick={(e) => e.stopPropagation()}
@@ -635,7 +638,8 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         )}
