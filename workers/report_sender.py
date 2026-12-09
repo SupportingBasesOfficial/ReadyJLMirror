@@ -13,8 +13,10 @@ import smtplib
 from datetime import datetime, timedelta, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import psycopg
+from croniter import croniter
 
 from shared.smtp_crypto import decrypt_password
 
@@ -228,7 +230,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
 
     cur = conn.execute(
         """
-        SELECT s.report_schedule_id, s.tenant_id, s.template_id, s.interval_secs,
+        SELECT s.report_schedule_id, s.tenant_id, s.template_id,
+               s.interval_secs, s.cron_expression, s.timezone,
                t.name, t.report_type, t.delivery_email, t.enabled
           FROM g1.report_schedule s
           JOIN g1.report_template t ON t.template_id = s.template_id
@@ -241,6 +244,7 @@ def _process_pending(conn: psycopg.Connection) -> int:
     due = cur.fetchall()
 
     for (schedule_id, tenant_id, template_id, interval_secs,
+         cron_expression, tz_name,
          name, report_type, recipient, tmpl_enabled) in due:
 
         if not tmpl_enabled:
@@ -255,10 +259,23 @@ def _process_pending(conn: psycopg.Connection) -> int:
             "SELECT set_config('jlmirror.tenant_id', %s, false)", (tenant_id,))
 
         period_end = now
-        period_start = now - timedelta(seconds=interval_secs)
         delivery_id = f"rdel:{secrets.token_urlsafe(16)}"
-        next_send = datetime.fromtimestamp(
-            now.timestamp() + interval_secs, tz=timezone.utc)
+
+        if cron_expression:
+            try:
+                tz = ZoneInfo(tz_name or "UTC")
+            except ZoneInfoNotFoundError:
+                tz = timezone.utc
+            now_local = now.astimezone(tz)
+            cron = croniter(cron_expression, now_local)
+            prev_local = cron.get_prev(datetime)
+            next_local = cron.get_next(datetime)
+            period_start = prev_local.astimezone(timezone.utc)
+            next_send = next_local.astimezone(timezone.utc)
+        else:
+            period_start = now - timedelta(seconds=interval_secs)
+            next_send = datetime.fromtimestamp(
+                now.timestamp() + interval_secs, tz=timezone.utc)
 
         # Create delivery record
         conn.execute(

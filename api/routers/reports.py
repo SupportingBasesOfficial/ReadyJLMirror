@@ -7,6 +7,7 @@ import io
 import uuid
 from datetime import datetime, timezone
 
+from croniter import croniter
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -26,9 +27,23 @@ class CreateTemplate(BaseModel):
     delivery_email: str
 
 
+def _validate_schedule_mode(interval_secs: int | None, cron_expression: str | None) -> None:
+    if interval_secs is None and cron_expression is None:
+        raise HTTPException(status_code=422,
+                            detail="interval_secs ou cron_expression é obrigatório")
+    if interval_secs is not None and interval_secs < 3600:
+        raise HTTPException(status_code=422,
+                            detail="interval_secs deve ser pelo menos 3600 (1 hora)")
+    if cron_expression is not None and not croniter.is_valid(cron_expression):
+        raise HTTPException(status_code=422,
+                            detail=f"cron_expression inválida: {cron_expression!r}")
+
+
 class CreateSchedule(BaseModel):
     template_id: str
-    interval_secs: int  # min 3600
+    interval_secs: int | None = None
+    cron_expression: str | None = None
+    timezone: str = "UTC"
 
 
 def _require_tenant(request: Request) -> str:
@@ -215,7 +230,8 @@ async def list_schedules(request: Request) -> list:
             """
             SELECT s.report_schedule_id, s.template_id, t.name AS template_name,
                    t.report_type, t.delivery_email,
-                   s.interval_secs, s.last_sent_at, s.next_send_at,
+                   s.interval_secs, s.cron_expression, s.timezone,
+                   s.last_sent_at, s.next_send_at,
                    s.enabled, s.created_at
               FROM g1.report_schedule s
               JOIN g1.report_template t ON t.template_id = s.template_id
@@ -231,9 +247,7 @@ async def list_schedules(request: Request) -> list:
 @router.post("/schedules", status_code=status.HTTP_201_CREATED)
 async def create_schedule(request: Request, body: CreateSchedule) -> dict:
     tenant_id = await _require_operator(request)
-    if body.interval_secs < 3600:
-        raise HTTPException(status_code=422,
-                            detail="interval_secs must be at least 3600 (1 hour)")
+    _validate_schedule_mode(body.interval_secs, body.cron_expression)
 
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
@@ -249,10 +263,12 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
         await conn.execute(
             """
             INSERT INTO g1.report_schedule
-                (report_schedule_id, tenant_id, template_id, interval_secs)
-            VALUES (%s, %s, %s, %s)
+                (report_schedule_id, tenant_id, template_id,
+                 interval_secs, cron_expression, timezone)
+            VALUES (%s, %s, %s, %s, %s, %s)
             """,
-            (schedule_id, tenant_id, body.template_id, body.interval_secs),
+            (schedule_id, tenant_id, body.template_id,
+             body.interval_secs, body.cron_expression, body.timezone),
         )
         await conn.commit()
     return {"report_schedule_id": schedule_id, "template_id": body.template_id}
@@ -260,6 +276,8 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
 
 class PatchSchedule(BaseModel):
     interval_secs: int | None = None
+    cron_expression: str | None = None
+    timezone: str | None = None
     enabled: bool | None = None
 
 
@@ -267,13 +285,10 @@ class PatchSchedule(BaseModel):
 async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule) -> dict:
     tenant_id = await _require_operator(request)
 
-    if body.interval_secs is not None and body.interval_secs < 3600:
-        raise HTTPException(status_code=422,
-                            detail="interval_secs must be at least 3600 (1 hour)")
-
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
-            "SELECT interval_secs, enabled FROM g1.report_schedule "
+            "SELECT interval_secs, cron_expression, timezone, enabled "
+            "FROM g1.report_schedule "
             "WHERE tenant_id=%s AND report_schedule_id=%s",
             (tenant_id, schedule_id),
         )
@@ -281,18 +296,31 @@ async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule
         if record is None:
             raise HTTPException(status_code=404, detail="schedule not found")
 
-        new_interval = body.interval_secs if body.interval_secs is not None else record[0]
-        new_enabled = body.enabled if body.enabled is not None else record[1]
+        cur_interval, cur_cron, cur_tz, cur_enabled = record
+
+        new_interval = body.interval_secs if body.interval_secs is not None else cur_interval
+        new_cron = body.cron_expression if body.cron_expression is not None else cur_cron
+        new_tz = body.timezone if body.timezone is not None else cur_tz
+        new_enabled = body.enabled if body.enabled is not None else cur_enabled
+
+        # Switching modes: if interval_secs explicitly sent, clear cron; and vice-versa
+        if body.interval_secs is not None and body.cron_expression is None:
+            new_cron = None
+        elif body.cron_expression is not None and body.interval_secs is None:
+            new_interval = None
+
+        _validate_schedule_mode(new_interval, new_cron)
 
         await conn.execute(
             "UPDATE g1.report_schedule "
-            "SET interval_secs=%s, enabled=%s "
+            "SET interval_secs=%s, cron_expression=%s, timezone=%s, enabled=%s "
             "WHERE report_schedule_id=%s",
-            (new_interval, new_enabled, schedule_id),
+            (new_interval, new_cron, new_tz, new_enabled, schedule_id),
         )
         await conn.commit()
     return {"report_schedule_id": schedule_id,
-            "interval_secs": new_interval, "enabled": new_enabled}
+            "interval_secs": new_interval, "cron_expression": new_cron,
+            "timezone": new_tz, "enabled": new_enabled}
 
 
 @router.delete("/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)

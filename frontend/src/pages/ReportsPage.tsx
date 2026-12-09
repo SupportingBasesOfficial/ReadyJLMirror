@@ -18,13 +18,23 @@ interface Template {
   created_at: string;
 }
 
+const CRON_PRESETS = [
+  { label: "De hora em hora",        value: "0 * * * *" },
+  { label: "Todo dia meia-noite",    value: "0 0 * * *" },
+  { label: "Todo dia às 8h",         value: "0 8 * * *" },
+  { label: "Toda segunda às 8h",     value: "0 8 * * 1" },
+  { label: "Primeira do mês",        value: "0 0 1 * *" },
+];
+
 interface Schedule {
   report_schedule_id: string;
   template_id: string;
   template_name: string;
   report_type: string;
   delivery_email: string;
-  interval_secs: number;
+  interval_secs?: number | null;
+  cron_expression?: string | null;
+  timezone?: string;
   last_sent_at?: string;
   next_send_at: string;
   enabled: boolean;
@@ -144,21 +154,76 @@ function EditTemplateForm({ tenantId, template, onDone }: {
   );
 }
 
+function ScheduleModeFields({ mode, intervalHours, setIntervalHours, cronExpr, setCronExpr, timezone, setTimezone }: {
+  mode: "interval" | "cron";
+  intervalHours: string; setIntervalHours: (v: string) => void;
+  cronExpr: string; setCronExpr: (v: string) => void;
+  timezone: string; setTimezone: (v: string) => void;
+}) {
+  const inputCls = "text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]";
+  if (mode === "interval") {
+    return (
+      <div className="space-y-1">
+        <label className="text-xs text-[var(--text-muted)]">Intervalo (horas)</label>
+        <input type="number" min="1" value={intervalHours}
+          onChange={e => setIntervalHours(e.target.value)}
+          className={`w-28 ${inputCls}`} />
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-2">
+      <div className="space-y-1">
+        <label className="text-xs text-[var(--text-muted)]">Cron expression</label>
+        <div className="flex gap-1 items-center">
+          <input value={cronExpr} onChange={e => setCronExpr(e.target.value)}
+            placeholder="0 8 * * 1"
+            className={`flex-1 font-mono ${inputCls}`} />
+          <select value="" onChange={e => { if (e.target.value) setCronExpr(e.target.value); }}
+            className={`text-xs ${inputCls}`}>
+            <option value="">Presets…</option>
+            {CRON_PRESETS.map(p => (
+              <option key={p.value} value={p.value}>{p.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="space-y-1">
+        <label className="text-xs text-[var(--text-muted)]">Fuso horário</label>
+        <input value={timezone} onChange={e => setTimezone(e.target.value)}
+          placeholder="America/Sao_Paulo"
+          className={`w-full ${inputCls}`} />
+      </div>
+    </div>
+  );
+}
+
 function EditScheduleForm({ tenantId, schedule, onDone }: {
   tenantId: string; schedule: Schedule; onDone: () => void;
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [intervalHours, setIntervalHours] = useState(String(Math.round(schedule.interval_secs / 3600)));
+  const initMode: "interval" | "cron" = schedule.cron_expression ? "cron" : "interval";
+  const [mode, setMode] = useState<"interval" | "cron">(initMode);
+  const [intervalHours, setIntervalHours] = useState(
+    schedule.interval_secs ? String(Math.round(schedule.interval_secs / 3600)) : "24"
+  );
+  const [cronExpr, setCronExpr] = useState(schedule.cron_expression ?? "0 8 * * 1");
+  const [tz, setTz] = useState(schedule.timezone ?? "UTC");
   const [enabled, setEnabled] = useState(schedule.enabled);
   const [err, setErr] = useState<string | null>(null);
 
   const mut = useMutation({
-    mutationFn: () =>
-      api.patch(`/api/v1/reports/schedules/${schedule.report_schedule_id}`, {
-        interval_secs: parseInt(intervalHours) * 3600,
-        enabled,
-      }),
+    mutationFn: () => {
+      const payload: Record<string, unknown> = { enabled };
+      if (mode === "interval") {
+        payload.interval_secs = parseInt(intervalHours) * 3600;
+      } else {
+        payload.cron_expression = cronExpr;
+        payload.timezone = tz;
+      }
+      return api.patch(`/api/v1/reports/schedules/${schedule.report_schedule_id}`, payload);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["report-schedules", tenantId] });
       toast("Agendamento atualizado.", "success");
@@ -170,22 +235,27 @@ function EditScheduleForm({ tenantId, schedule, onDone }: {
   return (
     <Card className="p-4 space-y-3">
       <h3 className="text-sm font-medium">Editar agendamento</h3>
-      <div className="flex gap-2 items-end">
-        <div className="space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Intervalo (horas)</label>
-          <input type="number" min="1" value={intervalHours}
-            onChange={e => setIntervalHours(e.target.value)}
-            className="w-28 text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
-        </div>
-        <label className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer pb-1.5">
-          <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
-          Ativo
-        </label>
+      <div className="flex gap-3">
+        {(["interval", "cron"] as const).map(m => (
+          <label key={m} className="flex items-center gap-1.5 text-xs cursor-pointer">
+            <input type="radio" name="edit-mode" value={m} checked={mode === m}
+              onChange={() => setMode(m)} />
+            {m === "interval" ? "Intervalo fixo" : "Cron expression"}
+          </label>
+        ))}
       </div>
+      <ScheduleModeFields mode={mode}
+        intervalHours={intervalHours} setIntervalHours={setIntervalHours}
+        cronExpr={cronExpr} setCronExpr={setCronExpr}
+        timezone={tz} setTimezone={setTz} />
+      <label className="flex items-center gap-2 text-xs text-[var(--text)] cursor-pointer">
+        <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
+        Ativo
+      </label>
       {err && <p className="text-xs text-[var(--red)]">{err}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={() => { setErr(null); mut.mutate(); }}
-          disabled={mut.isPending || !intervalHours}>
+          disabled={mut.isPending || (mode === "interval" ? !intervalHours : !cronExpr)}>
           {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
         </Button>
         <Button variant="secondary" size="sm" onClick={onDone}>Cancelar</Button>
@@ -258,15 +328,23 @@ function AddScheduleForm({ tenantId, templates, onDone }: {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [templateId, setTemplateId] = useState(templates[0]?.template_id ?? "");
+  const [mode, setMode] = useState<"interval" | "cron">("interval");
   const [intervalHours, setIntervalHours] = useState("24");
+  const [cronExpr, setCronExpr] = useState("0 8 * * 1");
+  const [tz, setTz] = useState("UTC");
   const [err, setErr] = useState<string | null>(null);
 
   const mut = useMutation({
-    mutationFn: () =>
-      api.post("/api/v1/reports/schedules", {
-        template_id: templateId,
-        interval_secs: parseInt(intervalHours) * 3600,
-      }),
+    mutationFn: () => {
+      const payload: Record<string, unknown> = { template_id: templateId };
+      if (mode === "interval") {
+        payload.interval_secs = parseInt(intervalHours) * 3600;
+      } else {
+        payload.cron_expression = cronExpr;
+        payload.timezone = tz;
+      }
+      return api.post("/api/v1/reports/schedules", payload);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["report-schedules", tenantId] });
       onDone();
@@ -274,28 +352,37 @@ function AddScheduleForm({ tenantId, templates, onDone }: {
     onError: (e: unknown) => setErr((e as { detail?: string })?.detail ?? "Failed."),
   });
 
+  const inputCls = "w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]";
+
   return (
     <Card className="p-4 space-y-3">
       <h3 className="text-sm font-medium">{t("reports.scheduleReportTitle")}</h3>
       <div className="space-y-1">
         <label className="text-xs text-[var(--text-muted)]">{t("reports.colTemplate")}</label>
         <select value={templateId} onChange={e => setTemplateId(e.target.value)}
-          className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]">
+          className={inputCls}>
           {templates.filter(t => t.enabled).map(t => (
             <option key={t.template_id} value={t.template_id}>{t.name}</option>
           ))}
         </select>
       </div>
-      <div className="space-y-1">
-        <label className="text-xs text-[var(--text-muted)]">{t("reports.intervalHours")}</label>
-        <input type="number" min="1" value={intervalHours}
-          onChange={e => setIntervalHours(e.target.value)}
-          className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
+      <div className="flex gap-3">
+        {(["interval", "cron"] as const).map(m => (
+          <label key={m} className="flex items-center gap-1.5 text-xs cursor-pointer">
+            <input type="radio" name="add-mode" value={m} checked={mode === m}
+              onChange={() => setMode(m)} />
+            {m === "interval" ? "Intervalo fixo" : "Cron expression"}
+          </label>
+        ))}
       </div>
+      <ScheduleModeFields mode={mode}
+        intervalHours={intervalHours} setIntervalHours={setIntervalHours}
+        cronExpr={cronExpr} setCronExpr={setCronExpr}
+        timezone={tz} setTimezone={setTz} />
       {err && <p className="text-xs text-[var(--red)]">{err}</p>}
       <div className="flex gap-2">
         <Button size="sm" onClick={() => { setErr(null); mut.mutate(); }}
-          disabled={mut.isPending || !templateId}>
+          disabled={mut.isPending || !templateId || (mode === "interval" ? !intervalHours : !cronExpr)}>
           {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}{t("automation.schedule")}
         </Button>
         <Button variant="secondary" size="sm" onClick={onDone}>{t("common.cancel")}</Button>
