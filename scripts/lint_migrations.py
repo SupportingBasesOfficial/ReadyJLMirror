@@ -68,6 +68,55 @@ def check_file(filepath: Path, rel_name: str) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+# Colisões pré-existentes conhecidas — não adicionar novas entradas aqui,
+# resolver com renumeração e UPDATE em public._migrations.
+_KNOWN_DUPLICATE_PREFIXES: set[tuple[str, str]] = {
+    ("g1", "025"),
+    ("g1", "033"),
+    ("g1", "050"),
+    ("g1", "051"),
+    ("alerting", "005"),
+    ("monitoring", "023"),
+    ("z_integration", "017"),
+}
+
+
+def check_duplicate_prefixes(sql_dir: Path) -> tuple[list[str], list[str]]:
+    """Detecta migrations com mesmo prefixo numérico no mesmo diretório."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    from collections import defaultdict
+    by_dir: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for filepath in sorted(sql_dir.rglob("*.sql")):
+        rel = filepath.relative_to(sql_dir).as_posix()
+        parts = rel.split("/")
+        if len(parts) < 2:
+            continue
+        subdir = parts[0]
+        name = parts[-1]
+        prefix_match = re.match(r"^(\d+)", name)
+        if not prefix_match:
+            continue
+        prefix = prefix_match.group(1)
+        by_dir[subdir][prefix].append(rel)
+
+    for subdir, prefixes in sorted(by_dir.items()):
+        for prefix, files in sorted(prefixes.items()):
+            if len(files) <= 1:
+                continue
+            key = (subdir, prefix)
+            group = ", ".join(files)
+            if key in _KNOWN_DUPLICATE_PREFIXES:
+                warnings.append(
+                    f"DÍVIDA: prefixo {subdir}/{prefix}_* duplicado (pré-existente): {group}"
+                )
+            else:
+                errors.append(
+                    f"ERRO: prefixo {subdir}/{prefix}_* duplicado em nova migration: {group}"
+                )
+    return errors, warnings
+
+
 def main() -> None:
     sql_dir = Path(__file__).resolve().parent.parent / "sql"
     if not sql_dir.exists():
@@ -76,6 +125,10 @@ def main() -> None:
 
     all_errors: list[str] = []
     all_warnings: list[str] = []
+
+    dup_errors, dup_warnings = check_duplicate_prefixes(sql_dir)
+    all_errors.extend(dup_errors)
+    all_warnings.extend(dup_warnings)
 
     for filepath in sorted(sql_dir.rglob("*.sql")):
         rel_name = filepath.relative_to(sql_dir).as_posix()

@@ -12,7 +12,9 @@ governed separately.
 from __future__ import annotations
 
 import logging
+import re
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 import psycopg
@@ -61,12 +63,35 @@ def apply_file(conn, filepath: Path, rel_name: str) -> None:
     logger.info("Applied: %s", rel_name)
 
 
+def warn_duplicate_prefixes(sql_dir: Path) -> None:
+    by_dir: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
+    for filepath in sorted(sql_dir.rglob("*.sql")):
+        rel = filepath.relative_to(sql_dir).as_posix()
+        parts = rel.split("/")
+        if len(parts) < 2:
+            continue
+        prefix_match = re.match(r"^(\d+)", parts[-1])
+        if not prefix_match:
+            continue
+        by_dir[parts[0]][prefix_match.group(1)].append(rel)
+    for subdir, prefixes in sorted(by_dir.items()):
+        for prefix, files in sorted(prefixes.items()):
+            if len(files) > 1:
+                logger.warning(
+                    "Prefixo %s/%s_ duplicado (%d arquivos): %s — "
+                    "aplicado em ordem lexicográfica; use lint_migrations.py para detalhes.",
+                    subdir, prefix, len(files), ", ".join(files),
+                )
+
+
 def main() -> None:
     from shared.config import settings
 
     sql_dir = get_sql_dir()
     dsn = settings.db_dsn
     logger.info("Connecting to %s:%s/%s", settings.db_host, settings.db_port, settings.db_name)
+
+    warn_duplicate_prefixes(sql_dir)
 
     with psycopg.connect(dsn, autocommit=False) as conn:
         ensure_migrations_table(conn)
