@@ -87,6 +87,111 @@ def _collect_incident_summary(conn: psycopg.Connection,
     return rows, total
 
 
+def _collect_inventory_report(conn: psycopg.Connection,
+                               tenant_id: str,
+                               _period_start: datetime,
+                               _period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT monitoring_resource_id, display_name, scope_state,
+               presence_state, last_observed_at::text
+          FROM monitoring.monitoring_resource
+         WHERE tenant_id = %s
+           AND presence_state = 'present'
+         ORDER BY display_name
+        """,
+        (tenant_id,),
+    )
+    rows = [{"resource_id": r[0], "display_name": r[1], "scope_state": r[2],
+             "presence_state": r[3], "last_observed_at": r[4]}
+            for r in cur.fetchall()]
+    return rows, len(rows)
+
+
+def _collect_security_report(conn: psycopg.Connection,
+                              tenant_id: str,
+                              period_start: datetime,
+                              period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT f.finding_id::text, r.name, r.severity,
+               f.status, f.detected_at::text, f.resolved_at::text
+          FROM g1.security_finding f
+          JOIN g1.security_rule r ON r.rule_id = f.rule_id
+         WHERE f.tenant_id = %s
+           AND f.detected_at >= %s AND f.detected_at < %s
+         ORDER BY f.detected_at DESC
+        """,
+        (tenant_id, period_start, period_end),
+    )
+    rows = [{"finding_id": r[0], "rule_name": r[1], "severity": r[2],
+             "status": r[3], "detected_at": r[4], "resolved_at": r[5]}
+            for r in cur.fetchall()]
+    open_count = sum(1 for r in rows if r["status"] == "open")
+    return rows, open_count
+
+
+def _collect_synthetic_report(conn: psycopg.Connection,
+                               tenant_id: str,
+                               period_start: datetime,
+                               period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT c.check_id, c.name, c.url,
+               COUNT(r.result_id)                                             AS total_checks,
+               COUNT(r.result_id) FILTER (WHERE r.ok = true)                 AS ok_checks,
+               ROUND(100.0 * COUNT(r.result_id) FILTER (WHERE r.ok = true)
+                     / NULLIF(COUNT(r.result_id), 0), 2)                     AS uptime_pct,
+               ROUND(AVG(r.response_ms) FILTER (WHERE r.ok = true))          AS avg_ms
+          FROM monitoring.synthetic_check c
+          LEFT JOIN monitoring.synthetic_result r
+            ON r.check_id = c.check_id
+           AND r.checked_at >= %s AND r.checked_at < %s
+         WHERE c.tenant_id = %s
+           AND c.enabled = true
+         GROUP BY c.check_id, c.name, c.url
+         ORDER BY uptime_pct NULLS LAST
+        """,
+        (period_start, period_end, tenant_id),
+    )
+    rows = [{"check_id": r[0], "name": r[1], "url": r[2],
+             "total_checks": r[3], "ok_checks": r[4],
+             "uptime_pct": float(r[5]) if r[5] is not None else None,
+             "avg_ms": int(r[6]) if r[6] is not None else None}
+            for r in cur.fetchall()]
+    degraded = sum(1 for r in rows if r["uptime_pct"] is not None and r["uptime_pct"] < 100)
+    return rows, degraded
+
+
+def _collect_uptime_report(conn: psycopg.Connection,
+                            tenant_id: str,
+                            period_start: datetime,
+                            period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT c.check_id, c.name, c.url,
+               ROUND(100.0 * COUNT(r.result_id) FILTER (WHERE r.ok = true)
+                     / NULLIF(COUNT(r.result_id), 0), 2)  AS uptime_pct,
+               MAX(r.checked_at)::text                     AS last_checked_at,
+               c.last_status_code
+          FROM monitoring.synthetic_check c
+          LEFT JOIN monitoring.synthetic_result r
+            ON r.check_id = c.check_id
+           AND r.checked_at >= %s AND r.checked_at < %s
+         WHERE c.tenant_id = %s
+         GROUP BY c.check_id, c.name, c.url, c.last_status_code
+         ORDER BY uptime_pct NULLS LAST, c.name
+        """,
+        (period_start, period_end, tenant_id),
+    )
+    rows = [{"check_id": r[0], "name": r[1], "url": r[2],
+             "uptime_pct": float(r[3]) if r[3] is not None else None,
+             "last_checked_at": r[4], "last_status_code": r[5]}
+            for r in cur.fetchall()]
+    below_sla = sum(1 for r in rows if r["uptime_pct"] is not None and r["uptime_pct"] < 99.9)
+    return rows, below_sla
+
+
 # ---------------------------------------------------------------------------
 # Email rendering
 # ---------------------------------------------------------------------------
@@ -99,9 +204,13 @@ def _build_email(report_type: str, name: str, tenant_id: str,
               f"{period_end.strftime('%Y-%m-%d %H:%M')} UTC")
 
     type_labels = {
-        "alert_summary": "Alert Summary",
-        "sla_summary": "SLA Breach Summary",
+        "alert_summary":    "Alert Summary",
+        "sla_summary":      "SLA Breach Summary",
         "incident_summary": "Incident Summary",
+        "inventory_report": "Inventory Report",
+        "security_report":  "Security Findings Report",
+        "synthetic_report": "Synthetic Monitoring Report",
+        "uptime_report":    "Uptime Report",
     }
     label = type_labels.get(report_type, report_type.replace("_", " ").title())
     subject = f"[JLMirror] {label} — {name}"
@@ -124,6 +233,52 @@ def _build_email(report_type: str, name: str, tenant_id: str,
                 f"Tenant: {tenant_id}\n"
                 f"Period: {period}\n\n"
                 f"Total breaches: {total}\n\n"
+                f"{detail}\n")
+    elif report_type == "inventory_report":
+        lines = [f"  {r['display_name']:40s}  {r['scope_state']:12s}  {r['last_observed_at']}"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No hosts in inventory."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n\n"
+                f"Total present hosts: {total}\n\n"
+                f"{'Host':40s}  {'Scope':12s}  Last Observed\n"
+                f"{'-'*70}\n"
+                f"{detail}\n")
+    elif report_type == "security_report":
+        lines = [f"  [{r['severity'].upper():8s}] {r['rule_name']:30s}  {r['status']:15s}  {r['detected_at']}"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No security findings in this period."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Open findings: {total}\n\n"
+                f"{'Severity':10s}  {'Rule':30s}  {'Status':15s}  Detected\n"
+                f"{'-'*80}\n"
+                f"{detail}\n")
+    elif report_type == "synthetic_report":
+        lines = [f"  {r['name']:30s}  {str(r['uptime_pct'] or 'N/A'):8s}%  "
+                 f"{r['ok_checks']}/{r['total_checks']} ok  "
+                 f"{str(r['avg_ms'] or '-'):6s} ms avg"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No synthetic checks configured."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Checks below 100% uptime: {total}\n\n"
+                f"{'Check':30s}  {'Uptime':9s}  {'OK/Total':12s}  Avg ms\n"
+                f"{'-'*70}\n"
+                f"{detail}\n")
+    elif report_type == "uptime_report":
+        lines = [f"  {r['name']:30s}  {str(r['uptime_pct'] or 'N/A'):7s}%  "
+                 f"HTTP {r['last_status_code'] or '-':3s}  {r['last_checked_at'] or '-'}"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No synthetic checks configured."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Checks below 99.9% SLA: {total}\n\n"
+                f"{'Check':30s}  {'Uptime':8s}  Status  Last Checked\n"
+                f"{'-'*75}\n"
                 f"{detail}\n")
     else:
         lines = [f"  {r['state']:14s}: {r['count']:4d}" for r in rows]
@@ -303,6 +458,18 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     conn, tenant_id, period_start, period_end)
             elif report_type == "sla_summary":
                 rows, total = _collect_sla_summary(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "inventory_report":
+                rows, total = _collect_inventory_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "security_report":
+                rows, total = _collect_security_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "synthetic_report":
+                rows, total = _collect_synthetic_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "uptime_report":
+                rows, total = _collect_uptime_report(
                     conn, tenant_id, period_start, period_end)
             else:
                 rows, total = _collect_incident_summary(

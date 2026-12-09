@@ -18,7 +18,15 @@ from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
-_VALID_TYPES = {"alert_summary", "sla_summary", "incident_summary"}
+_VALID_TYPES = {
+    "alert_summary",
+    "sla_summary",
+    "incident_summary",
+    "inventory_report",
+    "security_report",
+    "synthetic_report",
+    "uptime_report",
+}
 
 
 class CreateTemplate(BaseModel):
@@ -545,6 +553,67 @@ _REPORT_QUERIES: dict[str, tuple[list[str], str]] = {
          ORDER BY b.breached_at DESC
         """,
     ),
+    "inventory_report": (
+        ["resource_id", "display_name", "scope_state", "presence_state", "last_observed_at"],
+        """
+        SELECT monitoring_resource_id, display_name, scope_state,
+               presence_state, last_observed_at::text
+          FROM monitoring.monitoring_resource
+         WHERE tenant_id = %s
+           AND presence_state = 'present'
+         ORDER BY display_name
+        """,
+    ),
+    "security_report": (
+        ["finding_id", "rule_name", "severity", "status", "detected_at", "resolved_at"],
+        """
+        SELECT f.finding_id::text, r.name, r.severity,
+               f.status, f.detected_at::text, f.resolved_at::text
+          FROM g1.security_finding f
+          JOIN g1.security_rule r ON r.rule_id = f.rule_id
+         WHERE f.tenant_id = %s
+           AND f.detected_at >= now() - interval '30 days'
+         ORDER BY f.detected_at DESC
+        """,
+    ),
+    "synthetic_report": (
+        ["check_id", "name", "url", "total_checks", "ok_checks", "uptime_pct", "avg_response_ms"],
+        """
+        SELECT c.check_id, c.name, c.url,
+               COUNT(r.result_id)                                              AS total_checks,
+               COUNT(r.result_id) FILTER (WHERE r.ok = true)                  AS ok_checks,
+               ROUND(100.0 * COUNT(r.result_id) FILTER (WHERE r.ok = true)
+                     / NULLIF(COUNT(r.result_id), 0), 2)                      AS uptime_pct,
+               ROUND(AVG(r.response_ms) FILTER (WHERE r.ok = true))::text     AS avg_response_ms
+          FROM monitoring.synthetic_check c
+          LEFT JOIN monitoring.synthetic_result r
+            ON r.check_id = c.check_id
+           AND r.checked_at >= now() - interval '30 days'
+         WHERE c.tenant_id = %s
+           AND c.enabled = true
+         GROUP BY c.check_id, c.name, c.url
+         ORDER BY uptime_pct NULLS LAST
+        """,
+    ),
+    "uptime_report": (
+        ["check_id", "name", "url", "uptime_pct", "last_checked_at", "last_status_code"],
+        """
+        SELECT check_id, name, url,
+               ROUND(100.0 * COUNT(r.result_id) FILTER (WHERE r.ok = true)
+                     / NULLIF(COUNT(r.result_id), 0), 2)  AS uptime_pct,
+               MAX(r.checked_at)::text                     AS last_checked_at,
+               (SELECT status_code FROM monitoring.synthetic_result sr2
+                 WHERE sr2.check_id = c.check_id
+                 ORDER BY sr2.checked_at DESC LIMIT 1)     AS last_status_code
+          FROM monitoring.synthetic_check c
+          LEFT JOIN monitoring.synthetic_result r
+            ON r.check_id = c.check_id
+           AND r.checked_at >= now() - interval '30 days'
+         WHERE c.tenant_id = %s
+         GROUP BY c.check_id, c.name, c.url
+         ORDER BY uptime_pct NULLS LAST, c.name
+        """,
+    ),
 }
 
 
@@ -556,7 +625,8 @@ async def preview_report(
 ) -> dict:
     """Return report data as JSON for inline preview (no email, no delivery record).
 
-    report_type: alert_summary | incident_summary | sla_summary
+    report_type: alert_summary | incident_summary | sla_summary |
+                 inventory_report | security_report | synthetic_report | uptime_report
     limit: max rows to return (default 100, max 500)
     """
     tenant_id = _require_tenant(request)
