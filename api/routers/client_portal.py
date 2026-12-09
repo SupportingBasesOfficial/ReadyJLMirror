@@ -2,20 +2,31 @@
 
 Exposes only tenant-scoped data (alerts, incidents, SLA) with no
 operational configuration. Clients see exactly their own tenant data.
+
+Authentication:
+  - Admin creates an invite via POST /api/v1/portal-invites
+  - Client redeems the invite via POST /api/v1/portal/redeem → receives X-Portal-Token
+  - Client sends X-Portal-Token on all /api/v1/portal/* requests
 """
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import secrets
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
 
 from api.routers.itsm import _INVOKER_ROLE
-from shared.db import db_tenant_connection
+from shared.db import db_connection, db_tenant_connection
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/portal", tags=["client-portal"])
+
+_SESSION_TTL_DAYS = 30
 
 
 def _require_tenant(request: Request) -> str:
@@ -38,6 +49,78 @@ async def _fetchall(conn, query: str, params: tuple = ()) -> list[dict]:
     cols = [d[0] for d in cur.description]
     rows = await cur.fetchall()
     return [dict(zip(cols, r)) for r in rows]
+
+
+class RedeemRequest(BaseModel):
+    token: str
+
+
+@router.post("/redeem")
+async def redeem_invite(body: RedeemRequest) -> dict:
+    """Resgata um invite de portal e retorna um token de sessão.
+
+    Este endpoint é público — não requer autenticação prévia.
+    O token retornado deve ser enviado como X-Portal-Token em todas as
+    chamadas subsequentes ao /api/v1/portal/*.
+    """
+    if not body.token.startswith("jlmp_"):
+        raise HTTPException(status_code=400, detail="token de invite inválido")
+
+    token_digest = hashlib.sha256(body.token.encode()).hexdigest()
+    expires_at = datetime.now(timezone.utc) + timedelta(days=_SESSION_TTL_DAYS)
+    raw_session = "jlms_" + secrets.token_hex(32)
+    session_digest = hashlib.sha256(raw_session.encode()).hexdigest()
+
+    try:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                """
+                UPDATE g1.portal_invite
+                   SET redeemed_at = now()
+                 WHERE token_digest = %s
+                   AND redeemed_at IS NULL
+                   AND revoked_at IS NULL
+                   AND expires_at > now()
+                RETURNING invite_id, tenant_id, email
+                """,
+                (token_digest,),
+            )
+            row = await cur.fetchone()
+            if not row:
+                await conn.rollback()
+                raise HTTPException(
+                    status_code=400,
+                    detail="token inválido, já utilizado ou expirado",
+                )
+
+            invite_id, tenant_id, email = row[0], row[1], row[2]
+
+            await conn.execute(
+                """
+                INSERT INTO g1.portal_session
+                    (invite_id, tenant_id, email, token_digest, expires_at)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (invite_id, tenant_id, email, session_digest, expires_at),
+            )
+            await conn.commit()
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("portal redeem: falha interna")
+        raise HTTPException(status_code=500, detail="erro interno")
+
+    logger.info(
+        "portal_session created: invite_id=%s tenant=%s email=%s",
+        invite_id, tenant_id, email,
+    )
+    return {
+        "portal_token": raw_session,
+        "tenant_id": str(tenant_id),
+        "email": email,
+        "expires_at": expires_at.isoformat(),
+        "note": "Envie X-Portal-Token: <portal_token> nas chamadas ao /api/v1/portal/*",
+    }
 
 
 @router.get("/overview")

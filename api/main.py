@@ -94,6 +94,7 @@ from api.routers import (
     workflows,
     marketplace,
     audit,
+    portal_invites,
 )
 
 logger = logging.getLogger(__name__)
@@ -297,6 +298,53 @@ async def _display_token_context(request: Request) -> dict | None:
                 request.headers), "display": True}
 
 
+async def _portal_session_context(request: Request) -> dict | None:
+    """Resolve X-Portal-Token into a minimal read-only portal context.
+
+    Portal sessions are tenant-scoped read-only access for external clients.
+    They carry no principal_id and can only reach /api/v1/portal/* routes.
+    """
+    token = request.headers.get("X-Portal-Token")
+    if not token or not token.startswith("jlms_"):
+        return None
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    try:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                """
+                SELECT tenant_id, email
+                  FROM g1.portal_session
+                 WHERE token_digest = %s
+                   AND expires_at > now()
+                """,
+                (digest,),
+            )
+            row = await cur.fetchone()
+            if row:
+                # Update last_used_at fire-and-forget
+                try:
+                    await conn.execute(
+                        "UPDATE g1.portal_session SET last_used_at = now()"
+                        " WHERE token_digest = %s",
+                        (digest,),
+                    )
+                    await conn.commit()
+                except Exception:
+                    pass
+    except RuntimeError:
+        return None
+    if row is None:
+        return None
+    return {
+        "tenant_id": str(row[0]),
+        "portal_email": row[1],
+        "is_portal": True,
+        "session_digest": "",
+        "session_generation": "",
+        "correlation_id": telemetry.extract_correlation_id(request.headers),
+    }
+
+
 async def _session_current(ctx: dict) -> bool:
     """Re-check durable session currentness — signed headers alone are
     never sufficient authority for protected reads."""
@@ -366,6 +414,11 @@ async def verify_context(request: Request, call_next):
             and path.endswith("/ingest")):
         return await call_next(request)
 
+    # Portal invite redeem — public endpoint, unauthenticated by design.
+    # The invite token itself is the credential; validated inside the endpoint.
+    if path == "/api/v1/portal/redeem":
+        return await call_next(request)
+
     # Dev sandbox routes stay open for local exploration in development
     sandbox_prefixes = (
         "/api/v1/auth/", "/api/v1/fence/", "/api/v1/monitoring/",
@@ -389,6 +442,18 @@ async def verify_context(request: Request, call_next):
         # independently attributable, read-only, revocable (§9).
         ctx = await _display_token_context(request)
         display_ctx = ctx is not None
+    portal_ctx = False
+    if ctx is None:
+        # Portal sessions — external client read-only access via X-Portal-Token.
+        # Restricted to /api/v1/portal/* routes (enforced below).
+        ctx = await _portal_session_context(request)
+        if ctx is not None:
+            if not path.startswith("/api/v1/portal/"):
+                return JSONResponse(
+                    {"state": "forbidden", "reason": "portal token only valid for /portal routes"},
+                    status_code=status.HTTP_403_FORBIDDEN,
+                )
+            portal_ctx = True
 
     # Dev sandbox is open only to ANONYMOUS local exploration — a
     # presented credential (signed ctx or display token) always gets
@@ -404,8 +469,8 @@ async def verify_context(request: Request, call_next):
     if ctx is None:
         return JSONResponse({"state": "unauthenticated"},
                             status_code=status.HTTP_401_UNAUTHORIZED)
-    # API key and display token contexts are self-contained — no session table
-    if not display_ctx and not api_key_ctx and not await _session_current(ctx):
+    # API key, display token and portal session contexts are self-contained
+    if not display_ctx and not api_key_ctx and not portal_ctx and not await _session_current(ctx):
         return JSONResponse({"state": "forbidden"},
                             status_code=status.HTTP_403_FORBIDDEN)
 
@@ -602,6 +667,7 @@ app.include_router(tenant_settings.router)
 app.include_router(apm.router)
 app.include_router(push.router)
 app.include_router(client_portal.router)
+app.include_router(portal_invites.router)
 app.include_router(helpdesk.router)
 app.include_router(user_admin.router)
 app.include_router(logs.router)
