@@ -82,6 +82,7 @@ def _build_audit_clauses(
     subject_type: str | None,
     subject_id: str | None,
     actor_id: str | None,
+    actor_kind: str | None,
     occurred_after: datetime | None,
     occurred_before: datetime | None,
 ) -> tuple[list[str], list]:
@@ -100,6 +101,9 @@ def _build_audit_clauses(
     if actor_id:
         clauses.append("actor_id = %s")
         params.append(actor_id)
+    if actor_kind:
+        clauses.append("actor_kind = %s")
+        params.append(actor_kind)
     if occurred_after:
         clauses.append("occurred_at > %s")
         params.append(occurred_after)
@@ -117,6 +121,7 @@ async def list_audit_events_endpoint(
         subject_type: str | None = None,
         subject_id: str | None = None,
         actor_id: str | None = None,
+        actor_kind: str | None = None,
         occurred_after: datetime | None = None,
         occurred_before: datetime | None = None,
         limit: int = 100,
@@ -126,14 +131,14 @@ async def list_audit_events_endpoint(
     newest first, tenant-scoped, bounded.
 
     Optional filters: action, subject_type, subject_id, actor_id,
-    occurred_after (ISO 8601), occurred_before (ISO 8601)."""
+    actor_kind, occurred_after (ISO 8601), occurred_before (ISO 8601)."""
     from api.routers.monitoring import _authoritative_tenant
     from shared.db import db_tenant_connection
 
     tenant = _authoritative_tenant(request, tenant_id)
     clauses, params = _build_audit_clauses(
         tenant, action, subject_type, subject_id,
-        actor_id, occurred_after, occurred_before)
+        actor_id, actor_kind, occurred_after, occurred_before)
     params.append(min(limit, 200))
     params.append(max(offset, 0))
 
@@ -168,6 +173,7 @@ async def export_audit_events(
         subject_type: str | None = None,
         subject_id: str | None = None,
         actor_id: str | None = None,
+        actor_kind: str | None = None,
         occurred_after: datetime | None = None,
         occurred_before: datetime | None = None,
         limit: int = 10000):
@@ -182,7 +188,7 @@ async def export_audit_events(
     tenant = _authoritative_tenant(request, tenant_id)
     clauses, params = _build_audit_clauses(
         tenant, action, subject_type, subject_id,
-        actor_id, occurred_after, occurred_before)
+        actor_id, actor_kind, occurred_after, occurred_before)
     params.append(min(limit, 10_000))
 
     async with db_tenant_connection(tenant) as conn:

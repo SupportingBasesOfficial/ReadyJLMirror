@@ -20,6 +20,18 @@ interface AuditEvent {
   occurred_at: string;
 }
 
+interface StatsDomain {
+  domain: string;
+  count: number;
+}
+
+interface StatsResponse {
+  since: string;
+  until: string;
+  by_domain: StatsDomain[];
+  total: number;
+}
+
 const ACTOR_VARIANTS: Record<string, "success" | "warning" | "danger" | "muted"> = {
   principal: "success",
   platform_admin: "warning",
@@ -38,66 +50,56 @@ function fmt(iso: string): string {
 
 const PAGE_SIZE = 50;
 
+// Tabs define a preset actor_kind filter (empty = no filter)
+type TabKey = "all" | "users" | "admins" | "system" | "security";
+
+const TABS: { key: TabKey; label: string; actorKind: string; action: string }[] = [
+  { key: "all",      label: "Todos",          actorKind: "",                action: "" },
+  { key: "users",    label: "Autenticação",   actorKind: "principal",       action: "" },
+  { key: "admins",   label: "Admin",          actorKind: "platform_admin",  action: "" },
+  { key: "security", label: "Segurança",      actorKind: "",                action: "apikey" },
+  { key: "system",   label: "Sistema",        actorKind: "worker",          action: "" },
+];
+
 // Known actions across the system — merged with dynamic values from the current page.
-// Update this list as new action types are added to the backend.
 const KNOWN_ACTIONS = [
-  "alert.acknowledged",
-  "alert.created",
-  "alert.escalated",
-  "alert.resolved",
-  "alert.snoozed",
-  "apikey.created",
-  "apikey.revoked",
-  "automation.run.created",
-  "automation.run.failed",
-  "automation.run.succeeded",
-  "escalation.policy.created",
-  "escalation.policy.updated",
-  "itsm.change.approved",
-  "itsm.change.created",
-  "itsm.change.rejected",
-  "itsm.change.updated",
-  "maintenance.window.created",
-  "maintenance.window.deleted",
-  "member.invited",
-  "member.removed",
-  "notification.channel.created",
-  "notification.channel.deleted",
-  "policy.created",
-  "policy.deleted",
-  "policy.updated",
+  "alert.acknowledged", "alert.created", "alert.escalated", "alert.resolved", "alert.snoozed",
+  "apikey.created", "apikey.revoked",
+  "automation.run.created", "automation.run.failed", "automation.run.succeeded",
+  "escalation.policy.created", "escalation.policy.updated",
+  "itsm.change.approved", "itsm.change.created", "itsm.change.rejected", "itsm.change.updated",
+  "maintenance.window.created", "maintenance.window.deleted",
+  "member.invited", "member.removed",
+  "notification.channel.created", "notification.channel.deleted",
+  "policy.created", "policy.deleted", "policy.updated",
   "report.generated",
   "sla.breach.detected",
   "tenant.settings.updated",
 ];
 
-// Known subject types across the system — merged with dynamic values from the current page.
+// Known actor kinds
+const KNOWN_ACTOR_KINDS = [
+  "principal", "delegated_principal", "platform_admin", "operator", "system", "worker",
+];
+
+// Known subject types
 const KNOWN_SUBJECT_TYPES = [
-  "alert",
-  "alert_policy",
-  "api_key",
-  "automation_run",
-  "automation_script",
-  "change_request",
-  "escalation_policy",
-  "host",
-  "itsm_change",
-  "maintenance_window",
-  "member",
-  "monitoring_source",
-  "notification_channel",
-  "report",
-  "sla_agreement",
-  "tenant",
-  "user",
+  "alert", "alert_policy", "api_key", "automation_run", "automation_script",
+  "change_request", "escalation_policy", "host", "itsm_change", "maintenance_window",
+  "member", "monitoring_source", "notification_channel", "report", "sla_agreement",
+  "tenant", "user",
 ];
 
 export function AuditPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [filterAction, setFilterAction] = useState("");
   const [filterSubjectType, setFilterSubjectType] = useState("");
+  const [filterActorKind, setFilterActorKind] = useState("");
+  const [filterSubjectId, setFilterSubjectId] = useState("");
   const [actorFilter, setActorFilter] = useState("");
   const [debouncedActorFilter, setDebouncedActorFilter] = useState("");
+  const [debouncedSubjectId, setDebouncedSubjectId] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -105,32 +107,54 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
   const [exporting, setExporting] = useState(false);
   const { toast } = useToast();
 
-  // Debounce actor filter by 500ms to avoid firing a request on every keystroke
+  // Debounce text inputs
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedActorFilter(actorFilter), 500);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setDebouncedActorFilter(actorFilter), 500);
+    return () => clearTimeout(timer);
   }, [actorFilter]);
 
-  const params = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(page * PAGE_SIZE) });
-  if (filterAction) params.set("action", filterAction);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSubjectId(filterSubjectId), 500);
+    return () => clearTimeout(timer);
+  }, [filterSubjectId]);
+
+  // Reset page when any filter or tab changes
+  useEffect(() => { setPage(0); }, [
+    activeTab, filterAction, filterSubjectType, filterActorKind,
+    debouncedActorFilter, debouncedSubjectId, dateFrom, dateTo,
+  ]);
+
+  const tab = TABS.find((t) => t.key === activeTab)!;
+
+  const params = new URLSearchParams({
+    limit: String(PAGE_SIZE),
+    offset: String(page * PAGE_SIZE),
+  });
+  // Tab presets (overridden by explicit filters if set)
+  const effectiveActorKind = filterActorKind || tab.actorKind;
+  const effectiveAction = filterAction || tab.action;
+  if (effectiveAction) params.set("action", effectiveAction);
   if (filterSubjectType) params.set("subject_type", filterSubjectType);
+  if (debouncedSubjectId) params.set("subject_id", debouncedSubjectId);
   if (debouncedActorFilter) params.set("actor_id", debouncedActorFilter);
+  if (effectiveActorKind) params.set("actor_kind", effectiveActorKind);
   if (dateFrom) params.set("occurred_after", `${dateFrom}T00:00:00Z`);
   if (dateTo) params.set("occurred_before", `${dateTo}T23:59:59Z`);
 
   const q = useQuery({
     queryKey: [
-      "audit-events",
-      tenantId,
-      filterAction,
-      filterSubjectType,
-      debouncedActorFilter,
-      dateFrom,
-      dateTo,
-      page,
+      "audit-events", tenantId, activeTab,
+      effectiveAction, filterSubjectType, debouncedActorFilter,
+      effectiveActorKind, debouncedSubjectId, dateFrom, dateTo, page,
     ],
     queryFn: () => api.get<AuditEvent[]>(`/api/v1/observability/audit-events?${params}`),
     refetchInterval: 60_000,
+  });
+
+  const statsQ = useQuery({
+    queryKey: ["audit-stats", tenantId],
+    queryFn: () => api.get<StatsResponse>("/api/v1/audit/stats"),
+    staleTime: 5 * 60_000,
   });
 
   useEffect(() => {
@@ -140,7 +164,6 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
   const events = q.data ?? [];
   const hasNext = events.length === PAGE_SIZE;
 
-  // Merge hardcoded known values with any new values observed on the current page
   const actions = Array.from(new Set([...KNOWN_ACTIONS, ...events.map((e) => e.action)])).sort();
   const subjectTypes = Array.from(
     new Set([...KNOWN_SUBJECT_TYPES, ...events.map((e) => e.subject_type)])
@@ -150,9 +173,11 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
     setExporting(true);
     try {
       const exportParams = new URLSearchParams();
-      if (filterAction) exportParams.set("action", filterAction);
+      if (effectiveAction) exportParams.set("action", effectiveAction);
       if (filterSubjectType) exportParams.set("subject_type", filterSubjectType);
+      if (debouncedSubjectId) exportParams.set("subject_id", debouncedSubjectId);
       if (debouncedActorFilter) exportParams.set("actor_id", debouncedActorFilter);
+      if (effectiveActorKind) exportParams.set("actor_kind", effectiveActorKind);
       if (dateFrom) exportParams.set("occurred_after", `${dateFrom}T00:00:00Z`);
       if (dateTo) exportParams.set("occurred_before", `${dateTo}T23:59:59Z`);
 
@@ -177,8 +202,22 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
     }
   };
 
+  const hasActiveFilters = filterAction || filterSubjectType || filterActorKind ||
+    filterSubjectId || actorFilter || dateFrom || dateTo;
+
+  const clearFilters = () => {
+    setFilterAction("");
+    setFilterSubjectType("");
+    setFilterActorKind("");
+    setFilterSubjectId("");
+    setActorFilter("");
+    setDateFrom("");
+    setDateTo("");
+  };
+
   return (
     <div className="space-y-4">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">{t("audit.title")}</h2>
@@ -200,6 +239,57 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
         </div>
       </div>
 
+      {/* Stats widget */}
+      {statsQ.data && statsQ.data.by_domain.length > 0 && (
+        <div className="flex gap-2 flex-wrap">
+          <div className="flex items-center gap-1 px-2.5 py-1 rounded
+            bg-[var(--surface-2)] border border-[var(--border)] text-xs">
+            <span className="text-[var(--text-muted)]">Total mês</span>
+            <span className="font-semibold tabular-nums">{statsQ.data.total.toLocaleString()}</span>
+          </div>
+          {statsQ.data.by_domain.slice(0, 6).map((d) => (
+            <div
+              key={d.domain}
+              className="flex items-center gap-1 px-2.5 py-1 rounded
+                bg-[var(--surface-2)] border border-[var(--border)] text-xs cursor-pointer
+                hover:border-[var(--brand)] transition-colors"
+              onClick={() => {
+                setFilterAction(d.domain + ".");
+                setActiveTab("all");
+              }}
+              title={`Filtrar por domínio: ${d.domain}`}
+            >
+              <span className="text-[var(--text-muted)] font-mono">{d.domain}</span>
+              <span className="font-semibold tabular-nums text-[var(--brand)]">
+                {d.count.toLocaleString()}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="flex gap-0 border-b border-[var(--border)]">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => {
+              setActiveTab(t.key);
+              if (t.actorKind) setFilterActorKind("");
+              if (t.action) setFilterAction("");
+            }}
+            className={[
+              "px-3 py-2 text-xs font-medium border-b-2 transition-colors",
+              activeTab === t.key
+                ? "border-[var(--brand)] text-[var(--brand)]"
+                : "border-transparent text-[var(--text-muted)] hover:text-[var(--text)]",
+            ].join(" ")}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
       {/* Filters */}
       <div className="flex gap-2 flex-wrap items-center">
         {/* Date range */}
@@ -208,7 +298,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
           <input
             type="date"
             value={dateFrom}
-            onChange={(e) => { setDateFrom(e.target.value); setPage(0); }}
+            onChange={(e) => setDateFrom(e.target.value)}
             className="text-xs px-2 py-1 rounded border border-[var(--border)]
               bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
           />
@@ -218,25 +308,39 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
           <input
             type="date"
             value={dateTo}
-            onChange={(e) => { setDateTo(e.target.value); setPage(0); }}
+            onChange={(e) => setDateTo(e.target.value)}
             className="text-xs px-2 py-1 rounded border border-[var(--border)]
               bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
           />
         </label>
 
-        {/* Actor filter (debounced 500ms) */}
+        {/* Actor ID (debounced) */}
         <input
           type="text"
-          placeholder="Filtrar por ator (ID ou email)"
+          placeholder="Ator (ID ou email)"
           value={actorFilter}
-          onChange={(e) => { setActorFilter(e.target.value); setPage(0); }}
+          onChange={(e) => setActorFilter(e.target.value)}
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
-            bg-[var(--surface-2)] text-[var(--text)] placeholder:text-[var(--text-muted)] min-w-[220px]"
+            bg-[var(--surface-2)] text-[var(--text)] placeholder:text-[var(--text-muted)] w-[180px]"
         />
 
+        {/* Actor kind */}
+        <select
+          value={filterActorKind}
+          onChange={(e) => setFilterActorKind(e.target.value)}
+          className="text-xs px-2 py-1 rounded border border-[var(--border)]
+            bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
+        >
+          <option value="">Tipo de ator</option>
+          {KNOWN_ACTOR_KINDS.map((k) => (
+            <option key={k} value={k}>{k}</option>
+          ))}
+        </select>
+
+        {/* Action */}
         <select
           value={filterAction}
-          onChange={(e) => { setFilterAction(e.target.value); setPage(0); }}
+          onChange={(e) => setFilterAction(e.target.value)}
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
         >
@@ -245,9 +349,11 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
             <option key={a} value={a}>{a}</option>
           ))}
         </select>
+
+        {/* Subject type */}
         <select
           value={filterSubjectType}
-          onChange={(e) => { setFilterSubjectType(e.target.value); setPage(0); }}
+          onChange={(e) => setFilterSubjectType(e.target.value)}
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
         >
@@ -256,7 +362,28 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
             <option key={s} value={s}>{s}</option>
           ))}
         </select>
-        <span className="text-xs text-[var(--text-muted)] ml-1">
+
+        {/* Subject ID */}
+        <input
+          type="text"
+          placeholder="Subject ID"
+          value={filterSubjectId}
+          onChange={(e) => setFilterSubjectId(e.target.value)}
+          className="text-xs px-2 py-1 rounded border border-[var(--border)]
+            bg-[var(--surface-2)] text-[var(--text)] placeholder:text-[var(--text-muted)] w-[160px]"
+        />
+
+        {hasActiveFilters && (
+          <button
+            onClick={clearFilters}
+            className="text-xs text-[var(--text-muted)] hover:text-[var(--text)]
+              underline underline-offset-2"
+          >
+            Limpar filtros
+          </button>
+        )}
+
+        <span className="text-xs text-[var(--text-muted)] ml-auto">
           {events.length} eventos · página {page + 1}
         </span>
       </div>
@@ -314,7 +441,16 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
                       </td>
                       <td className="px-3 py-2">
                         <span className="text-[var(--text-muted)] mr-1.5">{ev.subject_type}</span>
-                        <span className="font-mono truncate">{ev.subject_id}</span>
+                        <span
+                          className="font-mono truncate cursor-pointer hover:text-[var(--brand)]"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setFilterSubjectId(ev.subject_id);
+                          }}
+                          title="Filtrar por este subject_id"
+                        >
+                          {ev.subject_id}
+                        </span>
                       </td>
                     </tr>
                     {expanded === ev.audit_event_id && (
