@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 
 interface Script {
   script_id: string;
@@ -304,6 +305,7 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
     { id: "runs" as const, label: t("automation.tabRuns") },
   ];
 
+  const { search, setSearch, deferred: q_lower } = useSearch();
   const scriptToDelete = (scripts.data ?? []).find((s) => s.script_id === confirmDeleteScriptId);
   const scheduleToDelete = (schedules.data ?? []).find((s) => s.schedule_id === confirmDeleteScheduleId);
 
@@ -316,12 +318,15 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
             {t("automation.subtitle")}
           </p>
         </div>
-        {canOperate && tab === "scripts" && !creatingScript && (
-          <Button size="sm" onClick={() => setCreatingScript(true)}>{t("automation.newScript")}</Button>
-        )}
-        {canOperate && tab === "schedules" && !creatingSchedule && (
-          <Button size="sm" onClick={() => setCreatingSchedule(true)}>{t("automation.addSchedule")}</Button>
-        )}
+        <div className="flex items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} className="w-48" />
+          {canOperate && tab === "scripts" && !creatingScript && (
+            <Button size="sm" onClick={() => setCreatingScript(true)}>{t("automation.newScript")}</Button>
+          )}
+          {canOperate && tab === "schedules" && !creatingSchedule && (
+            <Button size="sm" onClick={() => setCreatingSchedule(true)}>{t("automation.addSchedule")}</Button>
+          )}
+        </div>
       </div>
 
       {canOperate && creatingScript && tab === "scripts" && (
@@ -367,7 +372,7 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(scripts.data ?? []).map(s => (
+                {(scripts.data ?? []).filter(s => !q_lower || s.name.toLowerCase().includes(q_lower) || s.script_type.toLowerCase().includes(q_lower)).map(s => (
                   <tr key={s.script_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5 font-medium text-[var(--text)]">
                       {s.name}
@@ -461,7 +466,7 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(schedules.data ?? []).map(s => (
+                {(schedules.data ?? []).filter(s => !q_lower || s.script_name.toLowerCase().includes(q_lower)).map(s => (
                   <tr key={s.schedule_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5 font-medium text-[var(--text)]">{s.script_name}</td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">{fmtSecs(s.interval_secs)}</td>

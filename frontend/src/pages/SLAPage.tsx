@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 
 interface SLAPolicy {
   sla_id: string;
@@ -158,6 +159,8 @@ export function SLAPage({ tenantId }: { tenantId: string }) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sla-policies", tenantId] }),
   });
 
+  const { search, setSearch, deferred: q_lower } = useSearch();
+
   const tabs = [
     { id: "policies" as const, label: t("sla.tabPolicies") },
     { id: "active" as const, label: t("sla.tabActive") },
@@ -173,9 +176,12 @@ export function SLAPage({ tenantId }: { tenantId: string }) {
             {t("sla.subtitle")}
           </p>
         </div>
-        {canOperate && tab === "policies" && !creating && (
-          <Button size="sm" onClick={() => setCreating(true)}>{t("sla.newPolicy")}</Button>
-        )}
+        <div className="flex items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} className="w-52" />
+          {canOperate && tab === "policies" && !creating && (
+            <Button size="sm" onClick={() => setCreating(true)}>{t("sla.newPolicy")}</Button>
+          )}
+        </div>
       </div>
 
       {canOperate && creating && tab === "policies" && (
@@ -218,7 +224,7 @@ export function SLAPage({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(policies.data ?? []).map(p => (
+                {(policies.data ?? []).filter(p => !q_lower || p.name.toLowerCase().includes(q_lower)).map(p => (
                   <tr key={p.sla_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5 font-medium text-[var(--text)]">{p.name}</td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">
@@ -278,7 +284,7 @@ export function SLAPage({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(trackers.data ?? []).map(tr => (
+                {(trackers.data ?? []).filter(tr => !q_lower || tr.sla_name.toLowerCase().includes(q_lower) || tr.alert_id.toLowerCase().includes(q_lower)).map(tr => (
                   <tr key={tr.tracker_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5">
                       <button
@@ -335,7 +341,7 @@ export function SLAPage({ tenantId }: { tenantId: string }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
-                {(breaches.data ?? []).map(b => (
+                {(breaches.data ?? []).filter(b => !q_lower || b.sla_name.toLowerCase().includes(q_lower) || b.alert_id.toLowerCase().includes(q_lower)).map(b => (
                   <tr key={b.breach_id} className="hover:bg-[var(--surface-2)] transition-colors">
                     <td className="px-4 py-2.5">
                       <button

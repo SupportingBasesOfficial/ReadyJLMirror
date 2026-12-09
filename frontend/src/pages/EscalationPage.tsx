@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 
 interface EscalationPolicy {
   policy_id: string;
@@ -475,8 +476,10 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
     );
   }
 
-  const policies = q.data ?? [];
-  const deletingPolicy = policies.find((p) => p.policy_id === deletingId);
+  const { search, setSearch, deferred: q_lower } = useSearch();
+  const allPolicies = q.data ?? [];
+  const policies = allPolicies.filter(p => !q_lower || p.name.toLowerCase().includes(q_lower));
+  const deletingPolicy = allPolicies.find((p) => p.policy_id === deletingId);
 
   return (
     <div className="space-y-4">
@@ -507,11 +510,14 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
             {t("escalation.subtitle")}
           </p>
         </div>
-        {canOperate && !creating && (
-          <Button size="sm" onClick={() => setCreating(true)}>
-            {t("escalation.newPolicy")}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} className="w-48" />
+          {canOperate && !creating && (
+            <Button size="sm" onClick={() => setCreating(true)}>
+              {t("escalation.newPolicy")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {canOperate && creating && (

@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 
 interface MaintenanceWindow {
   window_id: string;
@@ -125,8 +126,10 @@ export function MaintenancePage({ tenantId }: { tenantId: string }) {
     });
   }
 
-  const active = windows.filter((w) => w.active);
-  const upcoming = windows.filter((w) => !w.active);
+  const { search, setSearch, deferred: q_lower } = useSearch();
+  const matches = (w: MaintenanceWindow) => !q_lower || w.label.toLowerCase().includes(q_lower);
+  const active = windows.filter((w) => w.active && matches(w));
+  const upcoming = windows.filter((w) => !w.active && matches(w));
 
   return (
     <div className="space-y-6 max-w-3xl">
@@ -137,11 +140,14 @@ export function MaintenancePage({ tenantId }: { tenantId: string }) {
             {t("maintenance.subtitle")}
           </p>
         </div>
-        {canOperate && !showForm && (
-          <Button onClick={() => { setShowForm(true); resetForm(); }}>
-            {t("maintenance.newWindow")}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} className="w-48" />
+          {canOperate && !showForm && (
+            <Button onClick={() => { setShowForm(true); resetForm(); }}>
+              {t("maintenance.newWindow")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Create form */}

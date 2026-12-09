@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
+import { SearchInput, useSearch } from "@/components/ui/search-input";
 
 interface Destination {
   destination_config_id: string;
@@ -381,7 +382,11 @@ export function NotificationChannelsPage({ tenantId }: { tenantId: string }) {
     },
   });
 
-  const destinations = q.data ?? [];
+  const { search, setSearch, deferred: q_lower } = useSearch();
+  const allDestinations = q.data ?? [];
+  const destinations = allDestinations.filter(d =>
+    !q_lower || d.label.toLowerCase().includes(q_lower) || d.channel_class.toLowerCase().includes(q_lower) || d.destination_ref.toLowerCase().includes(q_lower)
+  );
 
   return (
     <div className="space-y-4">
@@ -392,11 +397,14 @@ export function NotificationChannelsPage({ tenantId }: { tenantId: string }) {
             Destinos configurados para alertas e notificações de incidentes.
           </p>
         </div>
-        {tab === "channels" && canOperate && !adding && (
-          <Button size="sm" onClick={() => setAdding(true)}>
-            Adicionar destino
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <SearchInput value={search} onChange={setSearch} className="w-48" />
+          {tab === "channels" && canOperate && !adding && (
+            <Button size="sm" onClick={() => setAdding(true)}>
+              Adicionar destino
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Tab bar */}
