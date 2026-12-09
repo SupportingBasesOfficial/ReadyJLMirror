@@ -103,6 +103,30 @@ logging.basicConfig(level=settings.log_level)
 _CONTEXT_MAX_SKEW_SECONDS = 60
 
 # ---------------------------------------------------------------------------
+# SEC-08: IP-based rate limiter for unauthenticated external endpoints
+# (alertmanager/ingest, alerting/notifications/callback)
+# In-memory sliding window — per-process, fail-open on exception.
+# ---------------------------------------------------------------------------
+
+_EXT_RATE_LIMIT_RPM = 120  # per IP per minute
+_ext_rate_lock = asyncio.Lock()
+_ext_rate_counters: dict[str, list[float]] = {}
+
+
+async def _ext_rate_ok(ip: str) -> bool:
+    now = time.time()
+    cutoff = now - 60.0
+    async with _ext_rate_lock:
+        hits = _ext_rate_counters.get(ip, [])
+        hits = [t for t in hits if t > cutoff]
+        if len(hits) >= _EXT_RATE_LIMIT_RPM:
+            _ext_rate_counters[ip] = hits
+            return False
+        hits.append(now)
+        _ext_rate_counters[ip] = hits
+        return True
+
+# ---------------------------------------------------------------------------
 # G27 API key rate limiter — PostgreSQL-backed sliding window, cross-replica
 # ---------------------------------------------------------------------------
 
@@ -406,12 +430,20 @@ async def verify_context(request: Request, call_next):
     # session; authenticity is HMAC-verified inside the endpoint.
     # It can never gain alert/ack/responsibility mutation authority.
     if path == "/api/v1/alerting/notifications/callback":
+        client_ip = request.client.host if request.client else "unknown"
+        if not await _ext_rate_ok(client_ip):
+            return JSONResponse({"detail": "rate limit exceeded"},
+                                status_code=status.HTTP_429_TOO_MANY_REQUESTS)
         return await call_next(request)
 
     # G34 Alertmanager ingest — external callers (Alertmanager/Prometheus)
     # carry no session; authenticity is token-verified inside the endpoint.
     if (path.startswith("/api/v1/sources/alertmanager/")
             and path.endswith("/ingest")):
+        client_ip = request.client.host if request.client else "unknown"
+        if not await _ext_rate_ok(client_ip):
+            return JSONResponse({"detail": "rate limit exceeded"},
+                                status_code=status.HTTP_429_TOO_MANY_REQUESTS)
         return await call_next(request)
 
     # Portal invite redeem — public endpoint, unauthenticated by design.
