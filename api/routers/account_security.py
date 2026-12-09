@@ -11,6 +11,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from shared.audit import record_audit_event
+from shared.db import db_tenant_connection
 from shared.keycloak_admin import _REALM_BASE, _admin_token
 
 router = APIRouter(prefix="/api/v1/account", tags=["account-security"])
@@ -102,6 +104,21 @@ async def revoke_session(session_id: str, request: Request) -> dict:
 
     if dr.status_code >= 400:
         raise HTTPException(status_code=502, detail="Failed to revoke session")
+    tenant_id = ctx.get("tenant_id")
+    if tenant_id:
+        try:
+            async with db_tenant_connection(tenant_id) as aconn:
+                await record_audit_event(
+                    aconn, tenant_id,
+                    action="auth.session_revoked",
+                    actor_kind="principal",
+                    actor_id=principal_id,
+                    subject_type="session",
+                    subject_id=session_id,
+                )
+                await aconn.commit()
+        except Exception:
+            pass
     return {"ok": True}
 
 
@@ -233,6 +250,21 @@ async def mfa_verify_and_enable(body: MFAVerifyBody, request: Request) -> dict:
 
     if r.status_code >= 400:
         raise HTTPException(status_code=502, detail="Failed to enable MFA in Keycloak")
+    tenant_id = ctx.get("tenant_id")
+    if tenant_id:
+        try:
+            async with db_tenant_connection(tenant_id) as aconn:
+                await record_audit_event(
+                    aconn, tenant_id,
+                    action="auth.mfa_enabled",
+                    actor_kind="principal",
+                    actor_id=principal_id,
+                    subject_type="principal",
+                    subject_id=principal_id,
+                )
+                await aconn.commit()
+        except Exception:
+            pass
     return {"ok": True}
 
 
@@ -269,6 +301,21 @@ async def mfa_disable(request: Request) -> dict:
             if dr.status_code >= 400:
                 raise HTTPException(status_code=502, detail="Failed to remove OTP credential")
 
+    tenant_id = ctx.get("tenant_id")
+    if tenant_id:
+        try:
+            async with db_tenant_connection(tenant_id) as aconn:
+                await record_audit_event(
+                    aconn, tenant_id,
+                    action="auth.mfa_disabled",
+                    actor_kind="principal",
+                    actor_id=principal_id,
+                    subject_type="principal",
+                    subject_id=principal_id,
+                )
+                await aconn.commit()
+        except Exception:
+            pass
     return {"ok": True, "was_enabled": True}
 
 
@@ -392,6 +439,23 @@ async def generate_recovery_codes(request: Request) -> dict:
                 (principal_id, h),
             )
         await conn.commit()
+
+    tenant_id = ctx.get("tenant_id")
+    if tenant_id:
+        try:
+            async with db_tenant_connection(tenant_id) as aconn:
+                await record_audit_event(
+                    aconn, tenant_id,
+                    action="auth.mfa_recovery_codes_generated",
+                    actor_kind="principal",
+                    actor_id=principal_id,
+                    subject_type="principal",
+                    subject_id=principal_id,
+                    detail={"count": _RECOVERY_CODE_COUNT},
+                )
+                await aconn.commit()
+        except Exception:
+            pass
 
     return {"codes": codes, "count": len(codes)}
 
