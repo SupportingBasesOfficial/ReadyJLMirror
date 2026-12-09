@@ -98,6 +98,17 @@ async def list_users(request: Request) -> list[dict]:
             "last_login": r[8].isoformat() if r[8] else None,
             "mfa_enabled": None,
         })
+
+    # Enrich MFA status from Keycloak (non-fatal: failures leave mfa_enabled=None)
+    kc_ids = [u["idp_subject_ref"] for u in result if u["idp_subject_ref"]]
+    if kc_ids:
+        try:
+            mfa_map = await kc.get_mfa_status_bulk(kc_ids)
+            for u in result:
+                u["mfa_enabled"] = mfa_map.get(u["idp_subject_ref"])
+        except Exception:
+            pass
+
     return result
 
 

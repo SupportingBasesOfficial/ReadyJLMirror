@@ -7,6 +7,7 @@ short-lived and not cached (dev volumes are small, not high-throughput).
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import string
 
@@ -174,6 +175,35 @@ async def logout_user_sessions(user_id: str) -> None:
         # 204 = success, 404 = user has no sessions (also fine)
         if resp.status_code not in (200, 204, 404):
             resp.raise_for_status()
+
+
+async def get_mfa_status_bulk(user_ids: list[str]) -> dict[str, bool | None]:
+    """Return {user_id: has_mfa} for a list of user_ids, sharing one admin token.
+
+    Uses the Keycloak credentials endpoint to detect OTP/TOTP enrollment.
+    Returns None for a user_id if the request fails (non-fatal).
+    """
+    if not user_ids:
+        return {}
+    token = await _admin_token()
+    async with httpx.AsyncClient(timeout=10) as client:
+        headers = {"Authorization": f"Bearer {token}"}
+
+        async def _check(uid: str) -> tuple[str, bool | None]:
+            try:
+                r = await client.get(
+                    f"{_REALM_BASE}/users/{uid}/credentials",
+                    headers=headers,
+                )
+                if r.status_code == 404:
+                    return uid, None
+                r.raise_for_status()
+                return uid, any(c.get("type") in ("otp", "totp") for c in r.json())
+            except Exception:
+                return uid, None
+
+        results = await asyncio.gather(*[_check(uid) for uid in user_ids])
+        return dict(results)
 
 
 async def search_users(search: str, max_results: int = 20) -> list[dict]:
