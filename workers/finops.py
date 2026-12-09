@@ -51,7 +51,7 @@ def _process_pending(conn) -> int:
 
 
 def _run_all_tenants(conn) -> int:
-    cur = conn.execute("SELECT tenant_id FROM g1.tenants LIMIT 20")
+    cur = conn.execute("SELECT tenant_id FROM g1.tenants")
     tenants = [row[0] for row in cur.fetchall()]
     total = 0
     for tenant_id in tenants:
