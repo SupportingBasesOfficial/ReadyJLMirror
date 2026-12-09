@@ -316,7 +316,7 @@ async def auth_login() -> RedirectResponse:
 
 
 @app.get("/auth/callback")
-async def auth_callback(code: str, state: str) -> Response:
+async def auth_callback(request: Request, code: str, state: str) -> Response:
     """OIDC redirect target — exchange code, validate, establish session."""
     # Consume the pending state one-shot
     async with db_connection() as conn:
@@ -357,6 +357,7 @@ async def auth_callback(code: str, state: str) -> Response:
         post_login_redirect=post_login_redirect,
         display_name=identity.display_name,
         email=identity.email,
+        request=request,
     )
     _set_id_token_cookie(response, tokens["id_token"])
     return response
@@ -391,8 +392,11 @@ async def _establish_session(
     post_login_redirect: str,
     display_name: Optional[str] = None,
     email: Optional[str] = None,
+    request: Optional[Request] = None,
 ) -> Response:
     """Resolve principal + create durable session + set cookies."""
+    client_ip = (request.client.host if request and request.client else None)
+    user_agent_str = (request.headers.get("user-agent") if request else None)
     async with db_connection() as conn:
         principal = await resolve_or_provision_principal(
             conn,
@@ -420,6 +424,8 @@ async def _establish_session(
                             actor_id=None,
                             subject_type="principal",
                             subject_id=principal["principal_id"],
+                            ip_address=client_ip,
+                            user_agent=user_agent_str,
                             detail={"reason": "inactive",
                                     "idp_issuer": idp_issuer})
                 except Exception:
@@ -470,6 +476,8 @@ async def _establish_session(
                     subject_type="principal",
                     subject_id=principal["principal_id"],
                     session_ref=idp_session_ref,
+                    ip_address=client_ip,
+                    user_agent=user_agent_str,
                     detail={"idp_issuer": idp_issuer})
         except Exception:
             pass
