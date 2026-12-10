@@ -544,6 +544,18 @@ def _process_pending(conn: psycopg.Connection) -> int:
             elif report_type == "sla_summary":
                 rows, total = _collect_sla_summary(
                     conn, tenant_id, period_start, period_end)
+            elif report_type == "inventory_report":
+                rows, total = _collect_inventory_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "security_report":
+                rows, total = _collect_security_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "synthetic_report":
+                rows, total = _collect_synthetic_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "uptime_report":
+                rows, total = _collect_uptime_report(
+                    conn, tenant_id, period_start, period_end)
             else:
                 rows, total = _collect_incident_summary(
                     conn, tenant_id, period_start, period_end)
