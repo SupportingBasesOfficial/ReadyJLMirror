@@ -71,14 +71,16 @@ async def list_sessions(request: Request):
                    s.snmp_timeout_ms, s.snmp_retries, s.probe_ports,
                    s.status, s.last_scan_at, s.last_scan_duration_s,
                    s.discovered_count, s.enabled, s.created_at,
-                   LATERAL (
-                       SELECT log_id, status AS log_status, total_scanned,
-                              new_devices, updated_devices, started_at, finished_at
-                       FROM g1.discovery_scan_log
-                       WHERE session_id = s.session_id
-                       ORDER BY created_at DESC LIMIT 1
-                   ) last_scan ON TRUE
+                   ls.log_id, ls.log_status, ls.total_scanned,
+                   ls.new_devices, ls.updated_devices, ls.started_at, ls.finished_at
             FROM g1.discovery_session s
+            LEFT JOIN LATERAL (
+                SELECT log_id, status AS log_status, total_scanned,
+                       new_devices, updated_devices, started_at, finished_at
+                FROM g1.discovery_scan_log
+                WHERE session_id = s.session_id
+                ORDER BY created_at DESC LIMIT 1
+            ) ls ON TRUE
             WHERE s.tenant_id = %s
             ORDER BY s.created_at DESC
             """,
@@ -86,51 +88,15 @@ async def list_sessions(request: Request):
         )
         rows = await cur.fetchall()
         cols = [d[0] for d in cur.description]
-    return [_ser(dict(zip(cols, r))) for r in rows]
 
-
-@router.get("/sessions")
-async def list_sessions_simple(request: Request):
-    # fallback without LATERAL (called if DB doesn't support it inline)
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
-    async with db_connection() as conn:
-        cur = await conn.execute(
-            """
-            SELECT session_id, name, description, scan_type,
-                   cidr_ranges, snmp_version, snmp_port,
-                   status, last_scan_at, last_scan_duration_s,
-                   discovered_count, enabled, created_at
-            FROM g1.discovery_session
-            WHERE tenant_id = %s
-            ORDER BY created_at DESC
-            """,
-            (tid,),
-        )
-        rows = await cur.fetchall()
-        cols = [d[0] for d in cur.description]
-
-        # get last scan per session
-        result = []
-        for row in rows:
-            d = _ser(dict(zip(cols, row)))
-            cur2 = await conn.execute(
-                """
-                SELECT log_id, status AS log_status, total_scanned,
-                       new_devices, updated_devices, started_at, finished_at
-                FROM g1.discovery_scan_log
-                WHERE session_id = %s
-                ORDER BY created_at DESC LIMIT 1
-                """,
-                (d["session_id"],),
-            )
-            lrow = await cur2.fetchone()
-            if lrow:
-                lcols = [x[0] for x in cur2.description]
-                d["last_scan"] = _ser(dict(zip(lcols, lrow)))
-            else:
-                d["last_scan"] = None
-            result.append(d)
+    scan_fields = {"log_id", "log_status", "total_scanned",
+                   "new_devices", "updated_devices", "started_at", "finished_at"}
+    result = []
+    for row in rows:
+        d = dict(zip(cols, row))
+        last_scan = {k: d.pop(k) for k in scan_fields}
+        d["last_scan"] = _ser(last_scan) if last_scan.get("log_id") is not None else None
+        result.append(_ser(d))
     return result
 
 

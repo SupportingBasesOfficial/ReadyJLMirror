@@ -410,7 +410,7 @@ async def _establish_session(
             if principal is not None:
                 try:
                     _rc = await conn.execute(
-                        "SELECT tenant_id FROM g1.membership"
+                        "SELECT tenant_id FROM g1.tenant_memberships"
                         " WHERE principal_id = %s LIMIT 1",
                         (principal["principal_id"],))
                     _rr = await _rc.fetchone()
@@ -461,7 +461,7 @@ async def _establish_session(
             )
         try:
             _rc = await conn.execute(
-                "SELECT tenant_id FROM g1.membership"
+                "SELECT tenant_id FROM g1.tenant_memberships"
                 " WHERE principal_id = %s LIMIT 1",
                 (principal["principal_id"],))
             _rr = await _rc.fetchone()
