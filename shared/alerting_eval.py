@@ -16,7 +16,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import secrets
+
+logger = logging.getLogger(__name__)
 
 SEVERITY_ORDER = {
     "unknown": 0, "informational": 1, "warning": 2,
@@ -41,6 +44,83 @@ def _content_hash(version: dict) -> str:
         "monitoring_resource_id": version["monitoring_resource_id"],
     }, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _notify_alert_created(conn, tenant_id: str, alert_id: str) -> None:
+    """Create notification_intent + dispatch_outbox for every active
+    destination configured by the tenant.  Idempotent via logical_action_id.
+    G20/G21 suppression is enforced by notification_dispatch_worker."""
+    try:
+        cur = conn.execute(
+            """
+            SELECT destination_config_id, channel_class, destination_ref
+              FROM notification.notification_destination_config
+             WHERE tenant_id = %s AND deleted_at IS NULL
+            """,
+            (tenant_id,),
+        )
+        destinations = cur.fetchall()
+    except Exception:
+        logger.exception(
+            "alerting_eval: failed to fetch destinations tenant=%s alert=%s",
+            tenant_id, alert_id)
+        return
+
+    for dest_config_id, channel_class, destination_ref in destinations:
+        intent_id  = f"nti_{secrets.token_urlsafe(12)}"
+        dispatch_id = f"dsp_{secrets.token_urlsafe(12)}"
+        logical_id  = f"auto_notify:{alert_id}:{dest_config_id}:created"
+        content = {
+            "alert_id": alert_id,
+            "destination_ref": destination_ref,
+            "reason": "alert_requires_attention",
+            "trigger": "alert_created",
+        }
+        content_hash = hashlib.sha256(
+            json.dumps(content, sort_keys=True,
+                       separators=(",", ":")).encode()).hexdigest()
+        try:
+            conn.execute(
+                """
+                INSERT INTO notification.notification_intent
+                    (tenant_id, notification_intent_id, alert_id,
+                     recipient_principal_id, destination_ref,
+                     channel_class, reason, payload_ref, content_hash,
+                     authority_snapshot, logical_action_id,
+                     created_by_principal_id)
+                VALUES (%s,%s,%s,NULL,%s,%s,
+                        'alert_requires_attention','alert_created',%s,
+                        '{"principal_id":"alerting-eval"}'::jsonb,
+                        %s,'alerting-eval')
+                ON CONFLICT (tenant_id, logical_action_id) DO NOTHING
+                """,
+                (tenant_id, intent_id, alert_id, destination_ref,
+                 channel_class, content_hash, logical_id),
+            )
+            # Only queue for dispatch if the intent was actually inserted
+            # (conflict = already queued for a previous duplicate create).
+            conn.execute(
+                """
+                INSERT INTO notification.notification_dispatch_outbox
+                    (tenant_id, dispatch_id, notification_intent_id,
+                     logical_dispatch_id, attempt_number)
+                SELECT %s, %s, %s, %s, 1
+                 WHERE EXISTS (
+                     SELECT 1 FROM notification.notification_intent
+                      WHERE tenant_id=%s
+                        AND notification_intent_id=%s
+                 )
+                ON CONFLICT DO NOTHING
+                """,
+                (tenant_id, dispatch_id, intent_id,
+                 f"dispatch:{intent_id}:1",
+                 tenant_id, intent_id),
+            )
+        except Exception:
+            logger.exception(
+                "alerting_eval: failed to create notification_intent "
+                "alert=%s dest=%s channel=%s",
+                alert_id, destination_ref, channel_class)
 
 
 def evaluate_problem_policies(conn, *, tenant_id: str,
@@ -190,6 +270,7 @@ def evaluate_problem_policies(conn, *, tenant_id: str,
                     (tenant_id, f"dec_{secrets.token_urlsafe(12)}",
                      decision_hash, policy_id, version, problem_id,
                      revision, alert_id))
+                _notify_alert_created(conn, tenant_id, alert_id)
                 stats["created"] += 1
             elif not matches and existing is not None:
                 alert_id, pinned_version = existing
