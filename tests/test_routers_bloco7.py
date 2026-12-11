@@ -533,3 +533,48 @@ async def test_patches_jobs_list(api_client):
     r = await api_client.get("/patches/jobs")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
+
+
+# ===========================================================================
+# assets  — /assets
+# ===========================================================================
+
+async def test_assets_list(api_client):
+    """GET /assets/ → 200 lista."""
+    r = await api_client.get("/assets/")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_assets_stats(api_client):
+    """GET /assets/stats → shape com totais."""
+    r = await api_client.get("/assets/stats")
+    assert r.status_code == 200
+    data = r.json()
+    assert "total" in data
+
+
+async def test_asset_crud(api_client):
+    """POST → GET → DELETE ativo."""
+    r = await api_client.post(
+        "/assets/",
+        json={"name": f"ativo-bloco7-{uuid.uuid4().hex[:6]}", "asset_type": "hardware"},
+    )
+    assert r.status_code == 201
+    asset_id = r.json()["asset_id"]
+
+    r2 = await api_client.get(f"/assets/{asset_id}")
+    assert r2.status_code == 200
+    assert r2.json()["asset_type"] == "hardware"
+
+    r3 = await api_client.delete(f"/assets/{asset_id}")
+    assert r3.status_code in (200, 204)
+
+
+async def test_asset_invalid_type(api_client):
+    """asset_type inválido → 400."""
+    r = await api_client.post(
+        "/assets/",
+        json={"name": "ativo-ruim", "asset_type": "nao_existe"},
+    )
+    assert r.status_code in (400, 422)
