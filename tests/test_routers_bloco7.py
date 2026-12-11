@@ -495,3 +495,41 @@ async def test_company_not_found(api_client):
     """GET de empresa inexistente → 404."""
     r = await api_client.get(f"/api/v1/companies/co-nonexistent-{uuid.uuid4().hex[:6]}")
     assert r.status_code == 404
+
+
+# ===========================================================================
+# patches  — /patches
+# ===========================================================================
+
+async def test_patches_scans_list(api_client):
+    """GET /patches/scans → 200 lista."""
+    r = await api_client.get("/patches/scans")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_patches_scan_create_and_list(api_client):
+    """POST /patches/scans → 201; scan aparece na lista."""
+    r = await api_client.post(
+        "/patches/scans",
+        json={"target_host": f"host-bloco7-{uuid.uuid4().hex[:6]}", "target_type": "host"},
+    )
+    assert r.status_code == 201
+    scan_id = r.json()["patch_scan_id"]
+
+    r2 = await api_client.get("/patches/scans")
+    assert any(s["patch_scan_id"] == scan_id for s in r2.json())
+
+
+async def test_patches_list(api_client):
+    """GET /patches/ → 200 lista."""
+    r = await api_client.get("/patches/")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_patches_jobs_list(api_client):
+    """GET /patches/jobs → 200 lista."""
+    r = await api_client.get("/patches/jobs")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
