@@ -796,7 +796,7 @@ async def api_tenant_select(request: Request) -> JSONResponse:
                 await record_audit_event(
                     tconn, tenant_id,
                     action="delegation.tenant_entry",
-                    actor_kind="delegated_principal",
+                    actor_kind="principal",
                     actor_id=session["principal_id"],
                     subject_type="tenant", subject_id=tenant_id,
                     detail={"permissions": sorted(delegated)})
