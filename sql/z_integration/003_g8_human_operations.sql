@@ -10,7 +10,7 @@ CREATE SCHEMA IF NOT EXISTS human_operations;
 
 -- Resource responsibility: multiple concurrent principals;
 -- identity/content immutable; ending is terminal closure.
-CREATE TABLE human_operations.resource_responsibility_assignment (
+CREATE TABLE IF NOT EXISTS human_operations.resource_responsibility_assignment (
     tenant_id TEXT NOT NULL,
     responsibility_assignment_id TEXT NOT NULL,
     monitoring_resource_id TEXT NOT NULL,
@@ -45,7 +45,7 @@ CREATE TABLE human_operations.resource_responsibility_assignment (
 
 -- Alert action: exactly one current owner per alert; reassignment
 -- atomically closes the prior assignment.
-CREATE TABLE human_operations.alert_action_assignment (
+CREATE TABLE IF NOT EXISTS human_operations.alert_action_assignment (
     tenant_id TEXT NOT NULL,
     action_assignment_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
@@ -79,7 +79,7 @@ ON human_operations.alert_action_assignment(tenant_id, alert_id)
 WHERE effective_until IS NULL;
 
 -- ACK: append-only actor/time evidence; never mutates lifecycle.
-CREATE TABLE human_operations.alert_acknowledgement (
+CREATE TABLE IF NOT EXISTS human_operations.alert_acknowledgement (
     tenant_id TEXT NOT NULL,
     acknowledgement_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE human_operations.alert_acknowledgement (
 
 -- Native visibility: requirement while alert is ACTIVE; receipt by
 -- the exact required viewer (may be late evidence post-resolution).
-CREATE TABLE human_operations.visibility_requirement (
+CREATE TABLE IF NOT EXISTS human_operations.visibility_requirement (
     tenant_id TEXT NOT NULL,
     visibility_requirement_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
@@ -119,7 +119,7 @@ CREATE TABLE human_operations.visibility_requirement (
     CHECK (jsonb_typeof(authority_snapshot)='object')
 );
 
-CREATE TABLE human_operations.visibility_receipt (
+CREATE TABLE IF NOT EXISTS human_operations.visibility_receipt (
     tenant_id TEXT NOT NULL,
     visibility_receipt_id TEXT NOT NULL,
     visibility_requirement_id TEXT NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE human_operations.visibility_receipt (
 );
 
 -- Derived current-action projection — rebuildable from history.
-CREATE TABLE human_operations.current_action_projection (
+CREATE TABLE IF NOT EXISTS human_operations.current_action_projection (
     tenant_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
     action_assignment_id TEXT NULL,

@@ -2,7 +2,7 @@
 -- marketplace_integration: global catalog (managed by JL)
 -- tenant_integration: per-tenant installations
 
-CREATE TABLE g1.marketplace_integration (
+CREATE TABLE IF NOT EXISTS g1.marketplace_integration (
     integration_id  TEXT        PRIMARY KEY,  -- e.g. "int:slack", "int:pagerduty"
     name            TEXT        NOT NULL,
     description     TEXT        NOT NULL DEFAULT '',
@@ -17,7 +17,7 @@ CREATE TABLE g1.marketplace_integration (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE TABLE g1.tenant_integration (
+CREATE TABLE IF NOT EXISTS g1.tenant_integration (
     id              BIGSERIAL   PRIMARY KEY,
     tenant_id       TEXT        NOT NULL REFERENCES g1.tenants(tenant_id) ON DELETE CASCADE,
     integration_id  TEXT        NOT NULL REFERENCES g1.marketplace_integration(integration_id),

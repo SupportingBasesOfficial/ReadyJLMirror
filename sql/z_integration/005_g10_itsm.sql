@@ -103,7 +103,7 @@ GRANT USAGE ON SCHEMA itsm,alerting TO jlmirror_g10_itsm_executor;
 GRANT USAGE ON SCHEMA itsm TO jlmirror_g10_itsm_app_invoker,jlmirror_g10_itsm_worker_invoker;
 REVOKE CREATE ON SCHEMA itsm,alerting FROM jlmirror_g10_itsm_executor,jlmirror_g10_itsm_app_invoker,jlmirror_g10_itsm_worker_invoker;
 
-CREATE TABLE itsm.incident (
+CREATE TABLE IF NOT EXISTS itsm.incident (
   tenant_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,
   alert_id TEXT NOT NULL,
@@ -125,7 +125,7 @@ CREATE TABLE itsm.incident (
   CHECK (jsonb_typeof(authority_snapshot)='object')
 );
 
-CREATE TABLE itsm.incident_transition (
+CREATE TABLE IF NOT EXISTS itsm.incident_transition (
   tenant_id TEXT NOT NULL,
   incident_transition_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,
@@ -145,7 +145,7 @@ CREATE TABLE itsm.incident_transition (
   CHECK (jsonb_typeof(authority_snapshot)='object')
 );
 
-CREATE TABLE itsm.incident_assignment (
+CREATE TABLE IF NOT EXISTS itsm.incident_assignment (
   tenant_id TEXT NOT NULL,
   incident_assignment_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,
@@ -165,7 +165,7 @@ CREATE TABLE itsm.incident_assignment (
 CREATE UNIQUE INDEX g10_one_current_assignee
 ON itsm.incident_assignment(tenant_id,incident_id) WHERE effective_until IS NULL;
 
-CREATE TABLE itsm.incident_comment (
+CREATE TABLE IF NOT EXISTS itsm.incident_comment (
   tenant_id TEXT NOT NULL,
   incident_comment_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,
@@ -182,7 +182,7 @@ CREATE TABLE itsm.incident_comment (
   CHECK (jsonb_typeof(authority_snapshot)='object')
 );
 
-CREATE TABLE itsm.incident_provider_link (
+CREATE TABLE IF NOT EXISTS itsm.incident_provider_link (
   tenant_id TEXT NOT NULL,
   provider_link_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,
@@ -198,7 +198,7 @@ CREATE TABLE itsm.incident_provider_link (
   CHECK (jsonb_typeof(provider_evidence)='object')
 );
 
-CREATE TABLE itsm.incident_sync_outbox (
+CREATE TABLE IF NOT EXISTS itsm.incident_sync_outbox (
   tenant_id TEXT NOT NULL,
   sync_outbox_id TEXT NOT NULL,
   incident_id TEXT NOT NULL,

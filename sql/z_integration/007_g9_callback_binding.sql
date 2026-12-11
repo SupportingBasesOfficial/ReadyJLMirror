@@ -8,7 +8,7 @@
 -- metadata, and the refs are opaque provider identifiers.
 BEGIN;
 
-CREATE TABLE notification.provider_ref_binding (
+CREATE TABLE IF NOT EXISTS notification.provider_ref_binding (
     provider_message_ref TEXT NOT NULL PRIMARY KEY,
     tenant_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,

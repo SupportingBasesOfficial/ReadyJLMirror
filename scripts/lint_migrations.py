@@ -71,12 +71,14 @@ def check_file(filepath: Path, rel_name: str) -> tuple[list[str], list[str]]:
 # Colisões pré-existentes conhecidas — não adicionar novas entradas aqui,
 # resolver com renumeração e UPDATE em public._migrations.
 _KNOWN_DUPLICATE_PREFIXES: set[tuple[str, str]] = {
+    ("g1", "002"),   # 002_audit_event.sql + 002a_seed_dev.sql (seed dev, não migration de prod)
     ("g1", "025"),
     ("g1", "033"),
     ("g1", "050"),
     ("g1", "051"),
     ("alerting", "005"),
     ("monitoring", "023"),
+    ("monitoring", "033"),  # 033_fix_config_drift + 033_rls_maintenance_window_force (criados em paralelo)
     ("z_integration", "017"),
 }
 

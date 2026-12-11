@@ -67,7 +67,7 @@ GRANT USAGE ON SCHEMA incident_response TO jlmirror_g11_ir_app_invoker,jlmirror_
 REVOKE CREATE ON SCHEMA incident_response FROM jlmirror_g11_ir_executor,jlmirror_g11_ir_app_invoker,jlmirror_g11_ir_worker_invoker;
 
 -- Per-tenant incident response policy (one row per tenant, upserted)
-CREATE TABLE incident_response.policy (
+CREATE TABLE IF NOT EXISTS incident_response.policy (
   tenant_id          TEXT NOT NULL PRIMARY KEY,
   severity_threshold TEXT NOT NULL DEFAULT 'HIGH'
                          CHECK (severity_threshold IN ('LOW','MEDIUM','HIGH','CRITICAL')),
@@ -80,7 +80,7 @@ CREATE TABLE incident_response.policy (
 );
 
 -- Inbound application error events
-CREATE TABLE incident_response.application_error_event (
+CREATE TABLE IF NOT EXISTS incident_response.application_error_event (
   tenant_id           TEXT NOT NULL,
   event_id            TEXT NOT NULL,
   application_id      TEXT NOT NULL,
@@ -104,7 +104,7 @@ CREATE INDEX application_error_event_tenant_received
   ON incident_response.application_error_event (tenant_id, received_at DESC);
 
 -- 1-minute-bucket deduplication (5-minute TTL)
-CREATE TABLE incident_response.dedupe_entry (
+CREATE TABLE IF NOT EXISTS incident_response.dedupe_entry (
   tenant_id      TEXT NOT NULL,
   application_id TEXT NOT NULL,
   error_code     TEXT NOT NULL,
@@ -116,7 +116,7 @@ CREATE TABLE incident_response.dedupe_entry (
 CREATE INDEX dedupe_entry_expires ON incident_response.dedupe_entry (expires_at);
 
 -- Response action outbox (open_ticket / notify / automation)
-CREATE TABLE incident_response.action_request (
+CREATE TABLE IF NOT EXISTS incident_response.action_request (
   request_id      TEXT NOT NULL PRIMARY KEY,
   tenant_id       TEXT NOT NULL,
   event_id        TEXT NOT NULL,

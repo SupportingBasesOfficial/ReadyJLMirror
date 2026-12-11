@@ -10,7 +10,7 @@ BEGIN;
 CREATE SCHEMA IF NOT EXISTS notification;
 
 -- Immutable intent — one alert, one destination, one reason.
-CREATE TABLE notification.notification_intent (
+CREATE TABLE IF NOT EXISTS notification.notification_intent (
     tenant_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,
     alert_id TEXT NOT NULL,
@@ -36,7 +36,7 @@ CREATE TABLE notification.notification_intent (
 );
 
 -- Immutable attempt history — retry = new attempt, never rewrite.
-CREATE TABLE notification.notification_attempt (
+CREATE TABLE IF NOT EXISTS notification.notification_attempt (
     tenant_id TEXT NOT NULL,
     notification_attempt_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE notification.notification_attempt (
 );
 
 -- Append-only normalized provider evidence.
-CREATE TABLE notification.notification_provider_evidence (
+CREATE TABLE IF NOT EXISTS notification.notification_provider_evidence (
     tenant_id TEXT NOT NULL,
     notification_evidence_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,
@@ -84,7 +84,7 @@ ON notification.notification_provider_evidence
 WHERE provider_callback_id IS NOT NULL;
 
 -- Durable dispatch outbox — at-least-once, worker-owned.
-CREATE TABLE notification.notification_dispatch_outbox (
+CREATE TABLE IF NOT EXISTS notification.notification_dispatch_outbox (
     tenant_id TEXT NOT NULL,
     dispatch_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,
@@ -103,7 +103,7 @@ CREATE TABLE notification.notification_dispatch_outbox (
 );
 
 -- Callback inbox — durable dedup + poison path before effects.
-CREATE TABLE notification.notification_callback_inbox (
+CREATE TABLE IF NOT EXISTS notification.notification_callback_inbox (
     tenant_id TEXT NOT NULL,
     callback_inbox_id TEXT NOT NULL,
     callback_digest TEXT NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE notification.notification_callback_inbox (
 
 -- Derived delivery projection — recomputable from intent+attempt+
 -- evidence; never authoritative for alert lifecycle.
-CREATE TABLE notification.notification_projection (
+CREATE TABLE IF NOT EXISTS notification.notification_projection (
     tenant_id TEXT NOT NULL,
     notification_intent_id TEXT NOT NULL,
     current_state TEXT NOT NULL CHECK (current_state IN
