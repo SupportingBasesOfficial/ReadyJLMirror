@@ -336,3 +336,47 @@ async def test_contract_invalid_type(api_client):
         },
     )
     assert r.status_code == 422
+
+
+# ===========================================================================
+# user_admin  — /api/v1/admin
+# ===========================================================================
+
+async def test_admin_users_list(api_client):
+    """GET /api/v1/admin/users → 200 lista de membros do tenant."""
+    r = await api_client.get("/api/v1/admin/users")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_admin_user_create_invalid_role(api_client):
+    """Papel inválido → 422 (validação antes de chamar Keycloak)."""
+    r = await api_client.post(
+        "/api/v1/admin/users",
+        json={
+            "email": "test@example.com",
+            "first_name": "Test",
+            "role": "superadmin",  # não existe
+        },
+    )
+    assert r.status_code == 422
+
+
+async def test_admin_user_create_invalid_email(api_client):
+    """Email inválido → 422."""
+    r = await api_client.post(
+        "/api/v1/admin/users",
+        json={
+            "email": "not-an-email",
+            "first_name": "Test",
+            "role": "viewer",
+        },
+    )
+    assert r.status_code == 422
+
+
+async def test_admin_user_not_found(api_client):
+    """GET de usuário inexistente → 404."""
+    fake_id = f"principal.nonexistent-{uuid.uuid4().hex[:6]}"
+    r = await api_client.get(f"/api/v1/admin/users/{fake_id}")
+    assert r.status_code == 404
