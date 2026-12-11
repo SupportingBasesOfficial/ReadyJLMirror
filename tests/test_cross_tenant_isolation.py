@@ -452,3 +452,65 @@ async def test_automation_credential_delete_idor_404(client_a, client_b):
     assert credential_id in cred_ids_a, (
         "Automation credential was silently deleted — isolation breach"
     )
+
+
+# ===========================================================================
+# Migration 085 — backup RLS (backup_job, backup_snapshot)
+# ===========================================================================
+
+async def test_backup_jobs_no_cross_tenant_data(client_a, client_b):
+    """Migration 085: backup_job RLS — tenant B listing returns only own rows."""
+    # GET backup/jobs deve retornar só os jobs do próprio tenant
+    ra = await client_a.get("/api/v1/backup/jobs")
+    rb = await client_b.get("/api/v1/backup/jobs")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row["backup_job_id"] for row in ra.json()}
+    ids_b = {row["backup_job_id"] for row in rb.json()}
+    overlap = ids_a & ids_b
+    assert not overlap, f"Cross-tenant backup_job overlap: {overlap}"
+
+
+async def test_backup_job_idor_404(client_a, client_b):
+    """Migration 085: tenant B cannot read a backup_job owned by tenant A."""
+    ra = await client_a.get("/api/v1/backup/jobs")
+    assert ra.status_code == 200
+    items = ra.json()
+    if not items:
+        pytest.skip("tenant A has no backup jobs to test IDOR")
+    job_id = items[0]["backup_job_id"]
+    rb = await client_b.get(f"/api/v1/backup/jobs/{job_id}")
+    assert rb.status_code == 404, (
+        f"Expected 404 — tenant B should not read tenant A's backup_job; got {rb.status_code}"
+    )
+
+
+# ===========================================================================
+# Migration 085 — patch RLS (patch_scan, patch, patch_job)
+# ===========================================================================
+
+async def test_patch_scans_no_cross_tenant_data(client_a, client_b):
+    """Migration 085: patch_scan RLS — listing scoped to own tenant."""
+    ra = await client_a.get("/patches/scans")
+    rb = await client_b.get("/patches/scans")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row.get("scan_id") for row in ra.json()}
+    ids_b = {row.get("scan_id") for row in rb.json()}
+    assert not (ids_a & ids_b), "Cross-tenant patch_scan overlap"
+
+
+# ===========================================================================
+# Migration 086 — aiops RLS (anomaly_config, anomaly_false_positive)
+# ===========================================================================
+
+async def test_aiops_anomaly_config_no_cross_tenant_data(client_a, client_b):
+    """Migration 086: anomaly_config RLS — listing scoped to own tenant."""
+    ra = await client_a.get("/api/v1/aiops/anomalies/configs")
+    rb = await client_b.get("/api/v1/aiops/anomalies/configs")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    # Configs têm resource_id+metric_id como chave — cria set de tuplas
+    keys_a = {(row.get("resource_id"), row.get("metric_id")) for row in ra.json()}
+    keys_b = {(row.get("resource_id"), row.get("metric_id")) for row in rb.json()}
+    assert not (keys_a & keys_b), "Cross-tenant anomaly_config overlap"
