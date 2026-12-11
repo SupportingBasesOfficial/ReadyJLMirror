@@ -514,3 +514,51 @@ async def test_aiops_anomaly_config_no_cross_tenant_data(client_a, client_b):
     keys_a = {(row.get("resource_id"), row.get("metric_id")) for row in ra.json()}
     keys_b = {(row.get("resource_id"), row.get("metric_id")) for row in rb.json()}
     assert not (keys_a & keys_b), "Cross-tenant anomaly_config overlap"
+
+
+# ===========================================================================
+# Migration 087 — RLS em 22 tabelas restantes (seleção de endpoints)
+# ===========================================================================
+
+async def test_itsm_changes_no_cross_tenant_data(client_a, client_b):
+    """Migration 087: change_request RLS — listing scoped ao tenant."""
+    ra = await client_a.get("/api/v1/itsm/changes")
+    rb = await client_b.get("/api/v1/itsm/changes")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row.get("rfc_id") or row.get("change_id") for row in ra.json()}
+    ids_b = {row.get("rfc_id") or row.get("change_id") for row in rb.json()}
+    assert not (ids_a & ids_b), "Cross-tenant change_request overlap"
+
+
+async def test_discovery_sessions_no_cross_tenant_data(client_a, client_b):
+    """Migration 087: discovery_session RLS — listing scoped ao tenant."""
+    ra = await client_a.get("/api/v1/discovery/sessions")
+    rb = await client_b.get("/api/v1/discovery/sessions")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row.get("session_id") for row in ra.json()}
+    ids_b = {row.get("session_id") for row in rb.json()}
+    assert not (ids_a & ids_b), "Cross-tenant discovery_session overlap"
+
+
+async def test_webhooks_no_cross_tenant_data(client_a, client_b):
+    """Migration 087: webhook_endpoint RLS — listing scoped ao tenant."""
+    ra = await client_a.get("/api/v1/webhooks")
+    rb = await client_b.get("/api/v1/webhooks")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row.get("endpoint_id") for row in ra.json()}
+    ids_b = {row.get("endpoint_id") for row in rb.json()}
+    assert not (ids_a & ids_b), "Cross-tenant webhook_endpoint overlap"
+
+
+async def test_data_transfer_exports_no_cross_tenant_data(client_a, client_b):
+    """Migration 087: export_job RLS — listing scoped ao tenant."""
+    ra = await client_a.get("/data-transfer/exports")
+    rb = await client_b.get("/data-transfer/exports")
+    assert ra.status_code == 200
+    assert rb.status_code == 200
+    ids_a = {row.get("job_id") for row in ra.json()}
+    ids_b = {row.get("job_id") for row in rb.json()}
+    assert not (ids_a & ids_b), "Cross-tenant export_job overlap"
