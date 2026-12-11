@@ -24,6 +24,7 @@ CREATE INDEX IF NOT EXISTS incident_time_entry_incident_idx
 -- Row-level security
 ALTER TABLE itsm.incident_time_entry ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS incident_time_entry_tenant_isolation ON itsm.incident_time_entry;
 CREATE POLICY incident_time_entry_tenant_isolation ON itsm.incident_time_entry
     USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS monitoring.worker_heartbeat (
 ALTER TABLE monitoring.worker_heartbeat ENABLE ROW LEVEL SECURITY;
 ALTER TABLE monitoring.worker_heartbeat FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS worker_heartbeat_tenant ON monitoring.worker_heartbeat;
 CREATE POLICY worker_heartbeat_tenant ON monitoring.worker_heartbeat
     USING (monitoring.tenant_matches(tenant_id))
     WITH CHECK (monitoring.tenant_matches(tenant_id));

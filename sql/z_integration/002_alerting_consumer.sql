@@ -53,6 +53,7 @@ CREATE INDEX IF NOT EXISTS inbox_receipt_state_tenant_idx
 ALTER TABLE alerting.inbox_receipt ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alerting.inbox_receipt FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS inbox_receipt_tenant ON alerting.inbox_receipt;
 CREATE POLICY inbox_receipt_tenant ON alerting.inbox_receipt
     USING (tenant_id = current_setting('jlmirror.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('jlmirror.tenant_id', true));

@@ -236,21 +236,27 @@ ALTER TABLE itsm.incident_provider_link FORCE ROW LEVEL SECURITY;
 ALTER TABLE itsm.incident_sync_outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE itsm.incident_sync_outbox FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS g10_incident_tenant ON itsm.incident;
 CREATE POLICY g10_incident_tenant ON itsm.incident
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
+DROP POLICY IF EXISTS g10_transition_tenant ON itsm.incident_transition;
 CREATE POLICY g10_transition_tenant ON itsm.incident_transition
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
+DROP POLICY IF EXISTS g10_assignment_tenant ON itsm.incident_assignment;
 CREATE POLICY g10_assignment_tenant ON itsm.incident_assignment
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
+DROP POLICY IF EXISTS g10_comment_tenant ON itsm.incident_comment;
 CREATE POLICY g10_comment_tenant ON itsm.incident_comment
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
+DROP POLICY IF EXISTS g10_provider_link_tenant ON itsm.incident_provider_link;
 CREATE POLICY g10_provider_link_tenant ON itsm.incident_provider_link
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
+DROP POLICY IF EXISTS g10_sync_outbox_tenant ON itsm.incident_sync_outbox;
 CREATE POLICY g10_sync_outbox_tenant ON itsm.incident_sync_outbox
 USING (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''))
 WITH CHECK (tenant_id=NULLIF(current_setting('jlmirror.tenant_id',true),''));
