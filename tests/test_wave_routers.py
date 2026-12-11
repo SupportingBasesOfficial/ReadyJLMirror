@@ -1,7 +1,7 @@
 """Integration tests for Wave 1-2-3 routers.
 
 Covers: feature_flags, config_drift, tenant_settings, apm, push,
-        account_security (LGPD), executive, client_portal.
+        account_security (LGPD), executive, client_portal, portal-invites.
 
 Requires PostgreSQL with G1 schema applied.
 Tests skip gracefully when DB is unreachable.
@@ -514,3 +514,57 @@ async def test_client_portal_alerts(api_client):
     # _require_tenant succeeds (tenant_id in ctx) → never 403
     assert r.status_code == 200
     assert isinstance(r.json(), list)
+
+
+# ===========================================================================
+# portal-invites  — prefix /api/v1/portal-invites
+# ===========================================================================
+
+
+async def test_portal_invites_list(api_client):
+    """GET /api/v1/portal-invites returns a list."""
+    r = await api_client.get("/api/v1/portal-invites")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_portal_invites_create_and_delete(api_client):
+    """POST /api/v1/portal-invites → 201 + invite_url; DELETE → 204."""
+    r = await api_client.post(
+        "/api/v1/portal-invites",
+        json={"email": "cliente-teste@example.com"},
+    )
+    assert r.status_code == 201
+    body = r.json()
+    assert "invite_id" in body
+    assert "invite_url" in body
+    assert body["invite_url"].startswith("http")
+    assert "cliente-teste@example.com" in body["invite_url"] or "token=" in body["invite_url"]
+
+    invite_id = body["invite_id"]
+
+    # DELETE revoga o invite
+    rd = await api_client.delete(f"/api/v1/portal-invites/{invite_id}")
+    assert rd.status_code == 204
+
+    # Segunda revogação → 404
+    rd2 = await api_client.delete(f"/api/v1/portal-invites/{invite_id}")
+    assert rd2.status_code == 404
+
+
+async def test_portal_invites_create_invalid_email(api_client):
+    """POST /api/v1/portal-invites rejects invalid email → 422."""
+    r = await api_client.post(
+        "/api/v1/portal-invites",
+        json={"email": "nao-e-um-email"},
+    )
+    assert r.status_code == 422
+
+
+async def test_portal_redeem_invalid_token(api_client):
+    """POST /api/v1/portal/redeem with unknown token → 400 or 404."""
+    r = await api_client.post(
+        "/api/v1/portal/redeem",
+        json={"token": "jlmp_000000000000000000000000000000000000000000000000000000000000000000"},
+    )
+    assert r.status_code in (400, 404)
