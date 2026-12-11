@@ -93,9 +93,16 @@ def main() -> None:
     print("\nTransport security:")
     tls_cert = os.environ.get("TLS_CERT_FILE", "")
     tls_key = os.environ.get("TLS_KEY_FILE", "")
-    results.append(_check("BFF TLS configured",
-                          bool(tls_cert and tls_key),
-                          "TLS_CERT_FILE + TLS_KEY_FILE"))
+    caddy_domain = os.environ.get("PUBLIC_DOMAIN", "")
+    # TLS is terminated either by BFF directly (TLS_CERT_FILE/KEY) or by Caddy
+    # (PUBLIC_DOMAIN set → Caddy handles Let's Encrypt; BFF runs plain HTTP
+    # on the internal Docker network, which is acceptable).
+    bff_tls_ok = bool(tls_cert and tls_key) or bool(caddy_domain)
+    results.append(_check(
+        "BFF TLS configured (direct cert or Caddy domain)",
+        bff_tls_ok,
+        "set TLS_CERT_FILE+TLS_KEY_FILE or PUBLIC_DOMAIN for Caddy",
+    ))
 
     api_mtls = os.environ.get("API_MTLS", "").lower() in ("1", "true", "yes")
     results.append(_check("API mTLS enabled", api_mtls, "API_MTLS=1"))
