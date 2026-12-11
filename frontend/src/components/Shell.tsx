@@ -45,9 +45,7 @@ import { KnowledgeBasePage } from "@/pages/KnowledgeBasePage";
 import { IncidentsPage } from "@/pages/IncidentsPage";
 import { MSPOverviewPage } from "@/pages/MSPOverviewPage";
 import { UsersAdminPage } from "@/pages/UsersAdminPage";
-import { PlatformAdminPage } from "@/pages/PlatformAdminPage";
 import { TeiaPage } from "@/pages/TeiaPage";
-import { PlatformTeiaPage } from "@/pages/PlatformTeiaPage";
 import { StatusPageAdminPage } from "@/pages/StatusPageAdminPage";
 import { BugReportsPage } from "@/pages/BugReportsPage";
 import { ClientCompaniesPage } from "@/pages/ClientCompaniesPage";
@@ -590,7 +588,7 @@ export function Shell() {
         { id: "incidents", label: t("nav.incidents"), icon: Siren, description: "Gestão de incidentes" },
         { id: "policies", label: t("nav.policies"), icon: Shield, description: "Regras de alerta" },
         { id: "correlation" as View, label: t("nav.correlation", "Correlação"), icon: GitMerge, description: "Agrupamento e correlação de alertas" },
-        ...((has("tenant:admin") || s.is_platform_admin) && flagEnabled("module_executive") ? [
+        ...(has("tenant:admin") && flagEnabled("module_executive") ? [
           { id: "executive" as View, label: t("nav.executive"), icon: TrendingUp, description: "KPIs executivos da plataforma" },
         ] : []),
       ],
@@ -681,33 +679,27 @@ export function Shell() {
         ...(flagEnabled("module_client_portal") ? [{ id: "client-portal" as View, label: t("nav.client_portal", "Portal do Cliente"), icon: Globe, description: "Visão simplificada para clientes finais" }] : []),
       ],
     }] : []),
-    ...((has("platform_admin") || has("tenant:admin")) ? [{
+    ...(has("tenant:admin") ? [{
       label: "Plataforma",
       items: [
         {
-          id: "platform-admin" as View,
-          label: t("nav.platform_admin"),
-          icon: ShieldCheck,
-          description: "Configurações globais da plataforma",
-        },
-        ...(has("platform_admin") || has("tenant:admin") ? [{
           id: "permissions" as View,
           label: t("nav.permissions", "Permissões"),
           icon: ScrollText,
           description: "Catálogo de acesso por papel",
-        }] : []),
-        ...(has("tenant:admin") ? [{
+        },
+        {
           id: "feature-flags" as View,
           label: t("nav.feature_flags"),
           icon: ToggleLeft,
           description: "Módulos ativos do tenant",
-        }] : []),
-        ...(has("tenant:admin") ? [{
+        },
+        {
           id: "tenant-settings" as View,
           label: t("nav.tenant_settings"),
           icon: Settings2,
           description: "SMTP, branding e configurações avançadas",
-        }] : []),
+        },
       ],
     }] : []),
   ];
@@ -926,20 +918,11 @@ export function Shell() {
             <div
               className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 text-[10px] font-bold relative overflow-hidden"
               style={{ background: "color-mix(in srgb, var(--brand) 20%, var(--surface-2))", color: "var(--brand)" }}
-              title={s.is_platform_admin ? "Platform Admin" : undefined}
             >
               {avatarUrl
                 ? <img src={avatarUrl} alt="avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                 : (initials || "?")
               }
-              {s.is_platform_admin && (
-                <span style={{
-                  position: "absolute", bottom: -2, right: -2,
-                  width: 8, height: 8, borderRadius: "50%",
-                  background: "var(--brand, #1BA898)",
-                  border: "1.5px solid var(--surface)",
-                }} />
-              )}
             </div>
             {!collapsed && (
               <div className="flex-1 min-w-0">
@@ -947,7 +930,7 @@ export function Shell() {
                   {s.display_name || displayName}
                 </div>
                 <div className="text-[10px] truncate leading-tight" style={{ color: "var(--text-dim)" }}>
-                  {s.is_platform_admin ? "Platform Admin" : (s.email || s.tenant_id)}
+                  {s.email || s.tenant_id}
                 </div>
               </div>
             )}
@@ -989,12 +972,6 @@ export function Shell() {
             {currentLabel}
           </h1>
           <div className="flex items-center gap-1.5 flex-shrink-0">
-            {s.is_platform_admin && (
-              <span className="jlm-desktop-only text-[10px] px-2 py-0.5 rounded-full font-semibold"
-                style={{ background: "color-mix(in srgb, var(--brand) 15%, transparent)", color: "var(--brand)", border: "1px solid color-mix(in srgb, var(--brand) 30%, transparent)" }}>
-                {t("topbar.platformAdmin")}
-              </span>
-            )}
             <div className="jlm-desktop-only"><LanguageToggle /></div>
             <div className="jlm-desktop-only"><PageInfoButton screenId={view} /></div>
             <div className="jlm-desktop-only"><BugReportButton screenId={view} /></div>
@@ -1114,11 +1091,7 @@ export function Shell() {
           {view === "msp" && <MSPOverviewPage tenantId={s.tenant_id!} onSelectTenant={handleSelectTenant} />}
           {view === "users" && <UsersAdminPage tenantId={s.tenant_id!} />}
           {view === "bugs" && <BugReportsPage tenantId={s.tenant_id!} />}
-          {view === "platform-admin" && <PlatformAdminPage tenantId={s.tenant_id!} />}
-          {view === "teia" && (s.is_platform_admin
-            ? <PlatformTeiaPage />
-            : <TeiaPage tenantId={s.tenant_id!} />
-          )}
+          {view === "teia" && <TeiaPage tenantId={s.tenant_id!} />}
           {view === "companies" && <ClientCompaniesPage tenantId={s.tenant_id!} />}
           {view === "permissions" && <PermissionCatalogPage tenantId={s.tenant_id!} />}
           {view === "account-security" && <AccountSecurityPage tenantId={s.tenant_id!} />}
