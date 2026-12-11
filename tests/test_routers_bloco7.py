@@ -380,3 +380,35 @@ async def test_admin_user_not_found(api_client):
     fake_id = f"principal.nonexistent-{uuid.uuid4().hex[:6]}"
     r = await api_client.get(f"/api/v1/admin/users/{fake_id}")
     assert r.status_code == 404
+
+
+# ===========================================================================
+# observability  — /api/v1/observability
+# ===========================================================================
+
+async def test_observability_profiles_list(api_client):
+    """GET /observability/profiles → lista de IDs (não usa DB)."""
+    r = await api_client.get("/api/v1/observability/profiles")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_observability_slo_snapshot(api_client):
+    """GET /observability/slo → shape de snapshot in-process."""
+    r = await api_client.get("/api/v1/observability/slo")
+    assert r.status_code == 200
+    data = r.json()
+    assert isinstance(data, dict)
+
+
+async def test_observability_profile_not_found(api_client):
+    """Perfil inexistente → 404."""
+    r = await api_client.get("/api/v1/observability/profiles/profile-nao-existe-xyz")
+    assert r.status_code == 404
+
+
+async def test_observability_audit_events_list(api_client):
+    """GET /observability/audit-events → 200 lista (pode estar vazia em dev)."""
+    r = await api_client.get("/api/v1/observability/audit-events")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
