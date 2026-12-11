@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, Header
 from pydantic import BaseModel
 
 from shared.auth import _require_operate, _require_ctx
+from shared.config import settings
 from shared.db import db_connection
 from shared.audit import record_audit_event
 from shared.ssrf import validate_outbound_url
@@ -86,7 +87,7 @@ async def create_workspace(request: Request, body: WorkspaceCreate):
     actor = ctx["user_id"]
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
-    if body.webhook_url:
+    if body.webhook_url and not settings.dev_auth_bypass:
         err = validate_outbound_url(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")
@@ -126,7 +127,7 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
     tid = ctx["tenant_id"]
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
-    if body.webhook_url:
+    if body.webhook_url and not settings.dev_auth_bypass:
         err = validate_outbound_url(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")
