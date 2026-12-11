@@ -365,3 +365,14 @@ async def test_chatops_workspace_invalid_platform_rejected(api_client):
     }
     r = await api_client.post("/chatops/workspaces", json=payload)
     assert r.status_code in (400, 422)
+
+
+async def test_chatops_workspace_ssrf_blocked(api_client):
+    """webhook_url apontando para IP privado deve retornar 422."""
+    payload = {
+        "name": f"ssrf-test-{uuid.uuid4().hex[:6]}",
+        "platform": "slack",
+        "webhook_url": "http://169.254.169.254/latest/meta-data",
+    }
+    r = await api_client.post("/chatops/workspaces", json=payload)
+    assert r.status_code == 422
