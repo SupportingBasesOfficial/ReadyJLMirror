@@ -13,7 +13,6 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from shared.access import require_permission
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
