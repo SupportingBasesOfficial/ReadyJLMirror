@@ -18,6 +18,7 @@ CREATE INDEX IF NOT EXISTS idx_tv_device_config_tenant
 ALTER TABLE g1.tv_device_config ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.tv_device_config FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS tv_device_config_tenant ON g1.tv_device_config;
 CREATE POLICY tv_device_config_tenant ON g1.tv_device_config
     USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 

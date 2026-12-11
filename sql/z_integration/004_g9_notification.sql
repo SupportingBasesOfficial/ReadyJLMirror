@@ -181,6 +181,7 @@ BEGIN
         'notification_dispatch_outbox','notification_callback_inbox',
         'notification_projection']
     LOOP
+        EXECUTE format('DROP POLICY IF EXISTS g9_%I_tenant ON notification.%I', t, t);
         EXECUTE format(
             'CREATE POLICY g9_%I_tenant ON notification.%I
              USING (tenant_id=NULLIF(current_setting(

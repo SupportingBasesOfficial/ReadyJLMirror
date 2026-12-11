@@ -61,16 +61,10 @@ ALTER TABLE notification.notification_destination_config ENABLE ROW LEVEL SECURI
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='notification_destination_config'
-           AND schemaname='notification'
-           AND policyname='ndc_tenant_isolation')
-    THEN
-        CREATE POLICY ndc_tenant_isolation
-            ON notification.notification_destination_config
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS ndc_tenant_isolation ON notification.notification_destination_config;
+    CREATE POLICY ndc_tenant_isolation
+        ON notification.notification_destination_config
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 

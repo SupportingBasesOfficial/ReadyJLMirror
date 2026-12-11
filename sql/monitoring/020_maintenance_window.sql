@@ -51,16 +51,10 @@ ALTER TABLE monitoring.maintenance_window ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='maintenance_window'
-           AND schemaname='monitoring'
-           AND policyname='mw_tenant_isolation')
-    THEN
-        CREATE POLICY mw_tenant_isolation
-            ON monitoring.maintenance_window
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS mw_tenant_isolation ON monitoring.maintenance_window;
+    CREATE POLICY mw_tenant_isolation
+        ON monitoring.maintenance_window
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 

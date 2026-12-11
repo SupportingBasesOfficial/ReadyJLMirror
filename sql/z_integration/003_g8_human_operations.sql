@@ -196,6 +196,7 @@ BEGIN
         'visibility_requirement','visibility_receipt',
         'current_action_projection']
     LOOP
+        EXECUTE format('DROP POLICY IF EXISTS g8_%I_tenant ON human_operations.%I', t, t);
         EXECUTE format(
             'CREATE POLICY g8_%I_tenant ON human_operations.%I
              USING (tenant_id=NULLIF(current_setting(

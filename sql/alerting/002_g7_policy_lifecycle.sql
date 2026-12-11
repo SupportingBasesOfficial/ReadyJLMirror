@@ -174,6 +174,7 @@ BEGIN
         'alert_policy_effective_version','alert',
         'alert_transition','alert_decision']
     LOOP
+        EXECUTE format('DROP POLICY IF EXISTS %I_tenant_policy ON alerting.%I', t, t);
         EXECUTE format(
             'CREATE POLICY %I_tenant_policy ON alerting.%I
              USING (tenant_id=NULLIF(current_setting(

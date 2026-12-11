@@ -10,6 +10,9 @@ ALTER TABLE g1.report_schedule FORCE ROW LEVEL SECURITY;
 ALTER TABLE g1.report_delivery ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.report_delivery FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS report_template_tenant ON g1.report_template;
+DROP POLICY IF EXISTS report_schedule_tenant ON g1.report_schedule;
+DROP POLICY IF EXISTS report_delivery_tenant ON g1.report_delivery;
 CREATE POLICY report_template_tenant ON g1.report_template
     USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 

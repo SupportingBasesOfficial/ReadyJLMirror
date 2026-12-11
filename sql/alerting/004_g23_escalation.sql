@@ -40,15 +40,10 @@ ALTER TABLE alerting.escalation_policy ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='escalation_policy' AND schemaname='alerting'
-           AND policyname='esc_policy_tenant_isolation')
-    THEN
-        CREATE POLICY esc_policy_tenant_isolation
-            ON alerting.escalation_policy
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS esc_policy_tenant_isolation ON alerting.escalation_policy;
+    CREATE POLICY esc_policy_tenant_isolation
+        ON alerting.escalation_policy
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 
@@ -75,15 +70,10 @@ ALTER TABLE alerting.escalation_step ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='escalation_step' AND schemaname='alerting'
-           AND policyname='esc_step_tenant_isolation')
-    THEN
-        CREATE POLICY esc_step_tenant_isolation
-            ON alerting.escalation_step
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS esc_step_tenant_isolation ON alerting.escalation_step;
+    CREATE POLICY esc_step_tenant_isolation
+        ON alerting.escalation_step
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 
@@ -112,15 +102,10 @@ ALTER TABLE alerting.alert_escalation ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='alert_escalation' AND schemaname='alerting'
-           AND policyname='alert_esc_tenant_isolation')
-    THEN
-        CREATE POLICY alert_esc_tenant_isolation
-            ON alerting.alert_escalation
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS alert_esc_tenant_isolation ON alerting.alert_escalation;
+    CREATE POLICY alert_esc_tenant_isolation
+        ON alerting.alert_escalation
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 

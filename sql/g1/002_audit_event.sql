@@ -28,6 +28,7 @@ CREATE INDEX IF NOT EXISTS audit_event_subject_idx
 ALTER TABLE audit.audit_event ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.audit_event FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS audit_event_tenant ON audit.audit_event;
 CREATE POLICY audit_event_tenant ON audit.audit_event
     USING (tenant_id = current_setting('jlmirror.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('jlmirror.tenant_id', true));

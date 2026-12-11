@@ -47,16 +47,10 @@ ALTER TABLE alerting.alert_snooze ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_policies
-         WHERE tablename='alert_snooze'
-           AND schemaname='alerting'
-           AND policyname='snooze_tenant_isolation')
-    THEN
-        CREATE POLICY snooze_tenant_isolation
-            ON alerting.alert_snooze
-            USING (tenant_id = current_setting('jlmirror.tenant_id', true));
-    END IF;
+    DROP POLICY IF EXISTS snooze_tenant_isolation ON alerting.alert_snooze;
+    CREATE POLICY snooze_tenant_isolation
+        ON alerting.alert_snooze
+        USING (tenant_id = current_setting('jlmirror.tenant_id', true));
 END
 $$;
 

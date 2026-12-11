@@ -88,6 +88,8 @@ ALTER TABLE alerting.alert FORCE ROW LEVEL SECURITY;
 ALTER TABLE alerting.alert_transition ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alerting.alert_transition FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS alert_tenant            ON alerting.alert;
+DROP POLICY IF EXISTS alert_transition_tenant ON alerting.alert_transition;
 CREATE POLICY alert_tenant ON alerting.alert
     USING (tenant_id = current_setting('jlmirror.tenant_id', true))
     WITH CHECK (tenant_id = current_setting('jlmirror.tenant_id', true));
