@@ -23,6 +23,15 @@ PERMISSIONS = (
     "alerting:operate",
     "observability:read",
     "audit:read",
+    # Domain-specific atoms added 2026-12-11
+    "report:read",
+    "report:write",
+    "layout:read",
+    "layout:write",
+    "notifications:read",
+    "notifications:write",
+    "oncall:read",
+    "oncall:write",
 )
 
 TENANT_ALL = frozenset(PERMISSIONS)
@@ -36,22 +45,33 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
         "monitoring:read", "monitoring:operate",
         "alerting:read", "alerting:operate",
         "observability:read", "audit:read",
+        "report:read", "report:write",
+        "layout:read", "layout:write",
+        "notifications:read", "notifications:write",
+        "oncall:read", "oncall:write",
     }),
     "member": frozenset({                  # legacy default = operator
         "tenant:read",
         "monitoring:read", "monitoring:operate",
         "alerting:read", "alerting:operate",
         "observability:read", "audit:read",
+        "report:read", "report:write",
+        "layout:read", "layout:write",
+        "notifications:read", "notifications:write",
+        "oncall:read", "oncall:write",
     }),
     "viewer": frozenset({
         "tenant:read",
         "monitoring:read", "alerting:read",
         "observability:read",
+        "report:read", "layout:read",
+        "notifications:read", "oncall:read",
     }),
     "auditor": frozenset({
         "tenant:read",
         "observability:read", "audit:read",
         "monitoring:read",
+        "report:read",
     }),
 }
 

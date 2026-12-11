@@ -63,7 +63,7 @@ def _require_tenant(request: Request) -> str:
 
 
 async def _require_operator(request: Request) -> str:
-    """Require monitoring:operate or tenant:admin — write operations on reports."""
+    """Require report:write or tenant:admin — write operations on reports."""
     ctx = getattr(request.state, "jlmirror_context", None) or {}
     tenant_id = ctx.get("tenant_id")
     principal_id = ctx.get("principal_id")
@@ -71,9 +71,9 @@ async def _require_operator(request: Request) -> str:
         raise HTTPException(status_code=403, detail="tenant context required")
     async with db_connection() as conn:
         perms = await access.effective_permissions(conn, principal_id, tenant_id)
-    if "monitoring:operate" not in perms and "tenant:admin" not in perms:
+    if "report:write" not in perms and "tenant:admin" not in perms:
         raise HTTPException(status_code=403,
-                            detail="monitoring:operate permission required")
+                            detail="report:write permission required")
     return tenant_id
 
 
