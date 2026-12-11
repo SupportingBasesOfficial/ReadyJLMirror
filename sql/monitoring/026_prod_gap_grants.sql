@@ -43,7 +43,10 @@ GRANT SELECT ON g1.oncall_shift     TO jlmirror_worker;
 GRANT SELECT ON g1.oncall_schedule  TO jlmirror_worker;
 
 -- config_baseline and config_drift_event were created with tenant_id/source_id
--- as UUID by mistake — all other monitoring tables use TEXT
+-- as UUID by mistake — all other monitoring tables use TEXT.
+-- DROP POLICY IF EXISTS required before ALTER COLUMN TYPE on a column used by RLS policies.
+DROP POLICY IF EXISTS config_baseline_tenant_policy    ON monitoring.config_baseline;
+DROP POLICY IF EXISTS config_drift_event_tenant_policy ON monitoring.config_drift_event;
 ALTER TABLE monitoring.config_baseline
     ALTER COLUMN tenant_id TYPE TEXT,
     ALTER COLUMN source_id TYPE TEXT;
