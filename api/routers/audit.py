@@ -35,6 +35,7 @@ def _require_audit_read(ctx: dict) -> None:
 async def list_events(
     request: Request,
     action: Optional[str] = None,
+    category: Optional[str] = None,
     actor_id: Optional[str] = None,
     actor_kind: Optional[str] = None,
     subject_type: Optional[str] = None,
@@ -54,6 +55,9 @@ async def list_events(
     if action:
         clauses.append("action = %s")
         params.append(action)
+    if category:
+        clauses.append("category = %s")
+        params.append(category)
     if actor_id:
         clauses.append("actor_id = %s")
         params.append(actor_id)
@@ -79,7 +83,7 @@ async def list_events(
             f"""
             SELECT audit_event_id, action, actor_kind, actor_id,
                    subject_type, subject_id, detail, correlation_id,
-                   occurred_at
+                   occurred_at, category
               FROM audit.audit_event
              WHERE {' AND '.join(clauses)}
              ORDER BY occurred_at DESC
@@ -91,7 +95,7 @@ async def list_events(
 
     keys = ("audit_event_id", "action", "actor_kind", "actor_id",
             "subject_type", "subject_id", "detail", "correlation_id",
-            "occurred_at")
+            "occurred_at", "category")
     events = []
     for r in rows:
         row = dict(zip(keys, r))
@@ -144,8 +148,11 @@ async def audit_stats(
 
 class ExportBody(BaseModel):
     action: Optional[str] = None
+    category: Optional[str] = None
     actor_id: Optional[str] = None
+    actor_kind: Optional[str] = None
     subject_type: Optional[str] = None
+    subject_id: Optional[str] = None
     since: Optional[datetime] = None
     until: Optional[datetime] = None
 
@@ -160,12 +167,21 @@ async def export_events(request: Request, body: ExportBody) -> dict:
     if body.action:
         clauses.append("action = %s")
         params.append(body.action)
+    if body.category:
+        clauses.append("category = %s")
+        params.append(body.category)
     if body.actor_id:
         clauses.append("actor_id = %s")
         params.append(body.actor_id)
+    if body.actor_kind:
+        clauses.append("actor_kind = %s")
+        params.append(body.actor_kind)
     if body.subject_type:
         clauses.append("subject_type = %s")
         params.append(body.subject_type)
+    if body.subject_id:
+        clauses.append("subject_id = %s")
+        params.append(body.subject_id)
     if body.since:
         clauses.append("occurred_at >= %s")
         params.append(body.since)
@@ -179,7 +195,7 @@ async def export_events(request: Request, body: ExportBody) -> dict:
             f"""
             SELECT audit_event_id, action, actor_kind, actor_id,
                    subject_type, subject_id, detail, correlation_id,
-                   occurred_at
+                   occurred_at, category
               FROM audit.audit_event
              WHERE {' AND '.join(clauses)}
              ORDER BY occurred_at DESC
@@ -191,7 +207,7 @@ async def export_events(request: Request, body: ExportBody) -> dict:
 
     keys = ("audit_event_id", "action", "actor_kind", "actor_id",
             "subject_type", "subject_id", "detail", "correlation_id",
-            "occurred_at")
+            "occurred_at", "category")
     events = []
     for r in rows:
         row = dict(zip(keys, r))

@@ -112,6 +112,60 @@ async def list_users(request: Request) -> list[dict]:
     return result
 
 
+@router.get("/users/{principal_id}")
+async def get_user(request: Request, principal_id: str) -> dict:
+    tenant, _ = _require_tenant_admin(request)
+    async with db_tenant_connection(tenant) as conn:
+        cur = await conn.execute(
+            """
+            SELECT p.principal_id, p.active, p.created_at,
+                   p.display_name, p.email, p.idp_subject_ref,
+                   tm.role, tm.state AS membership_state,
+                   MAX(bs.authenticated_at) AS last_login,
+                   COUNT(DISTINCT bs.handle_digest) AS session_count
+              FROM g1.principals p
+              JOIN g1.tenant_memberships tm ON tm.principal_id = p.principal_id
+              LEFT JOIN g1.browser_sessions bs ON bs.principal_id = p.principal_id
+             WHERE tm.tenant_id = %s
+               AND p.principal_id = %s
+             GROUP BY p.principal_id, p.active, p.created_at, p.display_name,
+                      p.email, p.idp_subject_ref, tm.role, tm.state
+            """,
+            (tenant, principal_id),
+        )
+        row = await cur.fetchone()
+
+    if not row:
+        raise HTTPException(status_code=404, detail="user not found")
+
+    first, last = _split_name(row[3])
+    user = {
+        "principal_id": row[0],
+        "active": row[1],
+        "created_at": row[2].isoformat() if row[2] else None,
+        "display_name": row[3] or "",
+        "first_name": first,
+        "last_name": last,
+        "email": row[4] or "",
+        "idp_subject_ref": row[5] or "",
+        "kc_enabled": row[1],
+        "role": row[6],
+        "membership_state": row[7],
+        "last_login": row[8].isoformat() if row[8] else None,
+        "session_count": row[9],
+        "mfa_enabled": None,
+    }
+
+    if user["idp_subject_ref"]:
+        try:
+            mfa_map = await kc.get_mfa_status_bulk([user["idp_subject_ref"]])
+            user["mfa_enabled"] = mfa_map.get(user["idp_subject_ref"])
+        except Exception:
+            pass
+
+    return user
+
+
 # ---------------------------------------------------------------------------
 # Create user (Keycloak-backed)
 # ---------------------------------------------------------------------------
