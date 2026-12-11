@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 
 from shared.config import settings
+from shared.ssrf import validate_outbound_url
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/push", tags=["push"])
@@ -94,6 +95,9 @@ async def get_vapid_public_key(request: Request) -> dict:
 @router.post("/subscribe", status_code=status.HTTP_201_CREATED)
 async def subscribe(body: SubscribeRequest, request: Request) -> dict:
     from shared.db import db_connection  # noqa: PLC0415
+    err = validate_outbound_url(body.endpoint)
+    if err:
+        raise HTTPException(status_code=422, detail=f"push endpoint bloqueado: {err}")
     ctx = _ctx(request)
     principal_id = ctx["principal_id"]
     async with db_connection() as conn:
