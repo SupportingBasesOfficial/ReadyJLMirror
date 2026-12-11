@@ -91,6 +91,7 @@ async def principal_is_platform_admin(
 DISPLAY_PERMISSIONS = frozenset({
     "tenant:read", "monitoring:read",
     "alerting:read", "observability:read",
+    "layout:read",
 })
 
 
