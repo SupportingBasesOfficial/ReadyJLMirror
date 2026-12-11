@@ -562,7 +562,7 @@ function PredictionsTab({ tenantId }: { tenantId: string }) {
   const outcomesQ = useQuery<PredictionOutcome[]>({
     queryKey: ["aiops-prediction-outcomes", tenantId],
     queryFn: () =>
-      api.get("/api/v1/aiops/predictions/outcomes").then((r) => r.data),
+      api.get<PredictionOutcome[]>("/api/v1/aiops/predictions/outcomes"),
     refetchInterval: 300_000,
   });
 

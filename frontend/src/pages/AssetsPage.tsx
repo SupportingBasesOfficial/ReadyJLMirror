@@ -94,25 +94,25 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
 
   const statsQ = useQuery<Stats>({
     queryKey: ["assets-stats", tenantId],
-    queryFn: () => api.get(`/assets/stats`).then(r => r.data),
+    queryFn: () => api.get<Stats>(`/assets/stats`),
   });
 
   const assetsQ = useQuery<Asset[]>({
     queryKey: ["assets", tenantId, tab, search],
-    queryFn: () => api.get(`/assets/`, {
-      params: {
-        asset_type: tab === "all" ? undefined : tab,
-        search: search || undefined,
-        limit: 300,
-      },
-    }).then(r => r.data),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (tab !== "all") params.set("asset_type", tab);
+      if (search) params.set("search", search);
+      params.set("limit", "300");
+      return api.get<Asset[]>(`/assets/?${params}`);
+    },
   });
 
   const saveMut = useMutation({
     mutationFn: (data: Partial<Asset>) =>
       data.id
-        ? api.put(`/assets/${data.id}`, data).then(r => r.data)
-        : api.post(`/assets/`, data).then(r => r.data),
+        ? api.put<Asset>(`/assets/${data.id}`, data)
+        : api.post<Asset>(`/assets/`, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["assets"] }); qc.invalidateQueries({ queryKey: ["assets-stats"] }); setModal(null); },
   });
 
