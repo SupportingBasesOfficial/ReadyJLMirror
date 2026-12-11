@@ -180,6 +180,24 @@ def test_audit_events_immutable(conn):
         conn.execute("DELETE FROM audit.audit_event")
 
 
+def test_audit_event_ctx_columns_present(conn):
+    """Migration 088: ip_address, user_agent, session_ref devem existir em
+    audit.audit_event para que shared/audit.py insira sem falhar."""
+    rows = conn.execute(
+        """
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_schema = 'audit' AND table_name = 'audit_event'
+          AND column_name IN ('ip_address', 'user_agent', 'session_ref')
+        """
+    ).fetchall()
+    found = {r[0] for r in rows}
+    assert found == {"ip_address", "user_agent", "session_ref"}, (
+        f"Colunas faltando em audit.audit_event: "
+        f"{{'ip_address', 'user_agent', 'session_ref'} - found}"
+    )
+
+
 def test_worker_cannot_mutate_alert_history():
     """The worker role gets INSERT on alert_transition but its
     UPDATE/DELETE is explicitly revoked — history stays immutable
