@@ -488,6 +488,28 @@ async def list_deliveries(request: Request) -> list:
         return [dict(zip(cols, r)) for r in await rows.fetchall()]
 
 
+@router.get("/deliveries/{delivery_id}")
+async def get_delivery(request: Request, delivery_id: str) -> dict:
+    """Retorna detalhes de uma delivery incluindo output_content gerado."""
+    tenant_id = _require_tenant(request)
+    async with db_tenant_connection(tenant_id) as conn:
+        cur = await conn.execute(
+            """
+            SELECT delivery_id, template_id, report_type, recipient,
+                   outcome, error_detail, period_start, period_end,
+                   row_count, delivered_at, created_at, output_content
+              FROM g1.report_delivery
+             WHERE tenant_id = %s AND delivery_id = %s
+            """,
+            (tenant_id, delivery_id),
+        )
+        row = await cur.fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="delivery not found")
+        cols = [d[0] for d in cur.description]
+        return dict(zip(cols, row))
+
+
 # ── Delivery retry ────────────────────────────────────────────────────────────
 
 @router.post("/deliveries/{delivery_id}/retry", status_code=status.HTTP_202_ACCEPTED)

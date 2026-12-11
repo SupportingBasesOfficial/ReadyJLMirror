@@ -7,6 +7,7 @@ and sends via the email adapter (SMTP or dev-log if SMTP_HOST unset).
 
 from __future__ import annotations
 
+import json
 import logging
 import secrets
 import smtplib
@@ -592,11 +593,19 @@ def _process_pending(conn: psycopg.Connection) -> int:
             smtp = _smtp_config(conn, tenant_id)
             _send_email(smtp, recipient, subject, text, html)
 
+            _output = json.dumps({
+                "report_type": report_type,
+                "period_start": period_start.isoformat(),
+                "period_end": period_end.isoformat(),
+                "row_count": total,
+                "rows": rows,
+            }, default=str)
             conn.execute(
                 "UPDATE g1.report_delivery "
-                "SET outcome='sent', row_count=%s, delivered_at=now() "
+                "SET outcome='sent', row_count=%s, delivered_at=now(), "
+                "    output_content=%s::jsonb "
                 "WHERE delivery_id=%s",
-                (total, delivery_id),
+                (total, _output, delivery_id),
             )
             conn.commit()
             logger.info("report sent: template=%s tenant=%s type=%s rows=%s",
@@ -686,11 +695,19 @@ def _process_pending(conn: psycopg.Connection) -> int:
             smtp = _smtp_config(conn, tenant_id)
             _send_email(smtp, recipient, subject, text, html)
 
+            _output = json.dumps({
+                "report_type": report_type,
+                "period_start": period_start.isoformat(),
+                "period_end": period_end.isoformat(),
+                "row_count": total,
+                "rows": rows,
+            }, default=str)
             conn.execute(
                 "UPDATE g1.report_delivery "
-                "SET outcome='sent', row_count=%s, delivered_at=now() "
+                "SET outcome='sent', row_count=%s, delivered_at=now(), "
+                "    output_content=%s::jsonb "
                 "WHERE delivery_id=%s",
-                (total, delivery_id),
+                (total, _output, delivery_id),
             )
             conn.commit()
             logger.info("manual report sent: template=%s tenant=%s type=%s rows=%s",
