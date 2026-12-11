@@ -1,0 +1,251 @@
+"""Bloco 7 — integration tests for routers sem cobertura prévia.
+
+Covers: logs, security_audit, human_ops (alerting operations).
+
+Requires PostgreSQL with G1 schema applied.
+Tests skip gracefully when DB is unreachable.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import sys
+import uuid
+from unittest.mock import AsyncMock, patch
+
+import psycopg
+import pytest
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+
+os.environ.setdefault("APP_ENVIRONMENT", "development")
+os.environ.setdefault("DEV_AUTH_BYPASS", "true")
+os.environ.setdefault("VAPID_PRIVATE_KEY", "test-vapid-private-key")
+os.environ.setdefault("VAPID_PUBLIC_KEY", "test-vapid-public-key")
+os.environ.setdefault("VAPID_CLAIMS_SUB", "mailto:test@test.com")
+
+pytestmark = [pytest.mark.integration, pytest.mark.asyncio(loop_scope="module")]
+
+_TENANT_CTX = {
+    "principal_id": "principal.e2e-dev-bloco7",
+    "session_digest": "test-digest-bloco7",
+    "session_generation": "gen-test-bloco7",
+    "tenant_id": "tenant:dev",
+    "role": "admin",
+    "correlation_id": None,
+}
+
+
+@pytest.fixture(scope="module")
+def event_loop_policy():
+    if sys.platform == "win32":
+        return asyncio.WindowsSelectorEventLoopPolicy()
+    return asyncio.DefaultEventLoopPolicy()
+
+
+@pytest.fixture(scope="module")
+def event_loop(event_loop_policy):
+    loop = event_loop_policy.new_event_loop()
+    yield loop
+    pending = [t for t in asyncio.all_tasks(loop) if not t.done()]
+    if pending:
+        for t in pending:
+            t.cancel()
+        try:
+            loop.run_until_complete(
+                asyncio.wait_for(
+                    asyncio.gather(*pending, return_exceptions=True),
+                    timeout=10.0,
+                )
+            )
+        except (asyncio.TimeoutError, Exception):
+            pass
+    loop.close()
+
+
+@pytest.fixture(scope="module")
+def db_available():
+    from shared.config import settings
+
+    try:
+        with psycopg.connect(settings.db_dsn, connect_timeout=3) as conn:
+            conn.execute("SELECT 1 FROM g1.tenants LIMIT 1")
+    except Exception:
+        pytest.skip("PostgreSQL with G1 schema is not reachable")
+    return True
+
+
+@pytest_asyncio.fixture(scope="module")
+async def pool(db_available):
+    from shared.db import close_pool, db_connection, init_pool
+
+    await init_pool()
+    async with db_connection() as conn:
+        await conn.execute(
+            """
+            INSERT INTO g1.principals
+                (principal_id, kind, credential_generation)
+            VALUES ('principal.e2e-dev-bloco7', 'human_browser_session', 'gen-e2e-bloco7')
+            ON CONFLICT (principal_id) DO NOTHING
+            """
+        )
+        await conn.execute(
+            """
+            INSERT INTO g1.tenant_memberships
+                (membership_id, tenant_id, principal_id, role, state)
+            VALUES ('mem-e2e-bloco7-admin', 'tenant:dev', 'principal.e2e-dev-bloco7', 'admin', 'active')
+            ON CONFLICT (tenant_id, principal_id) DO NOTHING
+            """
+        )
+        await conn.commit()
+    yield
+    await close_pool()
+
+
+@pytest_asyncio.fixture(scope="module")
+async def api_client(pool):
+    import api.main
+
+    with patch("api.main._verify_bff_context", return_value=_TENANT_CTX), \
+         patch("api.main._session_current", new=AsyncMock(return_value=True)):
+        async with AsyncClient(
+            transport=ASGITransport(app=api.main.app), base_url="http://test"
+        ) as client:
+            yield client
+
+
+# ===========================================================================
+# logs  — /api/v1/logs
+# ===========================================================================
+
+async def test_logs_list_ok(api_client):
+    r = await api_client.get("/api/v1/logs")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_logs_ingest_single(api_client):
+    r = await api_client.post(
+        "/api/v1/logs",
+        json={
+            "level": "INFO",
+            "message": f"test log {uuid.uuid4().hex[:8]}",
+            "source": "bloco7-test",
+        },
+    )
+    assert r.status_code == 201
+    data = r.json()
+    assert "log_id" in data
+
+
+async def test_logs_ingest_batch(api_client):
+    entries = [
+        {"level": "INFO", "message": f"batch-{i}", "source": "bloco7-batch"}
+        for i in range(3)
+    ]
+    r = await api_client.post("/api/v1/logs/batch", json={"entries": entries})
+    assert r.status_code == 201
+    data = r.json()
+    assert data.get("inserted") == 3
+
+
+async def test_logs_invalid_level_rejected(api_client):
+    r = await api_client.post(
+        "/api/v1/logs",
+        json={"level": "VERBOSE_EXTREME", "message": "bad level"},
+    )
+    assert r.status_code == 422
+
+
+async def test_logs_stats(api_client):
+    r = await api_client.get("/api/v1/logs/stats")
+    assert r.status_code == 200
+
+
+# ===========================================================================
+# security_audit  — /api/v1/security-audit
+# ===========================================================================
+
+async def test_security_audit_rules_list(api_client):
+    r = await api_client.get("/api/v1/security-audit/rules")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_security_audit_rule_create_and_delete(api_client):
+    r = await api_client.post(
+        "/api/v1/security-audit/rules",
+        json={
+            "name": f"rule-{uuid.uuid4().hex[:6]}",
+            "description": "bloco7 test rule",
+            "severity": "medium",
+            "condition_type": "manual",
+        },
+    )
+    assert r.status_code == 201
+    rule_id = r.json()["rule_id"]
+
+    dr = await api_client.delete(f"/api/v1/security-audit/rules/{rule_id}")
+    assert dr.status_code == 204
+
+
+async def test_security_audit_rule_invalid_severity(api_client):
+    r = await api_client.post(
+        "/api/v1/security-audit/rules",
+        json={
+            "name": "bad-severity",
+            "severity": "ultra_critical",
+            "condition_type": "manual",
+        },
+    )
+    assert r.status_code == 422
+
+
+async def test_security_audit_findings_list(api_client):
+    r = await api_client.get("/api/v1/security-audit/findings")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_security_audit_scan_trigger(api_client):
+    r = await api_client.post("/api/v1/security-audit/scan", json={})
+    # Scan pode retornar 202 (async) ou 200; nunca 5xx
+    assert r.status_code in (200, 201, 202)
+
+
+# ===========================================================================
+# human_ops  — /api/v1/alerting (assign, ack, timeline)
+# ===========================================================================
+
+async def test_human_ops_alert_assign_not_found(api_client):
+    """Assign em alert inexistente → 404."""
+    fake_id = uuid.uuid4().hex
+    r = await api_client.post(
+        f"/api/v1/alerting/alerts/{fake_id}/assign",
+        json={
+            "owner_principal_id": "principal.e2e-dev-bloco7",
+            "action_kind": "investigate",
+        },
+    )
+    assert r.status_code == 404
+
+
+async def test_human_ops_alert_ack_not_found(api_client):
+    """ACK em alert inexistente → 404."""
+    fake_id = uuid.uuid4().hex
+    r = await api_client.post(
+        f"/api/v1/alerting/alerts/{fake_id}/ack",
+        json={},
+    )
+    assert r.status_code == 404
+
+
+async def test_human_ops_alert_timeline_not_found(api_client):
+    """Timeline de alert inexistente → 404."""
+    fake_id = uuid.uuid4().hex
+    r = await api_client.get(f"/api/v1/alerting/alerts/{fake_id}/timeline")
+    assert r.status_code == 404
