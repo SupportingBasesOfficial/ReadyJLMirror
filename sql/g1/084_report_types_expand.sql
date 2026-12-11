@@ -1,5 +1,6 @@
--- F2-09: Adiciona 4 novos tipos de relatório ao CHECK constraint
--- inventory_report, security_report, synthetic_report, uptime_report
+-- F2-09: Expande tipos de relatório no CHECK constraint
+-- Adiciona: inventory_report, security_report, synthetic_report,
+--           uptime_report, capacity_report, patch_report, audit_summary
 
 ALTER TABLE g1.report_template
     DROP CONSTRAINT IF EXISTS report_template_report_type_check;
@@ -13,5 +14,8 @@ ALTER TABLE g1.report_template
             'inventory_report',
             'security_report',
             'synthetic_report',
-            'uptime_report'
+            'uptime_report',
+            'capacity_report',
+            'patch_report',
+            'audit_summary'
         ));

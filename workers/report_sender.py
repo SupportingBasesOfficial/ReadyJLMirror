@@ -163,6 +163,80 @@ def _collect_synthetic_report(conn: psycopg.Connection,
     return rows, degraded
 
 
+def _collect_capacity_report(conn: psycopg.Connection,
+                              tenant_id: str,
+                              period_start: datetime,
+                              period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT resource_id, metric_key,
+               ROUND(AVG(value)::numeric, 2) AS avg_val,
+               ROUND(MAX(value)::numeric, 2) AS max_val,
+               COUNT(*) AS samples
+          FROM monitoring.capacity_metric
+         WHERE tenant_id = %s
+           AND recorded_at >= %s AND recorded_at < %s
+         GROUP BY resource_id, metric_key
+         ORDER BY max_val DESC NULLS LAST
+         LIMIT 100
+        """,
+        (tenant_id, period_start, period_end),
+    )
+    rows = [{"resource_id": r[0], "metric_key": r[1],
+             "avg_val": float(r[2]) if r[2] is not None else None,
+             "max_val": float(r[3]) if r[3] is not None else None,
+             "samples": r[4]}
+            for r in cur.fetchall()]
+    over_threshold = sum(1 for r in rows
+                         if r["max_val"] is not None and r["max_val"] >= 90)
+    return rows, over_threshold
+
+
+def _collect_patch_report(conn: psycopg.Connection,
+                           tenant_id: str,
+                           period_start: datetime,
+                           period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT p.patch_id, p.host_id, p.package_name, p.severity,
+               p.state, p.detected_at::text, p.applied_at::text
+          FROM monitoring.patch p
+         WHERE p.tenant_id = %s
+           AND p.detected_at >= %s AND p.detected_at < %s
+         ORDER BY p.severity, p.detected_at DESC
+         LIMIT 200
+        """,
+        (tenant_id, period_start, period_end),
+    )
+    rows = [{"patch_id": r[0], "host_id": r[1], "package_name": r[2],
+             "severity": r[3], "state": r[4],
+             "detected_at": r[5], "applied_at": r[6]}
+            for r in cur.fetchall()]
+    pending = sum(1 for r in rows if r["state"] not in ("applied", "dismissed"))
+    return rows, pending
+
+
+def _collect_audit_summary(conn: psycopg.Connection,
+                            tenant_id: str,
+                            period_start: datetime,
+                            period_end: datetime) -> tuple[list[dict], int]:
+    cur = conn.execute(
+        """
+        SELECT split_part(action, '.', 1) AS category,
+               COUNT(*) AS cnt
+          FROM audit.audit_event
+         WHERE tenant_id = %s
+           AND occurred_at >= %s AND occurred_at < %s
+         GROUP BY category
+         ORDER BY cnt DESC
+        """,
+        (tenant_id, period_start, period_end),
+    )
+    rows = [{"category": r[0], "count": r[1]} for r in cur.fetchall()]
+    total = sum(r["count"] for r in rows)
+    return rows, total
+
+
 def _collect_uptime_report(conn: psycopg.Connection,
                             tenant_id: str,
                             period_start: datetime,
@@ -211,6 +285,9 @@ def _build_email(report_type: str, name: str, tenant_id: str,
         "security_report":  "Security Findings Report",
         "synthetic_report": "Synthetic Monitoring Report",
         "uptime_report":    "Uptime Report",
+        "capacity_report":  "Capacity Report",
+        "patch_report":     "Patch Status Report",
+        "audit_summary":    "Audit Summary",
     }
     label = type_labels.get(report_type, report_type.replace("_", " ").title())
     subject = f"[JLMirror] {label} — {name}"
@@ -279,6 +356,41 @@ def _build_email(report_type: str, name: str, tenant_id: str,
                 f"Checks below 99.9% SLA: {total}\n\n"
                 f"{'Check':30s}  {'Uptime':8s}  Status  Last Checked\n"
                 f"{'-'*75}\n"
+                f"{detail}\n")
+    elif report_type == "capacity_report":
+        lines = [f"  {r['resource_id']:30s}  {r['metric_key']:20s}  "
+                 f"avg {str(r['avg_val'] or 'N/A'):7s}  max {str(r['max_val'] or 'N/A'):7s}"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No capacity data in this period."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Resources above 90% threshold: {total}\n\n"
+                f"{'Resource':30s}  {'Metric':20s}  Avg        Max\n"
+                f"{'-'*80}\n"
+                f"{detail}\n")
+    elif report_type == "patch_report":
+        lines = [f"  [{r['severity'] or 'unknown':8s}] {r['package_name']:30s}  "
+                 f"{r['state']:12s}  {r['detected_at']}"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No patches detected in this period."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Pending patches: {total}\n\n"
+                f"{'Severity':10s}  {'Package':30s}  {'State':12s}  Detected\n"
+                f"{'-'*80}\n"
+                f"{detail}\n")
+    elif report_type == "audit_summary":
+        lines = [f"  {r['category']:20s}: {r['count']:6d} events"
+                 for r in rows]
+        detail = "\n".join(lines) if lines else "  No audit events in this period."
+        text = (f"Report: {label}\n"
+                f"Tenant: {tenant_id}\n"
+                f"Period: {period}\n\n"
+                f"Total audit events: {total}\n\n"
+                f"{'Category':20s}  Events\n"
+                f"{'-'*35}\n"
                 f"{detail}\n")
     else:
         lines = [f"  {r['state']:14s}: {r['count']:4d}" for r in rows]
@@ -555,6 +667,15 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     conn, tenant_id, period_start, period_end)
             elif report_type == "uptime_report":
                 rows, total = _collect_uptime_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "capacity_report":
+                rows, total = _collect_capacity_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "patch_report":
+                rows, total = _collect_patch_report(
+                    conn, tenant_id, period_start, period_end)
+            elif report_type == "audit_summary":
+                rows, total = _collect_audit_summary(
                     conn, tenant_id, period_start, period_end)
             else:
                 rows, total = _collect_incident_summary(
