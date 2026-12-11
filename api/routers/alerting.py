@@ -269,8 +269,12 @@ async def list_alerts(request: Request,
                       lifecycle_state: str | None = None,
                       source_id: str | None = None,
                       severity: str | None = None,
+                      policy_id: str | None = None,
+                      resource_id: str | None = None,
+                      q: str | None = None,
                       limit: int = 50) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
+    q_pattern = f"%{q}%" if q else None
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             """
@@ -292,11 +296,18 @@ async def list_alerts(request: Request,
                AND (%s::text IS NULL OR a.lifecycle_state = %s)
                AND (%s::text IS NULL OR a.monitoring_source_id = %s)
                AND (%s::text IS NULL OR a.source_evidence_summary->>'severity' = %s)
+               AND (%s::text IS NULL OR a.policy_id = %s)
+               AND (%s::text IS NULL OR a.monitoring_resource_id = %s)
+               AND (%s::text IS NULL OR a.source_subject_id ILIKE %s
+                    OR a.source_evidence_summary::text ILIKE %s)
              ORDER BY (a.lifecycle_state = 'resolved'),
                       a.opened_at DESC LIMIT %s
             """, (tenant, lifecycle_state, lifecycle_state,
                   source_id, source_id,
-                  severity, severity, min(limit, 200)))
+                  severity, severity,
+                  policy_id, policy_id,
+                  resource_id, resource_id,
+                  q_pattern, q_pattern, q_pattern, min(limit, 200)))
         cols = [d.name for d in cur.description]
         return [_ser(dict(zip(cols, r))) for r in await cur.fetchall()]
 

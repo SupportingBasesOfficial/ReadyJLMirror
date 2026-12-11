@@ -166,6 +166,8 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
 
   const [filter, setFilter] = useState<"active" | "all">(() => loadAlertFilter(tenantId));
   const [severityFilter, setSeverityFilter] = useState<string>("all");
+  const [policyFilter, setPolicyFilter] = useState<string>("all");
+  const [resourceFilter, setResourceFilter] = useState<string>("all");
   const [page, setPage] = useState(0);
   const { search, setSearch, deferred: q_lower } = useSearch();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -234,9 +236,15 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
 
   const allAlerts = q.data ?? [];
 
-  // Client-side severity + text filter
+  // Collect unique policy_ids and resource_ids for filter dropdowns
+  const uniquePolicies = [...new Set(allAlerts.map((a) => a.policy_id).filter(Boolean))];
+  const uniqueResources = [...new Set(allAlerts.map((a) => a.monitoring_resource_id).filter(Boolean))];
+
+  // Client-side filters: severity, policy, resource, text search
   const filteredAlerts = allAlerts.filter((a) => {
     if (severityFilter !== "all" && a.source_evidence_summary?.severity_class !== severityFilter) return false;
+    if (policyFilter !== "all" && a.policy_id !== policyFilter) return false;
+    if (resourceFilter !== "all" && a.monitoring_resource_id !== resourceFilter) return false;
     if (q_lower) {
       const hay = `${alertTitle(a)} ${a.monitoring_resource_id ?? ""} ${a.monitoring_source_id ?? ""} ${a.source_kind}`.toLowerCase();
       if (!hay.includes(q_lower)) return false;
@@ -311,6 +319,44 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
           </span>
         )}
       </div>
+
+      {/* Policy + Resource filters */}
+      {(uniquePolicies.length > 0 || uniqueResources.length > 0) && (
+        <div className="flex gap-2 flex-wrap items-center">
+          {uniquePolicies.length > 0 && (
+            <select
+              value={policyFilter}
+              onChange={(e) => { setPolicyFilter(e.target.value); setPage(0); }}
+              className="text-xs border border-[var(--border)] rounded px-2 py-1 bg-[var(--surface)] text-[var(--text)]"
+            >
+              <option value="all">{t("alerts.filterPolicy", { defaultValue: "Todas as políticas" })}</option>
+              {uniquePolicies.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          )}
+          {uniqueResources.length > 0 && (
+            <select
+              value={resourceFilter}
+              onChange={(e) => { setResourceFilter(e.target.value); setPage(0); }}
+              className="text-xs border border-[var(--border)] rounded px-2 py-1 bg-[var(--surface)] text-[var(--text)]"
+            >
+              <option value="all">{t("alerts.filterResource", { defaultValue: "Todos os recursos" })}</option>
+              {uniqueResources.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          )}
+          {(policyFilter !== "all" || resourceFilter !== "all") && (
+            <button
+              onClick={() => { setPolicyFilter("all"); setResourceFilter("all"); setPage(0); }}
+              className="text-xs text-[var(--text-muted)] underline hover:text-[var(--text)]"
+            >
+              {t("common.clearFilters", { defaultValue: "Limpar filtros" })}
+            </button>
+          )}
+        </div>
+      )}
 
       <Card className="p-0 overflow-hidden">
         {q.isLoading ? (
