@@ -578,3 +578,67 @@ async def test_asset_invalid_type(api_client):
         json={"name": "ativo-ruim", "asset_type": "nao_existe"},
     )
     assert r.status_code in (400, 422)
+
+
+# ===========================================================================
+# capacity  — /api/v1/capacity
+# ===========================================================================
+
+async def test_capacity_resources_list(api_client):
+    """GET /api/v1/capacity/resources → 200 lista."""
+    r = await api_client.get("/api/v1/capacity/resources")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_capacity_summary(api_client):
+    """GET /api/v1/capacity/summary → shape com ok/warn/crit."""
+    r = await api_client.get("/api/v1/capacity/summary")
+    assert r.status_code == 200
+    data = r.json()
+    assert isinstance(data, dict)
+
+
+async def test_capacity_metrics_ingest(api_client):
+    """POST /api/v1/capacity/metrics → 201 ingest unitário."""
+    r = await api_client.post(
+        "/api/v1/capacity/metrics",
+        json={
+            "resource_id": f"cap-res-{uuid.uuid4().hex[:6]}",
+            "metric_name": "cpu_percent",
+            "value": 42.5,
+            "unit": "percent",
+        },
+    )
+    assert r.status_code == 201
+
+
+# ===========================================================================
+# webhooks  — /api/v1/webhooks
+# ===========================================================================
+
+async def test_webhooks_list(api_client):
+    """GET /api/v1/webhooks → 200 lista."""
+    r = await api_client.get("/api/v1/webhooks")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_webhook_crud(api_client):
+    """POST → GET → DELETE webhook endpoint."""
+    r = await api_client.post(
+        "/api/v1/webhooks",
+        json={
+            "name": f"wh-bloco7-{uuid.uuid4().hex[:6]}",
+            "url": "https://example.com/webhook",
+            "event_types": ["alert.created"],
+        },
+    )
+    assert r.status_code == 201
+    wh_id = r.json()["webhook_endpoint_id"]
+
+    r2 = await api_client.get(f"/api/v1/webhooks/{wh_id}")
+    assert r2.status_code == 200
+
+    r3 = await api_client.delete(f"/api/v1/webhooks/{wh_id}")
+    assert r3.status_code == 204
