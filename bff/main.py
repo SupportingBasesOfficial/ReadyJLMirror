@@ -397,6 +397,7 @@ async def _establish_session(
     """Resolve principal + create durable session + set cookies."""
     client_ip = (request.client.host if request and request.client else None)
     user_agent_str = (request.headers.get("user-agent") if request else None)
+    logger.info("establish_session: idp_subject_ref=%s idp_issuer=%s", idp_subject_ref, idp_issuer)
     async with db_connection() as conn:
         principal = await resolve_or_provision_principal(
             conn,
@@ -405,6 +406,7 @@ async def _establish_session(
             display_name=display_name,
             email=email,
         )
+        logger.info("establish_session: principal=%s", principal)
         if principal is None or not principal["active"]:
             # Unknown/inactive principal — fail closed, no existence leakage
             if principal is not None:
@@ -459,6 +461,7 @@ async def _establish_session(
                     now + timedelta(hours=settings.session_lifetime_hours),
                 ),
             )
+        logger.info("establish_session: session INSERT done for principal_id=%s", principal["principal_id"])
         try:
             _rc = await conn.execute(
                 "SELECT tenant_id FROM g1.tenant_memberships"
