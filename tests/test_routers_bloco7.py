@@ -249,3 +249,90 @@ async def test_human_ops_alert_timeline_not_found(api_client):
     fake_id = uuid.uuid4().hex
     r = await api_client.get(f"/api/v1/alerting/alerts/{fake_id}/timeline")
     assert r.status_code == 404
+
+
+# ===========================================================================
+# config_drift  — /api/v1/drift
+# ===========================================================================
+
+async def test_drift_baselines_list(api_client):
+    r = await api_client.get("/api/v1/drift/baselines")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_drift_baseline_create_and_delete(api_client):
+    r = await api_client.post(
+        "/api/v1/drift/baselines",
+        json={
+            "source_id": f"src-{uuid.uuid4().hex[:6]}",
+            "resource_ref": "host::test-server",
+            "config_key": "ntp.server",
+            "expected_value": "pool.ntp.org",
+        },
+    )
+    assert r.status_code == 201
+    baseline_id = r.json()["baseline_id"]
+
+    dr = await api_client.delete(f"/api/v1/drift/baselines/{baseline_id}")
+    assert dr.status_code == 204
+
+
+async def test_drift_events_list(api_client):
+    r = await api_client.get("/api/v1/drift/events")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_drift_summary(api_client):
+    r = await api_client.get("/api/v1/drift/summary")
+    assert r.status_code == 200
+
+
+# ===========================================================================
+# contracts (service contracts)  — /api/v1/contracts
+# ===========================================================================
+
+async def test_contracts_list(api_client):
+    r = await api_client.get("/api/v1/contracts")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_contract_create_and_delete(api_client):
+    from datetime import date as _date
+    today = _date.today().isoformat()
+    r = await api_client.post(
+        "/api/v1/contracts",
+        json={
+            "name": f"contrato-{uuid.uuid4().hex[:6]}",
+            "contract_type": "recurring",
+            "start_date": today,
+            "monthly_hours": 40.0,
+            "currency": "BRL",
+        },
+    )
+    assert r.status_code == 201
+    contract_id = r.json()["contract_id"]
+
+    # Verifica GET individual
+    gr = await api_client.get(f"/api/v1/contracts/{contract_id}")
+    assert gr.status_code == 200
+    assert gr.json()["contract_id"] == contract_id
+
+    # DELETE
+    dr = await api_client.delete(f"/api/v1/contracts/{contract_id}")
+    assert dr.status_code == 204
+
+
+async def test_contract_invalid_type(api_client):
+    from datetime import date as _date
+    r = await api_client.post(
+        "/api/v1/contracts",
+        json={
+            "name": "bad-type",
+            "contract_type": "invalid_type",
+            "start_date": _date.today().isoformat(),
+        },
+    )
+    assert r.status_code == 422
