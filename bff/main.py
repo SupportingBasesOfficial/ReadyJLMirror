@@ -397,7 +397,6 @@ async def _establish_session(
     """Resolve principal + create durable session + set cookies."""
     client_ip = (request.client.host if request and request.client else None)
     user_agent_str = (request.headers.get("user-agent") if request else None)
-    logger.info("establish_session: idp_subject_ref=%s idp_issuer=%s", idp_subject_ref, idp_issuer)
     async with db_connection() as conn:
         principal = await resolve_or_provision_principal(
             conn,
@@ -406,11 +405,11 @@ async def _establish_session(
             display_name=display_name,
             email=email,
         )
-        logger.info("establish_session: principal=%s", principal)
         if principal is None or not principal["active"]:
             # Unknown/inactive principal — fail closed, no existence leakage
             if principal is not None:
                 try:
+                    await conn.execute("SAVEPOINT pre_audit")
                     _rc = await conn.execute(
                         "SELECT tenant_id FROM g1.tenant_memberships"
                         " WHERE principal_id = %s LIMIT 1",
@@ -430,8 +429,9 @@ async def _establish_session(
                             user_agent=user_agent_str,
                             detail={"reason": "inactive",
                                     "idp_issuer": idp_issuer})
+                    await conn.execute("RELEASE SAVEPOINT pre_audit")
                 except Exception:
-                    pass
+                    await conn.execute("ROLLBACK TO SAVEPOINT pre_audit")
             await conn.commit()
             return RedirectResponse("/?error=forbidden", status_code=status.HTTP_302_FOUND)
 
@@ -461,8 +461,8 @@ async def _establish_session(
                     now + timedelta(hours=settings.session_lifetime_hours),
                 ),
             )
-        logger.info("establish_session: session INSERT done for principal_id=%s", principal["principal_id"])
         try:
+            await conn.execute("SAVEPOINT pre_audit")
             _rc = await conn.execute(
                 "SELECT tenant_id FROM g1.tenant_memberships"
                 " WHERE principal_id = %s LIMIT 1",
@@ -482,8 +482,9 @@ async def _establish_session(
                     ip_address=client_ip,
                     user_agent=user_agent_str,
                     detail={"idp_issuer": idp_issuer})
+            await conn.execute("RELEASE SAVEPOINT pre_audit")
         except Exception:
-            pass
+            await conn.execute("ROLLBACK TO SAVEPOINT pre_audit")
         await conn.commit()
 
     response = RedirectResponse(post_login_redirect, status_code=status.HTTP_302_FOUND)
