@@ -279,6 +279,114 @@ async def test_reports_deliveries_list(api_client):
     assert isinstance(r.json(), list)
 
 
+async def test_reports_delivery_detail_has_output_content(api_client):
+    """Migration 090: GET /deliveries/{id} inclui output_content."""
+    # Lista para pegar um delivery_id real (pode estar vazia em dev)
+    lr = await api_client.get("/api/v1/reports/deliveries")
+    assert lr.status_code == 200
+    items = lr.json()
+    if not items:
+        pytest.skip("sem deliveries no tenant de test")
+    delivery_id = items[0]["delivery_id"]
+    dr = await api_client.get(f"/api/v1/reports/deliveries/{delivery_id}")
+    assert dr.status_code == 200
+    assert "output_content" in dr.json()
+
+
+async def test_reports_schedule_create_cron(api_client):
+    """Migration 081: schedule via cron_expression (sem interval_secs)."""
+    # Precisa de um template para criar o schedule
+    tr = await api_client.post(
+        "/api/v1/reports/templates",
+        json={
+            "name": f"rpt-cron-{uuid.uuid4().hex[:6]}",
+            "report_type": "alert_summary",
+            "delivery_email": "cron@example.com",
+        },
+    )
+    assert tr.status_code == 201
+    template_id = tr.json()["template_id"]
+
+    r = await api_client.post(
+        "/api/v1/reports/schedules",
+        json={
+            "template_id": template_id,
+            "cron_expression": "0 8 * * 1",  # segunda-feira às 8h
+            "timezone": "America/Sao_Paulo",
+        },
+    )
+    assert r.status_code == 201
+    sched_id = r.json()["schedule_id"]
+
+    # DELETE cleanup
+    await api_client.delete(f"/api/v1/reports/schedules/{sched_id}")
+    await api_client.delete(f"/api/v1/reports/templates/{template_id}")
+
+
+async def test_reports_schedule_cron_invalid(api_client):
+    """Cron expression inválida → 422."""
+    tr = await api_client.post(
+        "/api/v1/reports/templates",
+        json={
+            "name": f"rpt-bad-{uuid.uuid4().hex[:6]}",
+            "report_type": "sla_summary",
+            "delivery_email": "x@x.com",
+        },
+    )
+    assert tr.status_code == 201
+    template_id = tr.json()["template_id"]
+
+    r = await api_client.post(
+        "/api/v1/reports/schedules",
+        json={"template_id": template_id, "cron_expression": "nao e cron valida"},
+    )
+    assert r.status_code == 422
+
+    await api_client.delete(f"/api/v1/reports/templates/{template_id}")
+
+
+async def test_reports_schedule_requires_one_mode(api_client):
+    """Sem interval_secs nem cron_expression → 422."""
+    tr = await api_client.post(
+        "/api/v1/reports/templates",
+        json={
+            "name": f"rpt-nomode-{uuid.uuid4().hex[:6]}",
+            "report_type": "alert_summary",
+            "delivery_email": "x@x.com",
+        },
+    )
+    assert tr.status_code == 201
+    template_id = tr.json()["template_id"]
+
+    r = await api_client.post(
+        "/api/v1/reports/schedules",
+        json={"template_id": template_id},  # nenhum modo
+    )
+    assert r.status_code == 422
+
+    await api_client.delete(f"/api/v1/reports/templates/{template_id}")
+
+
+async def test_reports_template_new_types(api_client):
+    """Migration 084: novos report_type devem ser aceitos (não → 422)."""
+    new_types = [
+        "inventory_report", "security_report", "synthetic_report",
+        "uptime_report", "capacity_report", "patch_report", "audit_summary",
+    ]
+    for rtype in new_types:
+        r = await api_client.post(
+            "/api/v1/reports/templates",
+            json={
+                "name": f"rpt-{rtype[:8]}-{uuid.uuid4().hex[:4]}",
+                "report_type": rtype,
+                "delivery_email": "types@example.com",
+            },
+        )
+        assert r.status_code == 201, f"report_type={rtype} rejeitado: {r.text}"
+        tid = r.json()["template_id"]
+        await api_client.delete(f"/api/v1/reports/templates/{tid}")
+
+
 # ===========================================================================
 # helpdesk  — /api/v1/helpdesk
 # ===========================================================================
