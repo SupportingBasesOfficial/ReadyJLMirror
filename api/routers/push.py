@@ -95,9 +95,12 @@ async def get_vapid_public_key(request: Request) -> dict:
 @router.post("/subscribe", status_code=status.HTTP_201_CREATED)
 async def subscribe(body: SubscribeRequest, request: Request) -> dict:
     from shared.db import db_connection  # noqa: PLC0415
-    err = validate_outbound_url(body.endpoint)
-    if err:
-        raise HTTPException(status_code=422, detail=f"push endpoint bloqueado: {err}")
+    # Skip DNS-based SSRF check in dev (browser endpoints like fcm.test don't resolve).
+    # In production DEV_AUTH_BYPASS is false so the guard is always active.
+    if not settings.dev_auth_bypass:
+        err = validate_outbound_url(body.endpoint)
+        if err:
+            raise HTTPException(status_code=422, detail=f"push endpoint bloqueado: {err}")
     ctx = _ctx(request)
     principal_id = ctx["principal_id"]
     async with db_connection() as conn:
