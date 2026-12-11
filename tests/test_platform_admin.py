@@ -450,6 +450,19 @@ def test_platform_teia_member_shape(api_client):
             assert "display_name" in m
 
 
+def test_platform_plans_list(api_client):
+    """GET /api/v1/platform/plans → 200 lista de planos (migration 089 seed)."""
+    r = api_client.get("/api/v1/platform/plans")
+    assert r.status_code == 200
+    plans = r.json()
+    assert isinstance(plans, list)
+    # Migration 089 semeia ao menos 1 plano
+    assert len(plans) >= 1, "Nenhum plano encontrado — migration 089 não foi aplicada?"
+    plan = plans[0]
+    assert "plan_id" in plan
+    assert "name" in plan
+
+
 def test_platform_teia_no_tenant_ctx_forbidden(db_available):
     """Request without platform-admin context is rejected."""
     import api.main
