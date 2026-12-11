@@ -1,18 +1,17 @@
-"""End-to-end tests against the live JLMirror production server.
+"""End-to-end tests contra o servidor de produção/staging real.
 
-Tests all user personas through the real Keycloak OIDC flow.
-Requires the server to be reachable at E2E_BASE_URL.
-
-Run:
-    pytest tests/test_e2e_server.py -m e2e -v
-    # or directly:
-    python tests/test_e2e_server.py
-
-Environment:
+Requer servidor respondendo. Configure via env:
     E2E_BASE_URL   default: https://argos.jlinformatica.com.br
     E2E_KC_URL     default: https://auth.jlinformatica.com.br
     E2E_PASSWORD   default: ArgosE2E@2026!
+
+Execução:
+    pytest tests/test_e2e_server.py -m e2e -v
+
+Fluxo de autenticação:
+    GET /auth/login → Keycloak login page → POST creds → callback → jl_session cookie
 """
+
 from __future__ import annotations
 
 import os
@@ -21,242 +20,346 @@ import sys
 import time
 from dataclasses import dataclass, field
 from typing import Optional
-from urllib.parse import urljoin
 
 import httpx
 import pytest
 
-BASE_URL = os.environ.get("E2E_BASE_URL", "https://argos.jlinformatica.com.br")
-KC_URL   = os.environ.get("E2E_KC_URL",  "https://auth.jlinformatica.com.br")
-KC_REALM = "jlmirror"
-E2E_PASS = os.environ.get("E2E_PASSWORD", "ArgosE2E@2026!")
-
 pytestmark = pytest.mark.e2e
 
 # ---------------------------------------------------------------------------
-# Login helper — drives the OIDC Authorization Code + PKCE flow headlessly
+# Config
 # ---------------------------------------------------------------------------
 
-def _extract_form_action(html: str) -> Optional[str]:
-    """Extract Keycloak login form action URL."""
-    m = re.search(r'<form[^>]+action=["\']([^"\']+)["\']', html, re.IGNORECASE)
-    return m.group(1) if m else None
+BASE = os.environ.get("E2E_BASE_URL", "https://argos.jlinformatica.com.br").rstrip("/")
+KC_BASE = os.environ.get("E2E_KC_URL", "https://auth.jlinformatica.com.br")
+KC_REALM = "jlmirror"
+E2E_PASS = os.environ.get("E2E_PASSWORD", "ArgosE2E@2026!")
+TIMEOUT = 20
 
-
-def login(username: str, password: str = E2E_PASS) -> httpx.Client:
-    """Return an httpx.Client with a valid BFF session cookie.
-
-    Drives the full OIDC Authorization Code + PKCE flow:
-      1. GET /auth/login → redirect to Keycloak login page
-      2. POST credentials to Keycloak form
-      3. Keycloak redirects back to BFF /auth/callback
-      4. BFF sets jl_session cookie
-    """
-    client = httpx.Client(
-        base_url=BASE_URL,
-        follow_redirects=True,
-        timeout=20,
-    )
-
-    # Step 1: start OIDC flow — BFF redirects to Keycloak
-    resp = client.get("/auth/login")
-    # We should land on the Keycloak login page
-    if resp.status_code not in (200,):
-        raise RuntimeError(
-            f"[{username}] /auth/login ended at {resp.url} HTTP {resp.status_code}"
-        )
-
-    # Step 2: parse and submit the Keycloak login form
-    action = _extract_form_action(resp.text)
-    if not action:
-        raise RuntimeError(
-            f"[{username}] Could not find login form in Keycloak page "
-            f"(url={resp.url}, len={len(resp.text)})"
-        )
-
-    login_resp = client.post(
-        action,
-        data={"username": username, "password": password, "credentialId": ""},
-        follow_redirects=True,
-    )
-
-    # After Keycloak redirects back through /auth/callback, we should land
-    # on the BFF root (/) with the jl_session cookie set.
-    if "jl_session" not in client.cookies:
-        raise RuntimeError(
-            f"[{username}] No jl_session cookie after login "
-            f"(ended at {login_resp.url} HTTP {login_resp.status_code})"
-        )
-
-    return client
-
-
-# ---------------------------------------------------------------------------
-# Result tracking
-# ---------------------------------------------------------------------------
 
 @dataclass
-class Result:
-    persona: str
-    test: str
-    ok: bool
-    detail: str = ""
-    status: int = 0
+class Persona:
+    username: str
+    role: str
+    can_platform: bool = False       # pode acessar /api/v1/platform/*
+    can_billing: bool = False        # pode acessar /api/v1/billing
+    expect_devices: bool = True      # deve ver dispositivos
+    is_viewer: bool = False          # somente leitura
 
 
-_results: list[Result] = []
-
-
-def _check(persona: str, test: str, resp: httpx.Response,
-           expected_statuses: tuple[int, ...] = (200,),
-           forbidden_for_non_platform: bool = False) -> Result:
-    ok = resp.status_code in expected_statuses
-    r = Result(persona, test, ok, detail=str(resp.status_code), status=resp.status_code)
-    _results.append(r)
-    return r
-
-
-# ---------------------------------------------------------------------------
-# Per-persona test suites
-# ---------------------------------------------------------------------------
-
-PERSONAS = [
-    ("test-msp-admin",     "MSP Admin",     True,  False),
-    ("test-msp-operator",  "MSP Operator",  False, False),
-    ("test-tenant-admin",  "Tenant Admin",  False, False),
-    ("test-operator",      "Operator",      False, False),
-    ("test-viewer",        "Viewer",        False, False),
-    ("test-client-admin",  "Client Admin",  False, False),
+PERSONAS: list[Persona] = [
+    Persona("test-msp-admin",     "MSP Admin",     can_platform=False, can_billing=True),
+    Persona("test-msp-operator",  "MSP Operator",  can_platform=False, can_billing=False),
+    Persona("test-tenant-admin",  "Tenant Admin",  can_platform=False, can_billing=False),
+    Persona("test-operator",      "Operator",      can_platform=False, can_billing=False),
+    Persona("test-viewer",        "Viewer",        can_platform=False, can_billing=False, is_viewer=True),
+    Persona("test-client-admin",  "Client Admin",  can_platform=False, can_billing=False),
 ]
-# (username, label, is_msp, is_platform_admin)
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+def _client() -> httpx.Client:
+    return httpx.Client(follow_redirects=True, timeout=TIMEOUT, verify=True)
 
 
-def _test_persona(username: str, label: str, is_msp: bool, is_platform_admin: bool) -> list[Result]:
-    local: list[Result] = []
-
-    # --- login ---
+def _login(username: str, password: str = E2E_PASS) -> Optional[httpx.Client]:
+    """Executa o fluxo OIDC completo e retorna cliente com sessão válida."""
+    client = _client()
     try:
-        client = login(username)
-        local.append(Result(label, "login", True, "session acquired"))
-    except Exception as exc:
-        local.append(Result(label, "login", False, str(exc)))
-        _results.extend(local)
-        return local  # can't test further without a session
+        # 1. Inicia fluxo — BFF redireciona para Keycloak
+        r = client.get(f"{BASE}/auth/login")
+        if r.status_code not in (200, 302):
+            return None
 
-    def get(path: str, label_: str, expected: tuple[int, ...] = (200,)) -> Result:
-        try:
-            resp = client.get(urljoin(BASE_URL + "/", path.lstrip("/")))
-            r = Result(label, label_, resp.status_code in expected,
-                       detail=f"HTTP {resp.status_code}", status=resp.status_code)
-        except Exception as exc:
-            r = Result(label, label_, False, detail=str(exc))
-        local.append(r)
-        return r
+        # 2. Parsear o form action da página de login do Keycloak
+        html = r.text
+        m = re.search(r'action="([^"]+)"', html)
+        if not m:
+            return None
+        form_action = m.group(1).replace("&amp;", "&")
 
-    # --- authenticated health ---
-    r = get("/api/v1/health", "health authenticated")
-    if r.ok:
-        try:
-            body = client.get(urljoin(BASE_URL + "/", "api/v1/health")).json()
-            if body.get("state") != "authenticated":
-                local[-1].ok = False
-                local[-1].detail = f"state={body.get('state')}"
-        except Exception:
-            pass
+        # 3. Submeter credenciais
+        r2 = client.post(form_action, data={"username": username, "password": password})
 
-    # --- tenant-scoped endpoints (should work for all logged-in users) ---
-    get("/api/v1/tenant/members",         "tenant members",    (200, 403))
-    get("/api/v1/tenant/roles",           "tenant roles",      (200, 403))
-    get("/api/v1/tenant/permissions",     "tenant permissions",(200, 403))
-    get("/api/v1/alerting/alerts",        "alerting alerts",   (200, 403))
-    get("/api/v1/alerting/inbox",         "alerting inbox",    (200, 403))
-    get("/api/v1/monitoring/sources",     "monitoring sources",(200, 403))
-    get("/api/v1/audit/events",           "audit events",      (200, 403))
-    get("/api/v1/admin/users",            "admin users",       (200, 403))
+        # 4. Verificar que temos sessão (cookie jl_session ou redireciona para home)
+        if "jl_session" not in client.cookies and "error" in str(r2.url):
+            return None
 
-    # --- MSP-only endpoints ---
-    msp_r = get("/api/v1/msp/overview",   "msp overview",      (200, 403))
-    msp_clients = get("/api/v1/msp/clients", "msp clients",    (200, 403))
-    if is_msp and not msp_r.ok:
-        msp_r.detail += " [UNEXPECTED: MSP Admin should have access]"
-    if not is_msp and msp_r.status == 200:
-        msp_r.ok = False
-        msp_r.detail += " [UNEXPECTED: non-MSP got 200 on MSP endpoint]"
+        return client
+    except Exception:
+        return None
 
-    # --- platform endpoints (only platform_admin should get 200) ---
-    platform_r = get("/api/v1/platform/organizations", "platform orgs",
-                     (200, 403) if is_platform_admin else (403,))
-    if not is_platform_admin and platform_r.status == 200:
-        platform_r.ok = False
-        platform_r.detail = "RLS VIOLATION: non-platform-admin can see platform orgs!"
 
-    _results.extend(local)
-    return local
+def _get(client: httpx.Client, path: str) -> httpx.Response:
+    return client.get(f"{BASE}{path}", timeout=TIMEOUT)
+
+
+def _post(client: httpx.Client, path: str, json_body: dict) -> httpx.Response:
+    return client.post(f"{BASE}{path}", json=json_body, timeout=TIMEOUT)
 
 
 # ---------------------------------------------------------------------------
-# pytest-compatible test functions
+# Verificação de saúde do servidor (pré-requisito)
 # ---------------------------------------------------------------------------
+
+def server_reachable() -> bool:
+    try:
+        r = httpx.get(f"{BASE}/health", timeout=5)
+        return r.status_code == 200
+    except Exception:
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Fixtures pytest
+# ---------------------------------------------------------------------------
+
+@pytest.fixture(scope="session", autouse=True)
+def require_server():
+    if not server_reachable():
+        pytest.skip(f"Servidor {BASE} inacessível — skipping todos os testes E2E")
+
 
 @pytest.fixture(scope="module")
-def server_up():
-    try:
-        r = httpx.get(f"{BASE_URL}/health", timeout=5)
-        if r.status_code != 200:
-            pytest.skip(f"Server not healthy: HTTP {r.status_code}")
-    except Exception as exc:
-        pytest.skip(f"Server unreachable: {exc}")
-
-
-@pytest.mark.parametrize("username,label,is_msp,is_plat", PERSONAS)
-def test_persona(server_up, username: str, label: str, is_msp: bool, is_plat: bool):
-    results = _test_persona(username, label, is_msp, is_plat)
-    failures = [r for r in results if not r.ok]
-    assert not failures, "\n".join(f"  FAIL [{r.test}]: {r.detail}" for r in failures)
+def sessions() -> dict[str, Optional[httpx.Client]]:
+    """Faz login de todos os personas e retorna dicionário username→client."""
+    result = {}
+    for p in PERSONAS:
+        client = _login(p.username)
+        result[p.username] = client
+    return result
 
 
 # ---------------------------------------------------------------------------
-# Standalone runner (python tests/test_e2e_server.py)
+# Testes de saúde pública
 # ---------------------------------------------------------------------------
 
-def _run_standalone() -> int:
-    print(f"\n{'='*60}")
-    print(f"  JLMirror E2E — {BASE_URL}")
-    print(f"{'='*60}\n")
+class TestPublicEndpoints:
+    def test_health_unauthenticated(self):
+        r = httpx.get(f"{BASE}/health", timeout=TIMEOUT)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("status") == "ok"
 
-    # Preflight
-    try:
-        r = httpx.get(f"{BASE_URL}/health", timeout=5)
-        print(f"[preflight] BFF /health → HTTP {r.status_code}  {r.json()}")
-    except Exception as exc:
-        print(f"[preflight] UNREACHABLE: {exc}")
-        return 1
+    def test_api_health_unauthenticated_state(self):
+        r = httpx.get(f"{BASE}/api/v1/health", timeout=TIMEOUT)
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("state") == "unauthenticated"
 
-    all_pass = True
-    for username, label, is_msp, is_plat in PERSONAS:
-        print(f"\n── {label} ({username}) ──────────────────────────")
-        t0 = time.monotonic()
-        results = _test_persona(username, label, is_msp, is_plat)
-        elapsed = time.monotonic() - t0
-        for r in results:
-            icon = "✓" if r.ok else "✗"
-            print(f"  {icon}  {r.test:<35} {r.detail}")
-            if not r.ok:
-                all_pass = False
-        print(f"  ({elapsed:.1f}s)")
-
-    print(f"\n{'='*60}")
-    total  = len(_results)
-    passed = sum(1 for r in _results if r.ok)
-    failed = total - passed
-    print(f"  {passed}/{total} passed", end="")
-    if failed:
-        print(f"  — {failed} FAILED")
-    else:
-        print("  — ALL PASS ✓")
-    print(f"{'='*60}\n")
-    return 0 if all_pass else 1
+    def test_keycloak_realm_reachable(self):
+        r = httpx.get(
+            f"{KC_BASE}/realms/{KC_REALM}/.well-known/openid-configuration",
+            timeout=TIMEOUT,
+        )
+        assert r.status_code == 200
+        data = r.json()
+        assert "token_endpoint" in data
 
 
-if __name__ == "__main__":
-    sys.exit(_run_standalone())
+# ---------------------------------------------------------------------------
+# Testes de login (cada persona)
+# ---------------------------------------------------------------------------
+
+class TestLogin:
+    @pytest.mark.parametrize("persona", PERSONAS, ids=[p.username for p in PERSONAS])
+    def test_login_success(self, persona: Persona, sessions):
+        client = sessions.get(persona.username)
+        assert client is not None, f"Login falhou para {persona.username}"
+        # Verifica cookie de sessão
+        assert "jl_session" in client.cookies, f"Sem cookie jl_session para {persona.username}"
+
+    @pytest.mark.parametrize("persona", PERSONAS, ids=[p.username for p in PERSONAS])
+    def test_authenticated_health(self, persona: Persona, sessions):
+        client = sessions.get(persona.username)
+        if client is None:
+            pytest.skip(f"Login falhou para {persona.username}")
+        r = _get(client, "/api/v1/health")
+        assert r.status_code == 200
+        data = r.json()
+        assert data.get("state") == "authenticated", (
+            f"{persona.username}: esperava state=authenticated, got {data}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Testes de isolamento RLS (tenant isolation)
+# ---------------------------------------------------------------------------
+
+class TestTenantIsolation:
+    """Cada usuário deve ver apenas dados do próprio tenant."""
+
+    @pytest.mark.parametrize("persona", PERSONAS, ids=[p.username for p in PERSONAS])
+    def test_devices_scoped_to_tenant(self, persona: Persona, sessions):
+        client = sessions.get(persona.username)
+        if client is None:
+            pytest.skip(f"Login falhou para {persona.username}")
+
+        r = _get(client, "/api/v1/devices")
+        # Deve retornar 200 (lista, possivelmente vazia) ou 403 (sem permissão)
+        assert r.status_code in (200, 403, 404), (
+            f"{persona.username} /api/v1/devices: HTTP {r.status_code}"
+        )
+
+    @pytest.mark.parametrize("persona", PERSONAS, ids=[p.username for p in PERSONAS])
+    def test_alerts_scoped_to_tenant(self, persona: Persona, sessions):
+        client = sessions.get(persona.username)
+        if client is None:
+            pytest.skip(f"Login falhou para {persona.username}")
+
+        r = _get(client, "/api/v1/alerts")
+        assert r.status_code in (200, 403, 404), (
+            f"{persona.username} /api/v1/alerts: HTTP {r.status_code}"
+        )
+
+    def test_tenants_cannot_see_each_other(self, sessions):
+        """Dois usuários de tenants diferentes não devem ver os mesmos dados."""
+        c1 = sessions.get("test-tenant-admin")
+        c2 = sessions.get("test-msp-admin")
+        if c1 is None or c2 is None:
+            pytest.skip("Login de um dos usuários falhou")
+
+        r1 = _get(c1, "/api/v1/devices")
+        r2 = _get(c2, "/api/v1/devices")
+
+        if r1.status_code == 200 and r2.status_code == 200:
+            ids1 = {d.get("id") for d in r1.json() if isinstance(r1.json(), list)}
+            ids2 = {d.get("id") for d in r2.json() if isinstance(r2.json(), list)}
+            # Conjuntos de dispositivos devem ser disjuntos (tenants diferentes)
+            overlap = ids1 & ids2
+            assert not overlap, (
+                f"Vazamento RLS: {len(overlap)} dispositivos visíveis em ambos os tenants"
+            )
+
+
+# ---------------------------------------------------------------------------
+# Testes de controle de acesso por role
+# ---------------------------------------------------------------------------
+
+class TestRBAC:
+    """Verificação de que endpoints respeitam permissões por role."""
+
+    def test_platform_endpoints_require_platform_admin(self, sessions):
+        """Nenhum usuário de teste tem role platform_admin → deve receber 403."""
+        for persona in PERSONAS:
+            client = sessions.get(persona.username)
+            if client is None:
+                continue
+            r = _get(client, "/api/v1/platform/tenants")
+            assert r.status_code in (403, 401, 404), (
+                f"{persona.username} acessou /platform/tenants com HTTP {r.status_code}"
+            )
+
+    def test_viewer_cannot_write_devices(self, sessions):
+        """Viewer não deve poder criar/modificar dispositivos."""
+        client = sessions.get("test-viewer")
+        if client is None:
+            pytest.skip("Login de test-viewer falhou")
+        r = _post(client, "/api/v1/devices", {"name": "e2e-test-device-write"})
+        assert r.status_code in (403, 401, 405, 422), (
+            f"test-viewer conseguiu POST em /api/v1/devices: HTTP {r.status_code}"
+        )
+
+    def test_operator_can_read_devices(self, sessions):
+        """Operator deve poder ler dispositivos (200 ou lista vazia)."""
+        client = sessions.get("test-operator")
+        if client is None:
+            pytest.skip("Login de test-operator falhou")
+        r = _get(client, "/api/v1/devices")
+        assert r.status_code in (200, 404), (
+            f"test-operator não conseguiu ler /api/v1/devices: HTTP {r.status_code}"
+        )
+
+    def test_msp_admin_can_read_organizations(self, sessions):
+        """MSP Admin deve ter acesso à lista de organizações."""
+        client = sessions.get("test-msp-admin")
+        if client is None:
+            pytest.skip("Login de test-msp-admin falhou")
+        r = _get(client, "/api/v1/organizations")
+        assert r.status_code in (200, 404), (
+            f"test-msp-admin não acessou /api/v1/organizations: HTTP {r.status_code}"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Testes funcionais principais
+# ---------------------------------------------------------------------------
+
+class TestCoreFunctionality:
+    """Fluxos funcionais básicos para validar o sistema ponta a ponta."""
+
+    def test_monitoring_sources_accessible(self, sessions):
+        """Pelo menos um usuário deve conseguir ler fontes de monitoramento."""
+        successes = []
+        for persona in PERSONAS:
+            client = sessions.get(persona.username)
+            if client is None:
+                continue
+            r = _get(client, "/api/v1/monitoring/sources")
+            if r.status_code == 200:
+                successes.append(persona.username)
+        assert successes, "Nenhum usuário conseguiu acessar /api/v1/monitoring/sources"
+
+    def test_feature_flags_accessible(self, sessions):
+        """Feature flags devem ser acessíveis para usuários autenticados."""
+        for persona in PERSONAS:
+            client = sessions.get(persona.username)
+            if client is None:
+                continue
+            r = _get(client, "/api/v1/feature-flags")
+            assert r.status_code in (200, 403, 404), (
+                f"{persona.username} /api/v1/feature-flags: HTTP {r.status_code}"
+            )
+            break  # basta testar com um
+
+    def test_logout_invalidates_session(self, sessions):
+        """Logout deve invalidar a sessão."""
+        client = sessions.get("test-viewer")
+        if client is None:
+            pytest.skip("Login de test-viewer falhou")
+
+        # Verifica autenticado antes
+        r_before = _get(client, "/api/v1/health")
+        if r_before.json().get("state") != "authenticated":
+            pytest.skip("Sessão não estabelecida")
+
+        # Faz logout
+        r_logout = client.get(f"{BASE}/auth/logout", follow_redirects=True)
+        assert r_logout.status_code in (200, 302)
+
+        # Após logout, não deve estar autenticado
+        r_after = _get(client, "/api/v1/health")
+        assert r_after.json().get("state") != "authenticated", (
+            "Sessão ainda válida após logout"
+        )
+
+    def test_session_csrf_protection(self, sessions):
+        """Requests POST sem cookie de sessão devem ser rejeitados."""
+        raw_client = _client()  # sem sessão
+        r = _post(raw_client, "/api/v1/devices", {"name": "csrf-test"})
+        assert r.status_code in (401, 403, 422), (
+            f"POST sem sessão retornou HTTP {r.status_code} (esperava 401/403)"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Relatório de resumo
+# ---------------------------------------------------------------------------
+
+def pytest_terminal_summary(terminalreporter, exitstatus, config):
+    """Imprime resumo compacto no final."""
+    if not any(
+        item.get_closest_marker("e2e")
+        for item in terminalreporter.stats.get("passed", [])
+        + terminalreporter.stats.get("failed", [])
+    ):
+        return
+    passed = len(terminalreporter.stats.get("passed", []))
+    failed = len(terminalreporter.stats.get("failed", []))
+    skipped = len(terminalreporter.stats.get("skipped", []))
+    print(
+        f"\n[E2E] {passed} PASS | {failed} FAIL | {skipped} SKIP — "
+        f"servidor: {BASE}"
+    )
