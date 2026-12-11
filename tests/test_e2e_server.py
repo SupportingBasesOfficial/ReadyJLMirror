@@ -83,8 +83,10 @@ def _login(username: str, password: str = E2E_PASS) -> Optional[httpx.Client]:
         # 3. Submeter credenciais
         r2 = client.post(form_action, data={"username": username, "password": password})
 
-        # 4. Verificar que temos sessão (cookie jl_session ou redireciona para home)
-        if "jl_session" not in client.cookies and "error" in str(r2.url):
+        # 4. Verificar que temos sessão — requer cookie jl_session explícito.
+        # Em produção o BFF "fail closed": usuários sem registro em g1.principals
+        # não recebem cookie mesmo que o Keycloak aceite as credenciais.
+        if "jl_session" not in client.cookies:
             return None
 
         return client
