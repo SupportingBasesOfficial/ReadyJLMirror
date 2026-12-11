@@ -65,9 +65,10 @@ def test_create_policy_drop_within_8_lines():
 
 
 def test_create_policy_drop_too_far_is_error():
-    """DROP a 10 linhas de distância não protege o CREATE (janela=8)."""
-    lines = ["-- comment\n"] * 9 + [
-        "DROP POLICY IF EXISTS x ON g1.t;\n",
+    """DROP com 9+ linhas de separação não protege o CREATE (janela=8 linhas antes)."""
+    # DROP em linha 0, 9 comentários, CREATE em linha 10:
+    # _preceding(lines, 10, n=8) = lines[2:10] — não inclui linha 0 (DROP)
+    lines = ["DROP POLICY IF EXISTS x ON g1.t;\n"] + ["-- comment\n"] * 9 + [
         "CREATE POLICY x ON g1.t USING (true);\n",
     ]
     p = _tmp("".join(lines))
