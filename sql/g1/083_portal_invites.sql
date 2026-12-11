@@ -8,8 +8,8 @@
 -- Convites gerados pelo admin do MSP/tenant
 CREATE TABLE IF NOT EXISTS g1.portal_invite (
     invite_id       UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-    tenant_id       UUID        NOT NULL REFERENCES g1.tenants(tenant_id) ON DELETE CASCADE,
-    created_by      UUID        NOT NULL REFERENCES g1.principals(principal_id),
+    tenant_id       TEXT        NOT NULL REFERENCES g1.tenants(tenant_id) ON DELETE CASCADE,
+    created_by      TEXT        NOT NULL REFERENCES g1.principals(principal_id),
     email           TEXT        NOT NULL,
     token_digest    TEXT        NOT NULL UNIQUE,  -- sha256(raw_token)
     expires_at      TIMESTAMPTZ NOT NULL,
@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS portal_invite_digest
 CREATE TABLE IF NOT EXISTS g1.portal_session (
     session_id      UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
     invite_id       UUID        NOT NULL REFERENCES g1.portal_invite(invite_id) ON DELETE CASCADE,
-    tenant_id       UUID        NOT NULL,
+    tenant_id       TEXT        NOT NULL,
     email           TEXT        NOT NULL,
     token_digest    TEXT        NOT NULL UNIQUE,  -- sha256(raw_session_token)
     expires_at      TIMESTAMPTZ NOT NULL,

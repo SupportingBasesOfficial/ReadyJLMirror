@@ -46,11 +46,13 @@ CREATE POLICY change_task_tenant ON g1.change_task
     WITH CHECK (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
 -- ── Service Contracts ─────────────────────────────────────────────────────────
+-- Tabela foi renomeada em 082_rename_contract_to_service_contract.sql
 
-ALTER TABLE g1.contract ENABLE ROW LEVEL SECURITY;
-ALTER TABLE g1.contract FORCE  ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS contract_tenant ON g1.contract;
-CREATE POLICY contract_tenant ON g1.contract
+ALTER TABLE g1.service_contract ENABLE ROW LEVEL SECURITY;
+ALTER TABLE g1.service_contract FORCE  ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS service_contract_tenant ON g1.service_contract;
+DROP POLICY IF EXISTS contract_tenant ON g1.service_contract;
+CREATE POLICY service_contract_tenant ON g1.service_contract
     USING  (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''))
     WITH CHECK (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
@@ -197,21 +199,21 @@ CREATE POLICY import_job_tenant ON g1.import_job
     WITH CHECK (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
 -- ── Client Portal ─────────────────────────────────────────────────────────────
--- portal_invite and portal_session use UUID tenant_id — cast to text for GUC.
+-- portal_invite e portal_session usam tenant_id TEXT (igual às outras tabelas g1).
 
 ALTER TABLE g1.portal_invite ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.portal_invite FORCE  ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS portal_invite_tenant ON g1.portal_invite;
 CREATE POLICY portal_invite_tenant ON g1.portal_invite
-    USING  (tenant_id::text = NULLIF(current_setting('jlmirror.tenant_id', true), ''))
-    WITH CHECK (tenant_id::text = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
+    USING  (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''))
+    WITH CHECK (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
 ALTER TABLE g1.portal_session ENABLE ROW LEVEL SECURITY;
 ALTER TABLE g1.portal_session FORCE  ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS portal_session_tenant ON g1.portal_session;
 CREATE POLICY portal_session_tenant ON g1.portal_session
-    USING  (tenant_id::text = NULLIF(current_setting('jlmirror.tenant_id', true), ''))
-    WITH CHECK (tenant_id::text = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
+    USING  (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''))
+    WITH CHECK (tenant_id = NULLIF(current_setting('jlmirror.tenant_id', true), ''));
 
 -- ── G13 Quota Events ──────────────────────────────────────────────────────────
 
