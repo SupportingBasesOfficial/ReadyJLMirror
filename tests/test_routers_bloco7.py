@@ -412,3 +412,50 @@ async def test_observability_audit_events_list(api_client):
     r = await api_client.get("/api/v1/observability/audit-events")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
+
+
+# ===========================================================================
+# workflows  — /workflows
+# ===========================================================================
+
+async def test_workflows_list(api_client):
+    """GET /workflows/ → 200 lista."""
+    r = await api_client.get("/workflows/")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_workflow_crud(api_client):
+    """POST → GET → DELETE workflow."""
+    r = await api_client.post("/workflows/", json={"name": "wf-bloco7-test", "description": "teste"})
+    assert r.status_code == 201
+    wf = r.json()
+    wf_id = wf["workflow_id"]
+
+    r2 = await api_client.get(f"/workflows/{wf_id}")
+    assert r2.status_code == 200
+    assert r2.json()["name"] == "wf-bloco7-test"
+
+    r3 = await api_client.delete(f"/workflows/{wf_id}")
+    assert r3.status_code == 204
+
+
+async def test_workflow_runs_list(api_client):
+    """GET /workflows/runs → 200 lista (pode estar vazia)."""
+    r = await api_client.get("/workflows/runs")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_workflow_step_invalid_type(api_client):
+    """Criar step com step_type inválido → 422."""
+    r_wf = await api_client.post("/workflows/", json={"name": "wf-step-invalid"})
+    assert r_wf.status_code == 201
+    wf_id = r_wf.json()["workflow_id"]
+    r = await api_client.post(
+        f"/workflows/{wf_id}/steps",
+        json={"name": "bad-step", "step_type": "not_a_valid_type"},
+    )
+    assert r.status_code == 422
+    # cleanup
+    await api_client.delete(f"/workflows/{wf_id}")
