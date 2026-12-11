@@ -459,3 +459,39 @@ async def test_workflow_step_invalid_type(api_client):
     assert r.status_code == 422
     # cleanup
     await api_client.delete(f"/workflows/{wf_id}")
+
+
+# ===========================================================================
+# client_companies  — /api/v1/companies
+# ===========================================================================
+
+async def test_companies_list(api_client):
+    """GET /api/v1/companies → 200 lista (pode estar vazia)."""
+    r = await api_client.get("/api/v1/companies")
+    assert r.status_code == 200
+    assert isinstance(r.json(), list)
+
+
+async def test_company_crud(api_client):
+    """POST → GET → DELETE empresa cliente."""
+    slug = f"test-co-{uuid.uuid4().hex[:6]}"
+    r = await api_client.post(
+        "/api/v1/companies",
+        json={"name": "Empresa Teste Bloco7", "slug": slug},
+    )
+    assert r.status_code == 201
+    co = r.json()
+    co_id = co["company_id"]
+
+    r2 = await api_client.get(f"/api/v1/companies/{co_id}")
+    assert r2.status_code == 200
+    assert r2.json()["slug"] == slug
+
+    r3 = await api_client.delete(f"/api/v1/companies/{co_id}")
+    assert r3.status_code == 200
+
+
+async def test_company_not_found(api_client):
+    """GET de empresa inexistente → 404."""
+    r = await api_client.get(f"/api/v1/companies/co-nonexistent-{uuid.uuid4().hex[:6]}")
+    assert r.status_code == 404
