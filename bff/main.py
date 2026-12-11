@@ -108,12 +108,18 @@ async def _check_membership_cached(principal_id: str, tenant_id: str) -> Optiona
     return result
 
 
-async def _fire_auth_audit(tenant_id: str, **kwargs) -> None:
+async def _fire_auth_audit(tenant_id: Optional[str], **kwargs) -> None:
     """Fire-and-forget auth audit write — does not block the response."""
     try:
-        async with db_tenant_connection(tenant_id) as conn:
-            await record_audit_event(conn, tenant_id, **kwargs)
-            await conn.commit()
+        if tenant_id:
+            async with db_tenant_connection(tenant_id) as conn:
+                await record_audit_event(conn, tenant_id, **kwargs)
+                await conn.commit()
+        else:
+            # System-level event with no tenant context (mfa_failed, dev_login, tv_auth_failed).
+            async with db_connection() as conn:
+                await record_audit_event(conn, None, **kwargs)
+                await conn.commit()
     except Exception:
         pass
 
@@ -253,6 +259,17 @@ async def _resolve_session(request: Request) -> Optional[dict]:
     if row is None:
         return None
     if row["retired"] or row["expires_at"] <= _utcnow():
+        # Fire session.expired audit best-effort (non-blocking).
+        if not row["retired"] and row["expires_at"] <= _utcnow():
+            if row.get("bound_tenant_id"):
+                asyncio.create_task(_fire_auth_audit(
+                    row["bound_tenant_id"],
+                    action="session.expired",
+                    actor_kind="principal",
+                    actor_id=row["principal_id"],
+                    subject_type="session",
+                    subject_id=row["handle_digest"],
+                    detail={"expired_at": row["expires_at"].isoformat()}))
         return None
     return row
 
@@ -315,6 +332,44 @@ async def auth_login() -> RedirectResponse:
     )
 
 
+@app.get("/auth/error")
+async def auth_error(
+    request: Request,
+    error: str = "",
+    error_description: str = "",
+    state: str = "",
+) -> Response:
+    """Keycloak error redirect — user cancelled or MFA failed.
+
+    Keycloak redirects here (via OIDC error_uri) when authentication
+    fails (MFA refused, session expired at IdP, etc.).  We have no
+    principal or tenant yet, so the event is logged only — the
+    audit.audit_event table requires tenant_id NOT NULL.
+    """
+    # Consume the pending state so it cannot be replayed.
+    if state:
+        async with db_connection() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    "DELETE FROM g1.oidc_pending_states"
+                    " WHERE state_digest = %s",
+                    (digest_token(state),),
+                )
+            await conn.commit()
+
+    client_ip = request.client.host if request.client else None
+    if error in ("access_denied", "mfa_required", "mfa_failed", "invalid_grant"):
+        logger.warning(
+            "auth.mfa_failed: error=%s description=%s ip=%s",
+            error, error_description, client_ip,
+        )
+    else:
+        logger.info("auth.error: error=%s ip=%s", error, client_ip)
+
+    return RedirectResponse(f"/?error={error or 'auth_failed'}",
+                            status_code=status.HTTP_302_FOUND)
+
+
 @app.get("/auth/callback")
 async def auth_callback(request: Request, code: str, state: str) -> Response:
     """OIDC redirect target — exchange code, validate, establish session."""
@@ -358,6 +413,7 @@ async def auth_callback(request: Request, code: str, state: str) -> Response:
         display_name=identity.display_name,
         email=identity.email,
         request=request,
+        amr=getattr(identity, "amr", None),
     )
     _set_id_token_cookie(response, tokens["id_token"])
     return response
@@ -374,12 +430,14 @@ async def auth_dev_login(subject: str = "dev-user-1") -> Response:
         return JSONResponse(
             {"error": "not_found"}, status_code=status.HTTP_404_NOT_FOUND
         )
+    logger.warning("dev_login.used: subject=%s env=%s", subject, settings.environment)
     return await _establish_session(
         idp_subject_ref=subject,
         idp_issuer=f"dev-issuer:{settings.environment}",
         idp_session_ref=f"dev-sid-{secrets.token_urlsafe(8)}",
         authenticated_at_epoch=int(_utcnow().timestamp()),
         post_login_redirect="/",
+        is_dev_login=True,
     )
 
 
@@ -393,6 +451,8 @@ async def _establish_session(
     display_name: Optional[str] = None,
     email: Optional[str] = None,
     request: Optional[Request] = None,
+    is_dev_login: bool = False,
+    amr: Optional[list] = None,
 ) -> Response:
     """Resolve principal + create durable session + set cookies."""
     client_ip = (request.client.host if request and request.client else None)
@@ -471,6 +531,13 @@ async def _establish_session(
             if _rr:
                 await conn.execute(
                     "SET LOCAL jlmirror.tenant_id = %s", (_rr[0],))
+                _mfa_methods = [m for m in (amr or [])
+                                if m in ("otp", "mfa", "totp", "sms")]
+                _login_detail: dict = {"idp_issuer": idp_issuer}
+                if is_dev_login:
+                    _login_detail["dev_login"] = True
+                if _mfa_methods:
+                    _login_detail["mfa_methods"] = _mfa_methods
                 await record_audit_event(
                     conn, _rr[0],
                     action="auth.login",
@@ -481,7 +548,20 @@ async def _establish_session(
                     session_ref=idp_session_ref,
                     ip_address=client_ip,
                     user_agent=user_agent_str,
-                    detail={"idp_issuer": idp_issuer})
+                    detail=_login_detail)
+                # Separate mfa_success event when MFA was used.
+                if _mfa_methods:
+                    await record_audit_event(
+                        conn, _rr[0],
+                        action="auth.mfa_success",
+                        actor_kind="principal",
+                        actor_id=principal["principal_id"],
+                        subject_type="principal",
+                        subject_id=principal["principal_id"],
+                        session_ref=idp_session_ref,
+                        ip_address=client_ip,
+                        user_agent=user_agent_str,
+                        detail={"mfa_methods": _mfa_methods})
             await conn.execute("RELEASE SAVEPOINT pre_audit")
         except Exception:
             await conn.execute("ROLLBACK TO SAVEPOINT pre_audit")
@@ -1294,6 +1374,12 @@ async def auth_tv(request: Request) -> Response:
         row = await cur.fetchone()
 
     if row is None:
+        # No tenant available for an invalid token — log only (no DB audit).
+        logger.warning(
+            "session.tv_auth_failed: token_digest_prefix=%s ip=%s",
+            token_digest[:16],
+            request.client.host if request.client else None,
+        )
         return RedirectResponse("/?error=tv_token_invalid",
                                 status_code=status.HTTP_302_FOUND)
 
