@@ -82,6 +82,43 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
 
+  # ── Backup automático: pg_dump a cada 24 h com retenção de 30 dias ──────────
+  backup:
+    profiles: []          # remove dev-only profile; always starts in prod
+    command:
+      - sh
+      - -c
+      - |
+        DB=${DB_CONTAINER_NAME:-argos-db-1}
+        while true; do
+          ts=$(date -u +%Y%m%dT%H%M%SZ)
+          dest=/backups/$ts
+          mkdir -p "$dest"
+          docker exec "$DB" \
+            pg_dump -U jlmirror_owner -d jlmirror -Fc \
+            -f /tmp/dump.pg_dump \
+          && docker cp "$DB:/tmp/dump.pg_dump" "$dest/dump.pg_dump" \
+          && docker exec "$DB" rm -f /tmp/dump.pg_dump \
+          && echo "backup $ts complete" \
+          || echo "backup $ts failed"
+          # Retenção — mantém os BACKUP_RETAIN mais recentes
+          ls -1dt /backups/*/ 2>/dev/null \
+            | tail -n +$((${BACKUP_RETAIN:-30} + 1)) \
+            | xargs -r rm -rf
+          sleep "${BACKUP_INTERVAL:-86400}"
+        done
+    environment:
+      BACKUP_INTERVAL: ${BACKUP_INTERVAL:-86400}
+      BACKUP_RETAIN: ${BACKUP_RETAIN:-30}
+      DB_CONTAINER_NAME: ${DB_CONTAINER_NAME:-argos-db-1}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${BACKUP_DIR:-/opt/jlmirror/backups}:/backups
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   caddy_data:
   caddy_config:
