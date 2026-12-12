@@ -89,6 +89,22 @@ def _login(username: str, password: str = E2E_PASS) -> Optional[httpx.Client]:
         if "jl_session" not in client.cookies:
             return None
 
+        # 5. Selecionar tenant para habilitar endpoints de API tenant-scoped.
+        # BFF exige tenant vinculado para /api/v1/* (X-JLMirror-Tenant-Id não-vazio).
+        sess_resp = client.get(f"{BASE}/api/session", timeout=TIMEOUT)
+        if sess_resp.status_code == 200:
+            sess_data = sess_resp.json()
+            if sess_data.get("state") == "needs_tenant":
+                memberships = sess_data.get("memberships", [])
+                if memberships:
+                    csrf = client.cookies.get("jl_csrf", "")
+                    client.post(
+                        f"{BASE}/api/tenant/select",
+                        json={"tenant_id": memberships[0]["tenant_id"]},
+                        headers={"x-csrf-token": csrf},
+                        timeout=TIMEOUT,
+                    )
+
         return client
     except Exception:
         return None
@@ -100,6 +116,15 @@ def _get(client: httpx.Client, path: str) -> httpx.Response:
 
 def _post(client: httpx.Client, path: str, json_body: dict) -> httpx.Response:
     return client.post(f"{BASE}{path}", json=json_body, timeout=TIMEOUT)
+
+
+def _post_csrf(client: httpx.Client, path: str, json_body: dict) -> httpx.Response:
+    """POST com CSRF double-submit (cookie jl_csrf → header x-csrf-token)."""
+    csrf = client.cookies.get("jl_csrf", "")
+    return client.post(
+        f"{BASE}{path}", json=json_body,
+        headers={"x-csrf-token": csrf}, timeout=TIMEOUT
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -147,7 +172,8 @@ class TestPublicEndpoints:
 
     def test_api_health_unauthenticated_state(self):
         r = httpx.get(f"{BASE}/api/v1/health", timeout=TIMEOUT)
-        assert r.status_code == 200
+        # BFF retorna 401 (correto) para qualquer /api/v1/* sem sessão
+        assert r.status_code == 401
         data = r.json()
         assert data.get("state") == "unauthenticated"
 
@@ -178,11 +204,12 @@ class TestLogin:
         client = sessions.get(persona.username)
         if client is None:
             pytest.skip(f"Login falhou para {persona.username}")
-        r = _get(client, "/api/v1/health")
+        # Endpoint de estado de sessão é /api/session, não /api/v1/health
+        r = _get(client, "/api/session")
         assert r.status_code == 200
         data = r.json()
-        assert data.get("state") == "authenticated", (
-            f"{persona.username}: esperava state=authenticated, got {data}"
+        assert data.get("state") in ("ready", "needs_tenant"), (
+            f"{persona.username}: esperava state=ready|needs_tenant, got {data}"
         )
 
 
