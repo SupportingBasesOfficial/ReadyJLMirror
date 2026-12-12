@@ -60,7 +60,7 @@ def _split_name(display_name: str | None) -> tuple[str, str]:
 
 @router.get("/users")
 async def list_users(request: Request) -> list[dict]:
-    tenant, _ = _require_tenant_admin(request)
+    tenant, _ = await _require_tenant_admin(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             """
@@ -114,7 +114,7 @@ async def list_users(request: Request) -> list[dict]:
 
 @router.get("/users/{principal_id}")
 async def get_user(request: Request, principal_id: str) -> dict:
-    tenant, _ = _require_tenant_admin(request)
+    tenant, _ = await _require_tenant_admin(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             """

@@ -489,7 +489,7 @@ async def get_avatar(request: Request) -> dict:
 
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT avatar_data, avatar_content_type FROM g1.principals WHERE id = %s",
+            "SELECT avatar_data, avatar_content_type FROM g1.principals WHERE principal_id = %s",
             (principal_id,),
         )
         row = await cur.fetchone()
