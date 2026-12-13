@@ -3,17 +3,26 @@
 -- registros em g1.principals — o BFF "fail closed" em produção para
 -- subjects desconhecidos.
 --
+-- NOTA HISTÓRICA (2026-12-13): Este arquivo foi escrito assumindo que os
+-- principals seriam criados com IDs `principal.prod-e2e-*`. Na prática,
+-- o seed_test_users.sh foi executado antes em produção, criando os
+-- principals com IDs `principal.test-*` (ex: principal.test-msp-admin).
+-- Como os idp_subject_ref (UUIDs do Keycloak) já estavam vinculados a
+-- esses IDs, o ON CONFLICT atualiza apenas display_name/email sem mudar
+-- o principal_id — e os INSERTs em tenant_memberships com IDs prod-e2e-*
+-- ficam órfãos. No ambiente de produção atual, esta migration foi
+-- pulada (inserida em _migrations sem executar) em 2026-12-13.
+-- O banco está correto com os IDs test-*.
+--
+-- Para novos ambientes: aplicar APENAS se os UUIDs do Keycloak não
+-- existirem em g1.principals ainda.
+--
 -- Mapeamento de tenants:
 --   test-msp-admin, test-msp-operator  → tenant:msp-alpha (MSP)
 --   test-tenant-admin, test-operator,
 --   test-viewer, test-client-admin     → tenant:a (cliente do MSP)
 --
 -- Keycloak issuer: https://auth.jlinformatica.com.br/realms/jlmirror
---
--- Para aplicar no servidor de produção:
---   docker exec -i argos-db psql -U jlmirror_app -d jlmirror < sql/g1/998_seed_prod_e2e_users.sql
--- OU:
---   docker exec -i <container_postgres> psql -U <user> -d jlmirror -f /path/998_seed_prod_e2e_users.sql
 
 BEGIN;
 
