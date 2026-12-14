@@ -144,16 +144,23 @@ async def check_quota(
 # ---------------------------------------------------------------------------
 
 
+_NOTIFICATION_COOLDOWN_HOURS = 1
+
+
 async def _record_and_notify(
     tenant_id: str,
     quota_key: str,
     current_count: int,
     limit: int,
 ) -> None:
-    """Persist quota_event + audit row + log notification recipients.
+    """Persist quota_event + audit row + notify recipients.
 
     Runs as a background asyncio task — never blocks the HTTP response.
     All DB work is in its own connection/transaction.
+
+    Notifications are suppressed when a successful notification was sent
+    within the last _NOTIFICATION_COOLDOWN_HOURS for the same tenant+key,
+    to prevent email floods when a tenant hits the limit repeatedly.
     """
     event_id = f"qev_{secrets.token_urlsafe(12)}"
     try:
@@ -184,6 +191,27 @@ async def _record_and_notify(
                 """,
                 (event_id, tenant_id, quota_key, current_count, limit),
             )
+
+            # Cooldown: skip notification if one was sent recently
+            cur = await conn.execute(
+                """
+                SELECT 1 FROM g1.quota_events
+                 WHERE tenant_id = %s
+                   AND quota_key = %s
+                   AND notified_at >= now() - (%s * interval '1 hour')
+                   AND quota_event_id <> %s
+                 LIMIT 1
+                """,
+                (tenant_id, quota_key, _NOTIFICATION_COOLDOWN_HOURS, event_id),
+            )
+            if await cur.fetchone() is not None:
+                await conn.commit()
+                logger.info(
+                    "quota_notification_suppressed event_id=%s tenant=%s "
+                    "quota_key=%s cooldown_hours=%d",
+                    event_id, tenant_id, quota_key, _NOTIFICATION_COOLDOWN_HOURS,
+                )
+                return
 
             # --- Collect notification recipients ---
 
