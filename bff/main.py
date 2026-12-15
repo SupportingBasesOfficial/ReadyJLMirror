@@ -1116,7 +1116,7 @@ async def admin_impersonate(request: Request) -> JSONResponse:
         target_tenant_name = tenant_row[0]
 
     async with db_connection() as conn:
-        store = sessions.BrowserSessionStore(conn)
+        store = PgSessionStore(conn)
         ok = await store.set_impersonation(
             session["handle_digest"],
             target_principal_id,
@@ -1160,7 +1160,7 @@ async def admin_impersonate_end(request: Request) -> JSONResponse:
     imp_tenant = session.get("impersonation_tenant_id")
 
     async with db_connection() as conn:
-        store = sessions.BrowserSessionStore(conn)
+        store = PgSessionStore(conn)
         await store.clear_impersonation(session["handle_digest"])
 
     if imp_principal and imp_tenant:
