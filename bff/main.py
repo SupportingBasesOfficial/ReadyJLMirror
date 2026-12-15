@@ -755,6 +755,47 @@ async def api_session(request: Request) -> JSONResponse:
             }
         )
 
+    # Platform admins in impersonation mode: treat as ready in the impersonated tenant.
+    imp_principal_id = session.get("impersonation_principal_id")
+    imp_tenant_id = session.get("impersonation_tenant_id")
+    if imp_principal_id and imp_tenant_id and is_platform_admin_unbound:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                "SELECT display_name, email, kind FROM g1.principals"
+                " WHERE principal_id = %s",
+                (imp_principal_id,))
+            imp_p_row = await cur.fetchone()
+            cur2 = await conn.execute(
+                "SELECT display_name FROM g1.tenants"
+                " WHERE tenant_id = %s",
+                (imp_tenant_id,))
+            imp_t_row = await cur2.fetchone()
+            permissions_imp = sorted(await access.effective_permissions(
+                conn, imp_principal_id, imp_tenant_id))
+        impersonation_ctx = {
+            "principal_id": imp_principal_id,
+            "display_name": imp_p_row[0] if imp_p_row else imp_principal_id,
+            "tenant_id": imp_tenant_id,
+            "tenant_name": imp_t_row[0] if imp_t_row else imp_tenant_id,
+        }
+        imp_tenant_obj = {
+            "tenant_id": imp_tenant_id,
+            "display_name": imp_t_row[0] if imp_t_row else imp_tenant_id,
+            "role": "impersonated",
+        }
+        return JSONResponse(
+            {
+                "state": "ready",
+                "tenant_id": imp_tenant_id,
+                "principal_id": imp_principal_id,
+                "permissions": permissions_imp,
+                "tenant": imp_tenant_obj,
+                "memberships": memberships,
+                "is_platform_admin": True,
+                "impersonation": impersonation_ctx,
+            }
+        )
+
     return JSONResponse(
         {
             "state": "needs_tenant",
