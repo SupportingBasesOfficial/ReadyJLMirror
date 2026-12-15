@@ -192,9 +192,9 @@ def test_audit_event_ctx_columns_present(conn):
         """
     ).fetchall()
     found = {r[0] for r in rows}
-    assert found == {"ip_address", "user_agent", "session_ref"}, (
-        f"Colunas faltando em audit.audit_event: "
-        f"{{'ip_address', 'user_agent', 'session_ref'} - found}"
+    expected = {"ip_address", "user_agent", "session_ref"}
+    assert found == expected, (
+        f"Colunas faltando em audit.audit_event: {expected - found}"
     )
 
 
