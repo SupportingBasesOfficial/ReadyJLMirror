@@ -2,11 +2,9 @@
 <@layout.registrationLayout displayMessage=!messagesPerField.existsError('username','password') displayInfo=realm.password && realm.registrationAllowed && !registrationDisabled??; section>
 
   <#if section = "header">
-    <!-- Logo JL / Argos -->
     <div id="kc-logo">
       <a id="kc-logo-link" href="${properties.kcLogoLink!'#'}">
-        <!-- JL Square Logo -->
-        <svg viewBox="0 0 100 100" width="40" height="40" style="border-radius:10px;flex-shrink:0">
+        <svg viewBox="0 0 100 100" width="26" height="26" style="border-radius:6px;flex-shrink:0">
           <rect width="100" height="100" rx="22" fill="#1b3f82"/>
           <line x1="16" y1="24" x2="44" y2="24" stroke="white" stroke-width="8.5" stroke-linecap="round"/>
           <path d="M 35,24 L 35,66 Q 35,80 23,80 Q 11,80 11,67" stroke="white" stroke-width="8.5" stroke-linecap="round" fill="none"/>
@@ -18,11 +16,11 @@
         </div>
       </a>
     </div>
+    <h1 id="kc-page-title">Entre na sua conta</h1>
+    <p class="subtitle">Informe suas credenciais para continuar.</p>
   </#if>
 
   <#if section = "form">
-    <h1 id="kc-page-title">Acesse sua conta</h1>
-    <p class="subtitle">Monitoramento e operações de TI</p>
 
     <#if message?has_content && (message.type != 'warning' || !isAppInitiatedAction??)>
       <div class="alert alert-${message.type}" role="alert">
@@ -44,16 +42,23 @@
             <#elseif !realm.registrationEmailAsUsername>Usuário ou e-mail
             <#else>E-mail</#if>
           </label>
-          <input
-            id="username"
-            name="username"
-            type="text"
-            autocomplete="username"
-            value="${login.username!''}"
-            autofocus
-            <#if usernameEditDisabled??>disabled</#if>
-            placeholder="<#if !realm.loginWithEmailAllowed>seu usuário<#elseif !realm.registrationEmailAsUsername>usuário ou e-mail<#else>seu@email.com</#if>"
-          />
+          <div class="input-group">
+            <span class="input-icon">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+              </svg>
+            </span>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              value="${login.username!''}"
+              autofocus
+              <#if usernameEditDisabled??>disabled</#if>
+              placeholder="<#if !realm.loginWithEmailAllowed>seu usuário<#elseif !realm.registrationEmailAsUsername>usuário ou e-mail<#else>seu@email.com</#if>"
+            />
+          </div>
           <#if messagesPerField.existsError('username')>
             <p style="font-size:11px;color:var(--danger);margin-top:4px">${kcSanitize(messagesPerField.get('username'))?no_esc}</p>
           </#if>
@@ -62,33 +67,40 @@
 
       <div class="form-group">
         <label for="password">Senha</label>
-        <div class="pf-v5-c-input-group">
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="••••••••"
-          />
-          <button
-            class="pf-v5-c-button"
-            type="button"
-            aria-label="Mostrar senha"
-            onclick="var p=document.getElementById('password');p.type=p.type==='password'?'text':'password';"
-            tabindex="-1"
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-              <circle cx="12" cy="12" r="3"/>
+        <div class="input-group">
+          <span class="input-icon">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
             </svg>
-          </button>
+          </span>
+          <div class="pf-v5-c-input-group" style="flex:1">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              style="padding-left:34px"
+            />
+            <button
+              class="pf-v5-c-button"
+              type="button"
+              aria-label="Mostrar senha"
+              onclick="var p=document.getElementById('password');p.type=p.type==='password'?'text':'password';"
+              tabindex="-1"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+              </svg>
+            </button>
+          </div>
         </div>
         <#if messagesPerField.existsError('password')>
           <p style="font-size:11px;color:var(--danger);margin-top:4px">${kcSanitize(messagesPerField.get('password'))?no_esc}</p>
         </#if>
       </div>
 
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:8px">
+      <div class="row-util">
         <#if realm.rememberMe && !usernameHidden??>
           <div class="checkbox">
             <input id="rememberMe" name="rememberMe" type="checkbox" <#if login.rememberMe??>checked</#if>/>
@@ -97,9 +109,8 @@
         <#else>
           <span></span>
         </#if>
-
         <#if realm.resetPasswordAllowed>
-          <a id="kc-forgot-password" href="${url.loginResetCredentialsUrl}" style="font-size:12px;color:var(--brand);text-decoration:none">
+          <a id="kc-forgot-password" href="${url.loginResetCredentialsUrl}">
             Esqueci minha senha
           </a>
         </#if>
@@ -110,6 +121,7 @@
       <button type="submit" id="kc-login" name="login">
         Entrar
       </button>
+
     </form>
 
     <#if realm.password && social.providers??>
@@ -126,6 +138,11 @@
         </ul>
       </div>
     </#if>
+
+    <div class="kc-support">
+      <span>Precisa de ajuda?</span>
+      <a href="mailto:suporte@jlinformatica.com.br">suporte@jlinformatica.com.br</a>
+    </div>
 
   </#if>
 
