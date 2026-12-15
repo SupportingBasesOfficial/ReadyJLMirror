@@ -15,6 +15,7 @@ import {
   LayoutGrid, Globe, Bug, TrendingUp, GitCompare, GitBranch, ToggleLeft, Gauge, ShieldAlert, FileText, HardDrive, ArrowLeftRight, Terminal, Hash, PackageCheck, ShoppingBag,
 } from "lucide-react";
 import { api, logout } from "@/api/client";
+import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { AlertsPage } from "@/pages/AlertsPage";
 import { MonitoringPage } from "@/pages/MonitoringPage";
 import { InventoryPage } from "@/pages/InventoryPage";
@@ -1059,7 +1060,14 @@ export function Shell() {
         )}
 
         {/* Main content */}
-        <main className="flex-1 p-5 overflow-auto min-w-0">
+        <main className="flex-1 flex flex-col overflow-auto min-w-0">
+          {s.impersonation && (
+            <ImpersonationBanner
+              displayName={s.impersonation.display_name}
+              tenantName={s.impersonation.tenant_name}
+            />
+          )}
+          <div className="flex-1 p-5">
           <div className="max-w-[1440px] mx-auto w-full min-h-full">
           {/* key=tenant_id forces full remount on tenant switch — prevents stale data flash */}
           <div key={s.tenant_id} className="contents">
@@ -1122,6 +1130,7 @@ export function Shell() {
           {view === "workflows" && <WorkflowsPage tenantId={s.tenant_id!} />}
           {view === "marketplace" && <MarketplacePage tenantId={s.tenant_id!} />}
           {view === "client-portal" && <ClientPortalPage />}
+          </div>
           </div>
           </div>
         </main>

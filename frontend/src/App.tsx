@@ -11,8 +11,10 @@ function AppRouter() {
 
   if (isLoading) return <FullPageSpinner />;
 
-  // Platform admins têm workspace completamente separado
-  if (session?.is_platform_admin) {
+  // Platform admins têm workspace completamente separado,
+  // exceto quando uma impersonation está ativa — aí exibem o Shell
+  // normal do tenant impersonado (com banner de aviso).
+  if (session?.is_platform_admin && !session.impersonation) {
     return <PlatformAdminShell />;
   }
 

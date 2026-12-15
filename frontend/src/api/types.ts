@@ -18,6 +18,12 @@ export interface Session {
   // Enriched fields (populated after migration + re-login)
   is_platform_admin?: boolean;
   principal_kind?: "human_browser_session" | "platform_admin_principal" | "display_principal";
+  impersonation?: {
+    principal_id: string;
+    display_name: string;
+    tenant_id: string;
+    tenant_name: string;
+  } | null;
 }
 
 export interface Tenant {

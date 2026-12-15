@@ -110,7 +110,8 @@ class PgSessionStore:
                 SELECT handle_digest, principal_id, session_generation,
                        credential_generation, idp_session_ref, csrf_digest,
                        bound_tenant_id, authenticated_at, created_at,
-                       expires_at, retired
+                       expires_at, retired,
+                       impersonation_principal_id, impersonation_tenant_id
                   FROM g1.browser_sessions
                  WHERE handle_digest = %s
                 """,
@@ -122,8 +123,41 @@ class PgSessionStore:
         keys = ("handle_digest", "principal_id", "session_generation",
                 "credential_generation", "idp_session_ref", "csrf_digest",
                 "bound_tenant_id", "authenticated_at", "created_at",
-                "expires_at", "retired")
+                "expires_at", "retired",
+                "impersonation_principal_id", "impersonation_tenant_id")
         return dict(zip(keys, row))
+
+    async def set_impersonation(
+        self,
+        handle_digest: str,
+        impersonation_principal_id: str,
+        impersonation_tenant_id: str,
+    ) -> bool:
+        async with self._conn.cursor() as cur:
+            await cur.execute(
+                """
+                UPDATE g1.browser_sessions
+                   SET impersonation_principal_id = %s,
+                       impersonation_tenant_id    = %s
+                 WHERE handle_digest = %s AND retired = FALSE
+                """,
+                (impersonation_principal_id, impersonation_tenant_id,
+                 handle_digest),
+            )
+            return cur.rowcount == 1
+
+    async def clear_impersonation(self, handle_digest: str) -> bool:
+        async with self._conn.cursor() as cur:
+            await cur.execute(
+                """
+                UPDATE g1.browser_sessions
+                   SET impersonation_principal_id = NULL,
+                       impersonation_tenant_id    = NULL
+                 WHERE handle_digest = %s AND retired = FALSE
+                """,
+                (handle_digest,),
+            )
+            return cur.rowcount == 1
 
     async def rotate(
         self,

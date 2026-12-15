@@ -5,17 +5,17 @@
  * substitui completamente o Shell de tenant. Nenhum código de tenant é carregado.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSession } from "@/hooks/useSession";
 import { FullPageSpinner } from "@/components/ui/spinner";
-import { logout } from "@/api/client";
+import { logout, api } from "@/api/client";
 import {
   Building2, Server, GitMerge, Users, Package, FileText,
   Activity, Tv2, Network, ClipboardList, BarChart3, CreditCard,
-  ShoppingBag, LogOut, ChevronLeft, ChevronRight, Plus, ShieldAlert,
+  ShoppingBag, LogOut, ChevronLeft, ChevronRight, Plus, ShieldAlert, Eye, X,
 } from "lucide-react";
 import { PlatformAdminPage, type PlatformAdminTab } from "@/pages/PlatformAdminPage";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
 // ── Nav items ────────────────────────────────────────────────────────────────
@@ -56,6 +56,7 @@ export function PlatformAdminShell() {
 
   const [activeTab, setActiveTab] = useState<PlatformAdminTab>("orgs");
   const [mspWizardOpen, setMspWizardOpen] = useState(false);
+  const [viewAsOpen, setViewAsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try { return localStorage.getItem(COLLAPSED_KEY) === "1"; }
     catch { return false; }
@@ -78,6 +79,10 @@ export function PlatformAdminShell() {
   if (!session?.is_platform_admin) return null;
 
   const currentItem = NAV_ITEMS.find((i) => i.id === activeTab);
+
+  const ViewAsModal = viewAsOpen
+    ? <_ViewAsModal onClose={() => setViewAsOpen(false)} />
+    : null;
 
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg)]">
@@ -192,6 +197,14 @@ export function PlatformAdminShell() {
             >
               <ShieldAlert size={11} /> Platform Admin
             </span>
+            <button
+              onClick={() => setViewAsOpen(true)}
+              className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors hover:bg-[var(--surface-hover)]"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)" }}
+              title="Visualizar como um usuário específico"
+            >
+              <Eye size={12} /> Visualizar Como
+            </button>
             {activeTab === "orgs" && (
               <button
                 onClick={() => setMspWizardOpen(true)}
@@ -213,6 +226,179 @@ export function PlatformAdminShell() {
             onOpenMSPWizard={setMspWizardOpen}
           />
         </main>
+      </div>
+      {ViewAsModal}
+    </div>
+  );
+}
+
+// ── ViewAs Modal ──────────────────────────────────────────────────────────────
+
+interface _ViewAsModalProps {
+  onClose: () => void;
+}
+
+function _ViewAsModal({ onClose }: _ViewAsModalProps) {
+  const qc = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [selectedPrincipalId, setSelectedPrincipalId] = useState("");
+  const [selectedTenantId, setSelectedTenantId] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  // Load principals list from platform API
+  const { data: principalsData, isLoading: loadingPrincipals } = useQuery({
+    queryKey: ["platform-principals"],
+    queryFn: () => api.get<Array<{ principal_id: string; display_name?: string; email?: string; kind: string }>>("/api/v1/platform/principals"),
+    staleTime: 30_000,
+  });
+
+  const principals = principalsData ?? [];
+  const filtered = search.trim()
+    ? principals.filter((p) =>
+        (p.display_name ?? "").toLowerCase().includes(search.toLowerCase()) ||
+        (p.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
+        p.principal_id.toLowerCase().includes(search.toLowerCase())
+      )
+    : principals;
+
+  // Load tenants list from platform teia
+  const { data: tenantsData } = useQuery({
+    queryKey: ["platform-teia"],
+    queryFn: () => api.get<Array<{ tenant_id: string; display_name?: string }>>("/api/v1/platform/teia"),
+    staleTime: 30_000,
+  });
+  const tenants = tenantsData ?? [];
+
+  const mutStart = useMutation({
+    mutationFn: () => api.post("/api/admin/impersonate", {
+      principal_id: selectedPrincipalId,
+      tenant_id: selectedTenantId,
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["session"] });
+      onClose();
+    },
+  });
+
+  const canSubmit = selectedPrincipalId && selectedTenantId && !mutStart.isPending;
+
+  return (
+    <div
+      style={{
+        position: "fixed", inset: 0, zIndex: 9000,
+        background: "rgba(0,0,0,0.5)",
+        display: "flex", alignItems: "center", justifyContent: "center",
+      }}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div
+        className="bg-[var(--surface)] border border-[var(--border)] rounded-xl shadow-2xl"
+        style={{ width: 480, maxHeight: "80vh", display: "flex", flexDirection: "column" }}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+          <div className="flex items-center gap-2">
+            <Eye size={15} style={{ color: "var(--brand)" }} />
+            <span className="text-sm font-semibold text-[var(--text)]">Visualizar Como</span>
+          </div>
+          <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer">
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Principal search */}
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1.5">
+              Usuário (principal)
+            </label>
+            <input
+              ref={inputRef}
+              type="text"
+              placeholder="Buscar por nome ou e-mail…"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setSelectedPrincipalId(""); }}
+              className="w-full text-xs px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] outline-none focus:border-[var(--brand)]"
+            />
+            <div
+              className="mt-1.5 rounded-md border border-[var(--border)] overflow-hidden"
+              style={{ maxHeight: 180, overflowY: "auto" }}
+            >
+              {loadingPrincipals && (
+                <div className="px-3 py-2 text-xs text-[var(--text-muted)]">Carregando…</div>
+              )}
+              {!loadingPrincipals && filtered.length === 0 && (
+                <div className="px-3 py-2 text-xs text-[var(--text-muted)]">Nenhum resultado</div>
+              )}
+              {filtered.slice(0, 30).map((p) => (
+                <button
+                  key={p.principal_id}
+                  onClick={() => { setSelectedPrincipalId(p.principal_id); setSearch(p.display_name ?? p.email ?? p.principal_id); }}
+                  className={[
+                    "w-full text-left px-3 py-2 text-xs flex flex-col gap-0.5 cursor-pointer transition-colors",
+                    selectedPrincipalId === p.principal_id
+                      ? "bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-[var(--brand)]"
+                      : "hover:bg-[var(--surface-hover)] text-[var(--text)]",
+                  ].join(" ")}
+                >
+                  <span className="font-medium">{p.display_name ?? p.principal_id}</span>
+                  {p.email && <span className="text-[var(--text-muted)]">{p.email}</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Tenant select */}
+          <div>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1.5">
+              Tenant (contexto)
+            </label>
+            <select
+              value={selectedTenantId}
+              onChange={(e) => setSelectedTenantId(e.target.value)}
+              className="w-full text-xs px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] outline-none focus:border-[var(--brand)]"
+            >
+              <option value="">Selecionar tenant…</option>
+              {tenants.map((t) => (
+                <option key={t.tenant_id} value={t.tenant_id}>
+                  {t.display_name ?? t.tenant_id}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {mutStart.isError && (
+            <p className="text-xs text-red-500">
+              {String(mutStart.error)}
+            </p>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex justify-end gap-2 px-5 py-4 border-t border-[var(--border)]">
+          <button
+            onClick={onClose}
+            className="px-3 py-1.5 text-xs rounded-md border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={() => mutStart.mutate()}
+            disabled={!canSubmit}
+            className="px-3 py-1.5 text-xs rounded-md text-white font-medium disabled:opacity-50 cursor-pointer"
+            style={{ background: "var(--brand, #0f766e)" }}
+          >
+            {mutStart.isPending ? "Entrando…" : "Visualizar"}
+          </button>
+        </div>
       </div>
     </div>
   );

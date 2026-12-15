@@ -711,6 +711,30 @@ async def api_session(request: Request) -> JSONResponse:
         # platform_admin permission for the shell's nav gate
         if is_platform_admin and "platform_admin" not in permissions:
             permissions = sorted([*permissions, "platform_admin"])
+
+        # Build impersonation context when active
+        imp_principal_id = session.get("impersonation_principal_id")
+        imp_tenant_id = session.get("impersonation_tenant_id")
+        impersonation = None
+        if imp_principal_id and imp_tenant_id:
+            async with db_connection() as conn:
+                cur = await conn.execute(
+                    "SELECT display_name FROM g1.principals"
+                    " WHERE principal_id = %s",
+                    (imp_principal_id,))
+                imp_row = await cur.fetchone()
+                cur2 = await conn.execute(
+                    "SELECT display_name FROM g1.tenants"
+                    " WHERE tenant_id = %s",
+                    (imp_tenant_id,))
+                imp_tenant_row = await cur2.fetchone()
+            impersonation = {
+                "principal_id": imp_principal_id,
+                "display_name": imp_row[0] if imp_row else imp_principal_id,
+                "tenant_id": imp_tenant_id,
+                "tenant_name": imp_tenant_row[0] if imp_tenant_row else imp_tenant_id,
+            }
+
         return JSONResponse(
             {
                 "state": "ready",
@@ -727,6 +751,7 @@ async def api_session(request: Request) -> JSONResponse:
                 "email": email,
                 "principal_kind": principal_kind,
                 "is_platform_admin": is_platform_admin,
+                "impersonation": impersonation,
             }
         )
 
@@ -918,39 +943,60 @@ async def proxy_to_api(request: Request, path: str) -> Response:
     digest = session["handle_digest"]
     tenant = session["bound_tenant_id"]
     corr = telemetry.extract_correlation_id(request.headers)
+    actor_principal_id = session["principal_id"]
 
-    # Re-check membership on every proxied request.  Session bind is
-    # done once at POST /api/tenant/select, but membership can be
-    # revoked after that point.  Without this guard a principal whose
-    # membership was revoked would continue reaching data endpoints
-    # until their session cookie expired.  The cache reduces DB pressure
-    # while bounding the revocation grace period to _MEMBERSHIP_CACHE_TTL.
-    if tenant:
-        membership = await _check_membership_cached(
-            session["principal_id"], tenant)
-        if membership is None:
-            asyncio.create_task(_fire_auth_audit(
-                tenant, action="auth.membership_revoked",
-                actor_kind="system", actor_id=None,
-                subject_type="principal", subject_id=session["principal_id"],
-                detail={"tenant_id": tenant, "path": path}))
-            return JSONResponse({"state": "forbidden",
-                                 "reason": "membership_revoked"},
-                                status_code=status.HTTP_403_FORBIDDEN)
+    # Impersonation: platform admins can view-as any principal/tenant.
+    # When active, substitute IDs in signed headers and enforce read-only.
+    imp_principal = session.get("impersonation_principal_id")
+    imp_tenant = session.get("impersonation_tenant_id")
+    if imp_principal and imp_tenant:
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            return JSONResponse(
+                {"state": "forbidden", "reason": "impersonation_read_only"},
+                status_code=status.HTTP_403_FORBIDDEN,
+            )
+        effective_principal = imp_principal
+        effective_tenant = imp_tenant
+    else:
+        effective_principal = actor_principal_id
+        effective_tenant = tenant
+
+        # Re-check membership on every proxied request.  Session bind is
+        # done once at POST /api/tenant/select, but membership can be
+        # revoked after that point.  Without this guard a principal whose
+        # membership was revoked would continue reaching data endpoints
+        # until their session cookie expired.  The cache reduces DB pressure
+        # while bounding the revocation grace period to _MEMBERSHIP_CACHE_TTL.
+        if effective_tenant:
+            membership = await _check_membership_cached(
+                actor_principal_id, effective_tenant)
+            if membership is None:
+                asyncio.create_task(_fire_auth_audit(
+                    effective_tenant, action="auth.membership_revoked",
+                    actor_kind="system", actor_id=None,
+                    subject_type="principal", subject_id=actor_principal_id,
+                    detail={"tenant_id": effective_tenant, "path": path}))
+                return JSONResponse({"state": "forbidden",
+                                     "reason": "membership_revoked"},
+                                    status_code=status.HTTP_403_FORBIDDEN)
+
     signature = _sign_internal_context(
-        session["principal_id"], tenant, digest, ts, corr
+        effective_principal, effective_tenant, digest, ts, corr
     )
 
     url = f"{settings.api_internal_url}/api/v1/{path}"
     headers = {
-        "X-JLMirror-Principal-Id": session["principal_id"],
+        "X-JLMirror-Principal-Id": effective_principal,
         "X-JLMirror-Session-Digest": digest,
         "X-JLMirror-Session-Generation": session["session_generation"],
-        "X-JLMirror-Tenant-Id": tenant or "",
+        "X-JLMirror-Tenant-Id": effective_tenant or "",
         "X-JLMirror-Context-Ts": str(ts),
         "X-JLMirror-Correlation-Id": corr,
         "X-JLMirror-Context-Sig": signature,
     }
+    if imp_principal:
+        # Carry actor identity so the API can include it in audit rows.
+        headers["X-JLMirror-Actor-Id"] = actor_principal_id
 
     # SSE streaming proxy — httpx non-streaming would buffer indefinitely.
     if request.headers.get("accept") == "text/event-stream" or path == "noc/stream":
@@ -1015,6 +1061,122 @@ async def _require_admin(request: Request) -> dict:
             if not is_platform:
                 raise HTTPException(status.HTTP_403_FORBIDDEN, "admin required")
     return session
+
+
+async def _require_platform_admin(request: Request) -> dict:
+    """Resolve session and assert platform_admin kind (not just tenant admin)."""
+    session = await _resolve_session(request)
+    if session is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "unauthenticated")
+    async with db_connection() as conn:
+        is_platform = await access.principal_is_platform_admin(
+            conn, session["principal_id"])
+    if not is_platform:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "platform admin required")
+    return session
+
+
+@app.post("/api/admin/impersonate")
+async def admin_impersonate(request: Request) -> JSONResponse:
+    """Start a view-as session for a platform admin.
+
+    The calling platform admin's session context headers will be substituted
+    with the target principal + tenant on every subsequent proxied API request,
+    enforcing read-only (GET/HEAD only) for the duration.
+    """
+    session = await _require_platform_admin(request)
+    body = await request.json()
+    target_principal_id = body.get("principal_id", "").strip()
+    target_tenant_id = body.get("tenant_id", "").strip()
+    if not target_principal_id or not target_tenant_id:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            "principal_id and tenant_id are required")
+
+    async with db_connection() as conn:
+        # Verify target principal exists and is active
+        cur = await conn.execute(
+            "SELECT display_name FROM g1.principals"
+            " WHERE principal_id = %s AND active = TRUE",
+            (target_principal_id,))
+        row = await cur.fetchone()
+        if row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND,
+                                "target principal not found")
+        target_display_name = row[0]
+
+        # Verify target tenant exists
+        cur = await conn.execute(
+            "SELECT display_name FROM g1.tenants"
+            " WHERE tenant_id = %s AND state = 'active'",
+            (target_tenant_id,))
+        tenant_row = await cur.fetchone()
+        if tenant_row is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND,
+                                "target tenant not found or inactive")
+        target_tenant_name = tenant_row[0]
+
+    async with db_connection() as conn:
+        store = sessions.BrowserSessionStore(conn)
+        ok = await store.set_impersonation(
+            session["handle_digest"],
+            target_principal_id,
+            target_tenant_id,
+        )
+    if not ok:
+        raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR,
+                            "failed to set impersonation")
+
+    asyncio.create_task(_fire_auth_audit(
+        target_tenant_id,
+        action="platform.impersonation_start",
+        actor_kind="principal",
+        actor_id=session["principal_id"],
+        subject_type="principal",
+        subject_id=target_principal_id,
+        detail={
+            "impersonated_principal": target_principal_id,
+            "impersonated_principal_name": target_display_name,
+            "impersonated_tenant": target_tenant_id,
+            "impersonated_tenant_name": target_tenant_name,
+        },
+    ))
+    return JSONResponse({
+        "state": "ok",
+        "impersonation": {
+            "principal_id": target_principal_id,
+            "display_name": target_display_name,
+            "tenant_id": target_tenant_id,
+            "tenant_name": target_tenant_name,
+        },
+    })
+
+
+@app.delete("/api/admin/impersonate")
+async def admin_impersonate_end(request: Request) -> JSONResponse:
+    """End an active impersonation session."""
+    session = await _require_platform_admin(request)
+
+    imp_principal = session.get("impersonation_principal_id")
+    imp_tenant = session.get("impersonation_tenant_id")
+
+    async with db_connection() as conn:
+        store = sessions.BrowserSessionStore(conn)
+        await store.clear_impersonation(session["handle_digest"])
+
+    if imp_principal and imp_tenant:
+        asyncio.create_task(_fire_auth_audit(
+            imp_tenant,
+            action="platform.impersonation_end",
+            actor_kind="principal",
+            actor_id=session["principal_id"],
+            subject_type="principal",
+            subject_id=imp_principal,
+            detail={
+                "impersonated_principal": imp_principal,
+                "impersonated_tenant": imp_tenant,
+            },
+        ))
+    return JSONResponse({"state": "ok"})
 
 
 @app.get("/api/admin/users")
