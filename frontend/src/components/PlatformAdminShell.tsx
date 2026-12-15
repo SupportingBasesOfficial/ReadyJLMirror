@@ -241,6 +241,7 @@ interface _ViewAsModalProps {
 function _ViewAsModal({ onClose }: _ViewAsModalProps) {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedPrincipalId, setSelectedPrincipalId] = useState("");
   const [selectedTenantId, setSelectedTenantId] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -252,27 +253,33 @@ function _ViewAsModal({ onClose }: _ViewAsModalProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  // Load principals list from platform API
+  // Debounce search input 300ms before firing API call
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // Server-side search: only fires when user typed something (or on open with empty = no call)
   const { data: principalsData, isLoading: loadingPrincipals } = useQuery({
-    queryKey: ["platform-principals"],
-    queryFn: () => api.get<Array<{ principal_id: string; display_name?: string; email?: string; kind: string }>>("/api/v1/platform/principals"),
-    staleTime: 30_000,
+    queryKey: ["platform-principals-search", debouncedSearch],
+    queryFn: () => {
+      const params = new URLSearchParams({ limit: "30" });
+      if (debouncedSearch.trim()) params.set("q", debouncedSearch.trim());
+      return api.get<Array<{ principal_id: string; display_name?: string; email?: string; kind: string }>>(
+        `/api/v1/platform/principals?${params}`
+      );
+    },
+    staleTime: 15_000,
+    enabled: true,
   });
 
-  const principals = principalsData ?? [];
-  const filtered = search.trim()
-    ? principals.filter((p) =>
-        (p.display_name ?? "").toLowerCase().includes(search.toLowerCase()) ||
-        (p.email ?? "").toLowerCase().includes(search.toLowerCase()) ||
-        p.principal_id.toLowerCase().includes(search.toLowerCase())
-      )
-    : principals;
+  const filtered = principalsData ?? [];
 
-  // Load tenants list from platform teia
+  // Load tenants list (lightweight endpoint, no member/source counts)
   const { data: tenantsData } = useQuery({
-    queryKey: ["platform-teia"],
-    queryFn: () => api.get<Array<{ tenant_id: string; display_name?: string }>>("/api/v1/platform/teia"),
-    staleTime: 30_000,
+    queryKey: ["platform-tenants-list"],
+    queryFn: () => api.get<Array<{ tenant_id: string; display_name?: string; state: string }>>("/api/v1/platform/tenants"),
+    staleTime: 60_000,
   });
   const tenants = tenantsData ?? [];
 
@@ -325,7 +332,7 @@ function _ViewAsModal({ onClose }: _ViewAsModalProps) {
               type="text"
               placeholder="Buscar por nome ou e-mail…"
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setSelectedPrincipalId(""); }}
+              onChange={(e) => { setSearch(e.target.value); if (e.target.value !== search) setSelectedPrincipalId(""); }}
               className="w-full text-xs px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text)] outline-none focus:border-[var(--brand)]"
             />
             <div
@@ -338,7 +345,7 @@ function _ViewAsModal({ onClose }: _ViewAsModalProps) {
               {!loadingPrincipals && filtered.length === 0 && (
                 <div className="px-3 py-2 text-xs text-[var(--text-muted)]">Nenhum resultado</div>
               )}
-              {filtered.slice(0, 30).map((p) => (
+              {filtered.map((p) => (
                 <button
                   key={p.principal_id}
                   onClick={() => { setSelectedPrincipalId(p.principal_id); setSearch(p.display_name ?? p.email ?? p.principal_id); }}

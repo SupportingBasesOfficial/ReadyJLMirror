@@ -863,16 +863,30 @@ async def platform_health(request: Request) -> dict:
 
 @router.get("/principals")
 async def list_principals(
-    request: Request, tenant_id: str | None = None
+    request: Request,
+    tenant_id: str | None = None,
+    q: str | None = None,
+    limit: int = 500,
 ) -> list[dict]:
-    """All principals with tenant memberships, enriched with Keycloak profile."""
+    """All principals with tenant memberships, enriched with Keycloak profile.
+
+    Pass ?q=<search> to filter by display_name, email or principal_id (server-side,
+    case-insensitive). Pass ?limit=20 for a lightweight autocomplete query.
+    """
     await _require_platform_admin(request)
     clauses: list[str] = []
     params: list = []
     if tenant_id:
         clauses.append("tm.tenant_id = %s")
         params.append(tenant_id)
+    if q:
+        clauses.append(
+            "(p.display_name ILIKE %s OR p.email ILIKE %s OR p.principal_id ILIKE %s)"
+        )
+        like = f"%{q}%"
+        params.extend([like, like, like])
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    effective_limit = max(1, min(limit, 500))
     async with db_connection() as conn:
         cur = await conn.execute(
             f"""
@@ -881,7 +895,7 @@ async def list_principals(
               FROM g1.principals p
               LEFT JOIN g1.tenant_memberships tm ON tm.principal_id = p.principal_id
             {where}
-             ORDER BY p.created_at DESC LIMIT 500
+             ORDER BY p.created_at DESC LIMIT {effective_limit}
             """, tuple(params))
         rows = await cur.fetchall()
 
