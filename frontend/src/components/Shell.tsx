@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useLocation, useNavigate, Navigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "@/hooks/useSession";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -335,7 +335,12 @@ export function Shell() {
   }
 
   if (s.state === "unauthenticated") {
-    return <Navigate to="/auth/login" replace />;
+    // Hard redirect para o BFF iniciar o fluxo OIDC com o Keycloak.
+    // <Navigate> do React Router faz navegação SPA (History API) que não
+    // dispara um GET ao servidor — o BFF nunca vê a requisição e o fluxo
+    // nunca começa, resultando em tela preta em loop.
+    window.location.replace("/auth/login");
+    return <FullPageSpinner />;
   }
 
   if (s.state === "forbidden") {
