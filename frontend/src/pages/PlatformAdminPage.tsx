@@ -95,7 +95,8 @@ function fmt(iso: string | null): string {
   return new Date(iso).toLocaleDateString(i18n.language, { dateStyle: "short" });
 }
 
-function truncate(id: string, len = 8): string {
+function truncate(id: string | null | undefined, len = 8): string {
+  if (!id) return "—";
   return id.length > len ? id.slice(0, len) + "…" : id;
 }
 
