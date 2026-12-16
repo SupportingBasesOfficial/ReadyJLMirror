@@ -390,6 +390,7 @@ async def lgpd_request_deletion(body: LGPDDeletionBody, request: Request) -> dic
             (principal_id,),
         )
         row = await ins.fetchone()
+        await conn.commit()
 
     return {
         "ok": True,
