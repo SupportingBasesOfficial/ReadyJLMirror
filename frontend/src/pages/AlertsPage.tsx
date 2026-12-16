@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useSearchParams } from "react-router-dom";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { useColumnOrder } from "@/components/ui/use-column-order";
@@ -63,11 +64,6 @@ function alertTitle(a: RawAlert): string {
   if (ev?.problem_id) return ev.problem_id;
   if (ev?.health_classes?.length) return ev.health_classes.join(", ");
   return a.monitoring_resource_id || a.source_kind;
-}
-
-function fmtTs(iso?: string) {
-  if (!iso) return "";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
 }
 
 function fmtSnoozeExpiry(iso: string): string {
@@ -160,6 +156,7 @@ function loadAlertFilter(tenantId: string): "active" | "all" {
 
 export function AlertsPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const canOperate = useCanOperate();
   const [searchParams] = useSearchParams();
   const highlight = searchParams.get("highlight");
@@ -416,7 +413,7 @@ export function AlertsPage({ tenantId }: { tenantId: string }) {
                     );
                     case "opened": return (
                       <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {fmtTs(a.opened_at)}
+                        {fmt.dt(a.opened_at)}
                       </td>
                     );
                   }

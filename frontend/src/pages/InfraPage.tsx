@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
@@ -61,6 +62,7 @@ function daysUntil(iso: string | null, tFn?: (k: string) => string): string {
 
 function CertsTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [domain, setDomain] = useState("");
@@ -190,14 +192,14 @@ function CertsTab({ tenantId }: { tenantId: string }) {
                   <td style={{ padding: "5px 8px", color: "var(--text-muted)" }}>{c.port}</td>
                   <td style={{ padding: "5px 8px" }}><StateBadge state={c.state} /></td>
                   <td style={{ padding: "5px 8px", color: "var(--text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                    {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : "—"}
+                    {c.expires_at ? fmt.d(c.expires_at) : "—"}
                   </td>
                   <td style={{ padding: "5px 8px", fontVariantNumeric: "tabular-nums", color: c.state === "critical" ? "var(--red)" : c.state === "warning" ? "#f59e0b" : "var(--text)" }}>
                     {daysUntil(c.expires_at, t)}
                   </td>
                   <td style={{ padding: "5px 8px", color: "var(--text-muted)", maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.issuer ?? "—"}</td>
                   <td style={{ padding: "5px 8px", color: "var(--text-muted)" }}>
-                    {c.last_checked_at ? new Date(c.last_checked_at).toLocaleString() : t("infra.pending")}
+                    {c.last_checked_at ? fmt.dt(c.last_checked_at) : t("infra.pending")}
                   </td>
                   <td style={{ padding: "5px 8px" }}>
                     <div style={{ display: "flex", gap: 8 }}>

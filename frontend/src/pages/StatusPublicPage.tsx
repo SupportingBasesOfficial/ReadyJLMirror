@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { CheckCircle, AlertTriangle, AlertOctagon, HelpCircle, RefreshCw } from "lucide-react";
 
 interface ComponentItem {
@@ -101,6 +102,7 @@ function alertsStatus(d: StatusData): keyof typeof STATUS_CONFIG {
 }
 
 export function StatusPublicPage() {
+  const fmt = useFmt();
   const { slug } = useParams<{ slug: string }>();
 
   const { data, isLoading, isError, error, refetch, isFetching } = useQuery<StatusData>({
@@ -110,10 +112,7 @@ export function StatusPublicPage() {
     refetchInterval: 60_000,
   });
 
-  const now = new Date().toLocaleString("pt-BR", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
+  const now = fmt.dt(new Date());
 
   const cfg = data ? STATUS_CONFIG[data.status] ?? STATUS_CONFIG.unknown : null;
 

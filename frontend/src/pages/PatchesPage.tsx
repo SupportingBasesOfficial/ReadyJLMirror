@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { PackageCheck, AlertTriangle, CheckCircle, Server, RefreshCw, Zap, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 
@@ -114,6 +115,7 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
 }
 
 export function PatchesPage({ tenantId }: Props) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"patches" | "scans" | "jobs">("patches");
   const [filterSev, setFilterSev] = useState("");
@@ -183,7 +185,6 @@ export function PatchesPage({ tenantId }: Props) {
     { id: "jobs", label: "Jobs" },
   ] as const;
 
-  const fmtDate = (d: string | null) => d ? new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
 
   return (
     <div className="space-y-5">

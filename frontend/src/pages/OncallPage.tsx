@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/card";
@@ -55,14 +56,6 @@ function addDays(date: Date, n: number): Date {
   return d;
 }
 
-function fmtDay(d: Date): string {
-  return d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" });
-}
-
-function fmtTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-}
-
 function personLabel(shift: Shift): string {
   return shift.display_name || shift.principal_id;
 }
@@ -84,6 +77,7 @@ function WeekCalendar({
   members: Member[];
   weekStart: Date;
 }) {
+  const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [addingDay, setAddingDay] = useState<string | null>(null); // ISO date string
@@ -166,7 +160,7 @@ function WeekCalendar({
                     : "text-[var(--text-muted)]"
                 }`}
               >
-                {fmtDay(day)}
+                {day.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: fmt.tz })}
               </div>
 
               <div className="space-y-1 min-h-[80px]">
@@ -177,11 +171,11 @@ function WeekCalendar({
                       key={s.shift_id}
                       className="rounded px-1 py-0.5 text-[10px] leading-tight text-white cursor-default group relative"
                       style={{ backgroundColor: color }}
-                      title={`${personLabel(s)} — ${fmtTime(s.starts_at)} → ${fmtTime(s.ends_at)}`}
+                      title={`${personLabel(s)} — ${new Date(s.starts_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: fmt.tz })} → ${new Date(s.ends_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: fmt.tz })}`}
                     >
                       <div className="font-medium truncate">{personLabel(s)}</div>
                       <div className="opacity-80">
-                        {fmtTime(s.starts_at)}–{fmtTime(s.ends_at)}
+                        {new Date(s.starts_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: fmt.tz })}–{new Date(s.ends_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", timeZone: fmt.tz })}
                       </div>
                       {canOperate && (
                         <button
@@ -298,6 +292,7 @@ function AddShiftInline({
 // ---------------------------------------------------------------------------
 
 export function OncallPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const canOperate = useCanOperate();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -493,9 +488,9 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
                   ← Semana anterior
                 </button>
                 <div className="text-xs font-medium text-[var(--text)]">
-                  {weekStart.toLocaleDateString("pt-BR", { day: "numeric", month: "long" })}
+                  {weekStart.toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: fmt.tz })}
                   {" — "}
-                  {addDays(weekStart, 6).toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" })}
+                  {addDays(weekStart, 6).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: fmt.tz })}
                   {weekOffset === 0 && (
                     <span className="ml-2 text-[10px] text-[var(--brand)]">esta semana</span>
                   )}

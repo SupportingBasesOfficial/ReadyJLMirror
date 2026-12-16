@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
 import { Card } from "@/components/ui/card";
@@ -38,9 +39,6 @@ function channelVariant(cls: string): "info" | "success" | "muted" {
   return "muted";
 }
 
-function fmtTs(iso: string) {
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
 
 function AddDestinationForm({
   tenantId,
@@ -187,12 +185,8 @@ function stateVariant(s: string | null): "success" | "danger" | "warning" | "mut
   return "muted";
 }
 
-function fmtTs2(iso?: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString("pt-BR"); } catch { return iso; }
-}
-
 function DeliveryRow({ intent, tenantId }: { intent: NotificationIntent; tenantId: string }) {
+  const fmt = useFmt();
   const [open, setOpen] = useState(false);
 
   const detailQ = useQuery({
@@ -226,7 +220,7 @@ function DeliveryRow({ intent, tenantId }: { intent: NotificationIntent; tenantI
           {intent.destination_ref}
         </td>
         <td className="px-2 py-2.5 text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-          {fmtTs2(intent.created_at)}
+          {fmt.dt(intent.created_at)}
         </td>
         <td className="px-2 py-2.5 text-center text-[11px]">
           {intent.attempt_count ?? 0}
@@ -255,7 +249,7 @@ function DeliveryRow({ intent, tenantId }: { intent: NotificationIntent; tenantI
                             {a.outcome}
                           </Badge>
                           {a.failure_class && <span className="text-[var(--red)] text-[10px]">{a.failure_class}</span>}
-                          <span className="text-[var(--text-muted)]">{fmtTs2(a.started_at)}</span>
+                          <span className="text-[var(--text-muted)]">{fmt.dt(a.started_at)}</span>
                         </div>
                       ))}
                     </div>
@@ -268,7 +262,7 @@ function DeliveryRow({ intent, tenantId }: { intent: NotificationIntent; tenantI
                       {(detailQ.data?.evidence ?? []).map(ev => (
                         <div key={ev.notification_evidence_id} className="text-[11px] flex gap-3">
                           <Badge variant={ev.normalized_state === "delivered" ? "success" : "muted"}>{ev.normalized_state}</Badge>
-                          <span className="text-[var(--text-muted)]">{fmtTs2(ev.observed_at)}</span>
+                          <span className="text-[var(--text-muted)]">{fmt.dt(ev.observed_at)}</span>
                         </div>
                       ))}
                     </div>
@@ -335,6 +329,7 @@ function DeliveryLog({ tenantId }: { tenantId: string }) {
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export function NotificationChannelsPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const canOperate = useCanOperate();
   const qc = useQueryClient();
@@ -475,7 +470,7 @@ export function NotificationChannelsPage({ tenantId }: { tenantId: string }) {
                       {d.destination_ref}
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(d.created_at)}
+                      {fmt.dt(d.created_at)}
                     </td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-3">

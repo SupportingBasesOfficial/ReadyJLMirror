@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -18,16 +19,6 @@ interface ApiKey {
   created_at: string;
   expires_at: string | null;
   last_used_at: string | null;
-}
-
-function fmtTs(iso?: string | null) {
-  if (!iso) return "never";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
-function fmtDate(iso?: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString(); } catch { return iso; }
 }
 
 function NewKeyModal({
@@ -170,6 +161,7 @@ function CreateKeyForm({
 
 export function ApiKeysPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [pendingRawKey, setPendingRawKey] = useState<string | null>(null);
   const [locallyRemoved, setLocallyRemoved] = useState<Set<string>>(new Set());
   const qc = useQueryClient();
@@ -263,10 +255,10 @@ export function ApiKeysPage({ tenantId }: { tenantId: string }) {
                         </div>
                       </td>
                       <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {fmtTs(k.last_used_at)}
+                        {k.last_used_at ? fmt.dt(k.last_used_at) : "never"}
                       </td>
                       <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {fmtDate(k.created_at)}
+                        {k.created_at ? fmt.d(k.created_at) : "—"}
                       </td>
                       <td className="px-4 py-2.5">
                         <Badge variant={k.state === "active" ? "success" : "muted"}>

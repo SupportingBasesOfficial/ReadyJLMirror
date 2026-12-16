@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   AreaChart, Area,
   XAxis, YAxis, Tooltip,
@@ -142,19 +143,6 @@ const RX_NET_OUT = /interface.*(out|sent|tx).*bit|bit.*(sent|out)\b|interface.*b
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString("pt-BR"); } catch { return iso; }
-}
-
-function fmtTsShort(iso?: string) {
-  if (!iso) return "—";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-  } catch { return iso; }
-}
 
 function cleanUnit(unit?: string): string | undefined {
   return unit?.startsWith("!") ? unit.slice(1) : unit;
@@ -423,6 +411,7 @@ function ChartTooltip({ active, payload, label, unit, formatter }: {
   unit?: string;
   formatter?: (v: number, key?: string) => string;
 }) {
+  const fmt = useFmt();
   if (!active || !payload?.length) return null;
   return (
     <div style={{
@@ -434,7 +423,7 @@ function ChartTooltip({ active, payload, label, unit, formatter }: {
       boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
     }}>
       <p style={{ color: "var(--text-muted)", marginBottom: 6 }}>
-        {label ? new Date(Number(label)).toLocaleString("pt-BR") : ""}
+        {label ? fmt.dt(new Date(Number(label)).toISOString()) : ""}
       </p>
       {payload.map((item, i) => (
         <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 2 }}>
@@ -833,6 +822,7 @@ function MetricCard({
   windowFrom?: number;
   windowTill?: number;
 }) {
+  const fmt = useFmt();
   const displayValue = fmtMetricValue(metric.value, metric.unit);
   const numeric = isNumeric(metric);
   const sparkColor = ACCENT.default;
@@ -893,7 +883,7 @@ function MetricCard({
       </div>
       {metric.observed_at && (
         <div className="text-[10px] text-[var(--text-muted)] mt-1.5 font-mono">
-          {fmtTsShort(metric.observed_at)}
+          {fmt.dt(metric.observed_at)}
         </div>
       )}
       {!expanded && numeric && (
@@ -1075,6 +1065,7 @@ export function DeviceDetail({
   resourceId: string;
   onBack: () => void;
 }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [period, setPeriod]             = useState<PeriodKey>("24h");
   const [customRange, setCustomRange]   = useState<CustomRange | undefined>();
@@ -1308,7 +1299,7 @@ export function DeviceDetail({
           <div className="flex items-center gap-2 flex-shrink-0">
             {lastRefreshed && (
               <span className="text-[10px] text-[var(--text-muted)] font-mono hidden sm:block">
-                {fmtTsShort(lastRefreshed.toISOString())}
+                {fmt.dt(lastRefreshed.toISOString())}
               </span>
             )}
             <button
@@ -1498,7 +1489,7 @@ export function DeviceDetail({
                   <KV label="Asset tag"      value={inv?.asset_tag} />
                   <KV label="MAC primário"   value={inv?.mac_primary} />
                   <KV label="MAC secundário" value={inv?.mac_secondary} />
-                  <KV label="Último visto"   value={fmtTs(r.last_observed_at)} />
+                  <KV label="Último visto"   value={fmt.dt(r.last_observed_at)} />
                 </dl>
               </Card>
 
@@ -1752,7 +1743,7 @@ export function DeviceDetail({
                         <div className="min-w-0">
                           <p className="text-xs text-[var(--text)] leading-snug">{p.summary ?? "—"}</p>
                           <p className="text-[10px] text-[var(--text-muted)] mt-1 font-mono">
-                            Aberto {fmtTs(p.opened_at)}
+                            Aberto {fmt.dt(p.opened_at)}
                           </p>
                         </div>
                       </div>

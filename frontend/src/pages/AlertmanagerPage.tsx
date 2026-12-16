@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ function EventsPanel({
   tenantId: string;
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const { data: events = [], isLoading } = useQuery<AlertEvent[]>({
     queryKey: ["amgr-events", source.source_id],
     queryFn: () =>
@@ -168,7 +170,7 @@ function EventsPanel({
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >
-                    {new Date(e.received_at).toLocaleString()}
+                    {fmt.dt(e.received_at)}
                   </td>
                 </tr>
               ))}

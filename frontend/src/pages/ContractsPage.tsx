@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import {
@@ -78,6 +79,7 @@ function HoursGauge({ used, contracted }: { used: number; contracted: number | n
 type TabType = "details" | "hours" | "closures";
 
 function ContractDetail({ contractId, tenantId, canOperate }: { contractId: string; tenantId: string; canOperate: boolean }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabType>("hours");
   const [hourForm, setHourForm] = useState({ description: "", hours: "", date: "" });
@@ -175,7 +177,7 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
                 <div key={e.entry_id} className="flex items-center gap-2 text-xs py-1 border-b border-gray-100 dark:border-gray-700 last:border-0">
                   <span className="flex-1 text-gray-700 dark:text-gray-300 truncate">{e.description}</span>
                   <span className="font-mono text-teal-700 dark:text-teal-400 font-medium">{e.hours}h</span>
-                  <span className="text-gray-400">{new Date(e.entry_date).toLocaleDateString("pt-BR")}</span>
+                  <span className="text-gray-400">{fmt.d(e.entry_date)}</span>
                   {canOperate && (
                     <button onClick={() => { if (confirm("Excluir lançamento?")) deleteHourMut.mutate(e.entry_id); }}
                       className="text-gray-300 hover:text-red-500">
@@ -216,7 +218,7 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
               (closuresQ.data ?? []).map(c => (
                 <div key={c.closure_id} className="flex items-center gap-3 text-xs py-1.5 border-b border-gray-100 dark:border-gray-700 last:border-0">
                   <span className="text-gray-600 dark:text-gray-300 w-32 flex-shrink-0">
-                    {new Date(c.period_start).toLocaleDateString("pt-BR")} – {new Date(c.period_end).toLocaleDateString("pt-BR")}
+                    {fmt.d(c.period_start)} – {fmt.d(c.period_end)}
                   </span>
                   <span className="font-mono text-teal-700 dark:text-teal-400">{c.used_hours.toFixed(1)}h</span>
                   {c.total_amount != null && (
@@ -348,6 +350,7 @@ function ContractModal({
 }
 
 export function ContractsPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
 
@@ -449,8 +452,8 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
                   <div className="flex items-center gap-4">
                     <HoursGauge used={c.used_hours_total} contracted={c.monthly_hours} />
                     <span className="text-xs text-gray-400 flex-shrink-0">
-                      {new Date(c.start_date).toLocaleDateString("pt-BR")}
-                      {c.end_date ? ` → ${new Date(c.end_date).toLocaleDateString("pt-BR")}` : " (aberto)"}
+                      {fmt.d(c.start_date)}
+                      {c.end_date ? ` → ${fmt.d(c.end_date)}` : " (aberto)"}
                     </span>
                   </div>
                 </div>

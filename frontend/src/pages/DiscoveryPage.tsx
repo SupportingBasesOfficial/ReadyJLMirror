@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   Radar, Plus, Play, RefreshCw, CheckCircle, XCircle,
   Clock, Edit2, Trash2, ChevronDown, ChevronRight,
@@ -234,6 +235,7 @@ function SessionModal({ session, onClose, tenantId }: { session?: DiscoverySessi
 // Session detail (results + logs)
 // ---------------------------------------------------------------------------
 function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [panel, setPanel] = useState<PanelView>("results");
   const [search, setSearch] = useState("");
@@ -344,7 +346,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
                     </td>
                     <td className="px-3 py-1.5 text-gray-500">{r.ping_rtt_ms != null ? `${r.ping_rtt_ms.toFixed(1)}ms` : "—"}</td>
                     <td className="px-3 py-1.5 text-gray-500">{r.open_ports.length > 0 ? r.open_ports.slice(0, 5).join(", ") : "—"}</td>
-                    <td className="px-3 py-1.5 text-gray-400">{new Date(r.last_seen_at).toLocaleString("pt-BR")}</td>
+                    <td className="px-3 py-1.5 text-gray-400">{fmt.dt(r.last_seen_at)}</td>
                     <td className="px-3 py-1.5">
                       {!r.imported_to_inventory && (
                         <button onClick={() => markImport.mutate(r.result_id)} title="Marcar como importado"
@@ -377,7 +379,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
               {logs.map(l => (
                 <tr key={l.log_id} className="border-t border-gray-100 dark:border-gray-700/50">
                   <td className="px-3 py-1.5"><StatusBadge status={l.status} /></td>
-                  <td className="px-3 py-1.5 text-gray-600 dark:text-gray-300">{new Date(l.started_at).toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-1.5 text-gray-600 dark:text-gray-300">{fmt.dt(l.started_at)}</td>
                   <td className="px-3 py-1.5 text-gray-500">{l.duration_s != null ? `${l.duration_s}s` : "—"}</td>
                   <td className="px-3 py-1.5 text-gray-500">{l.total_scanned ?? "—"}</td>
                   <td className="px-3 py-1.5 text-blue-500 font-medium">{l.new_devices ?? "—"}</td>
@@ -398,6 +400,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
 // Main page
 // ---------------------------------------------------------------------------
 export function DiscoveryPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ open: boolean; session?: DiscoverySession | null }>({ open: false });
@@ -487,7 +490,7 @@ export function DiscoveryPage({ tenantId }: { tenantId: string }) {
                     <StatusBadge status={s.status} />
                     {s.last_scan_at && (
                       <div className="text-xs text-gray-400 mt-0.5">
-                        {new Date(s.last_scan_at).toLocaleDateString("pt-BR")}
+                        {fmt.d(s.last_scan_at)}
                         {s.last_scan_duration_s != null ? ` · ${s.last_scan_duration_s}s` : ""}
                       </div>
                     )}

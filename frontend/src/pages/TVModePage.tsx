@@ -5,6 +5,7 @@
  * redirects here.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useSession } from "@/hooks/useSession";
 
@@ -90,10 +91,6 @@ function rfcStateLabel(state: string): string {
   return map[state] ?? state;
 }
 
-function fmtTime(iso?: string): string {
-  if (!iso) return "";
-  try { return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); } catch { return iso; }
-}
 
 function Clock() {
   const [time, setTime] = useState(() => new Date().toLocaleTimeString("pt-BR"));
@@ -125,6 +122,7 @@ const panelHeaderStyle: React.CSSProperties = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function TVModePage() {
+  const fmt = useFmt();
   const { data: session } = useSession();
   const [alerts, setAlerts] = useState<RawAlert[]>([]);
   const [sources, setSources] = useState<RawSource[]>([]);
@@ -271,7 +269,7 @@ export function TVModePage() {
                 {a.source_evidence_summary?.problem_id || a.monitoring_resource_id || a.alert_id?.slice(0, 8)}
               </span>
               <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                {fmtTime(a.opened_at)}
+                {fmt.dt(a.opened_at)}
               </span>
             </div>
           ))}
@@ -310,7 +308,7 @@ export function TVModePage() {
                 {i.title}
               </span>
               <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
-                {fmtTime(i.created_at)}
+                {fmt.dt(i.created_at)}
               </span>
             </div>
           ))}

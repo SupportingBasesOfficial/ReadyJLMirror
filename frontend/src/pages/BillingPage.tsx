@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
@@ -46,16 +47,6 @@ function fmtCents(cents: number, currency = "BRL") {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency }).format(cents / 100);
 }
 
-function fmtDate(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
-}
-
-function fmtPeriod(start?: string, end?: string) {
-  if (!start || !end) return "—";
-  return `${fmtDate(start)} – ${fmtDate(end)}`;
-}
-
 const METER_LABELS: Record<string, string> = {
   api_requests: "Requisições API",
   monitored_hosts: "Hosts monitorados",
@@ -70,6 +61,7 @@ const METER_LABELS: Record<string, string> = {
 function InvoiceDetail({
   invoice, canAdmin, onAction,
 }: { invoice: Invoice; canAdmin: boolean; onAction: () => void }) {
+  const fmt = useFmt();
   const paid = useMutation({
     mutationFn: () => api.post(`/api/v1/billing/invoices/${invoice.invoice_id}/mark-paid`, {}),
     onSuccess: onAction,
@@ -84,7 +76,7 @@ function InvoiceDetail({
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <p className="text-xs text-[var(--text-muted)]">{invoice.invoice_id}</p>
-          <p className="text-sm font-semibold mt-0.5">{fmtPeriod(invoice.period_start, invoice.period_end)}</p>
+          <p className="text-sm font-semibold mt-0.5">{invoice.period_start && invoice.period_end ? `${fmt.d(invoice.period_start)} – ${fmt.d(invoice.period_end)}` : "—"}</p>
         </div>
         {canAdmin && invoice.status === "open" && (
           <div className="flex gap-1.5">
@@ -110,11 +102,11 @@ function InvoiceDetail({
         <div><Badge variant={STATUS_COLORS[invoice.status]}>{STATUS_LABELS[invoice.status] ?? invoice.status}</Badge></div>
         <div className="text-[var(--text-muted)]">Vencimento</div>
         <div className={!invoice.due_at ? "" : new Date(invoice.due_at) < new Date() && invoice.status === "open" ? "text-red-400" : ""}>
-          {fmtDate(invoice.due_at)}
+          {fmt.d(invoice.due_at)}
         </div>
         {invoice.paid_at && <>
           <div className="text-[var(--text-muted)]">Pago em</div>
-          <div className="text-green-500">{fmtDate(invoice.paid_at)}</div>
+          <div className="text-green-500">{fmt.d(invoice.paid_at)}</div>
         </>}
       </div>
 
@@ -156,6 +148,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
   permissions?: string[];
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("");
@@ -221,7 +214,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                 <p className="text-xl font-bold text-[var(--text)] font-mono">
                   {fmtCents(summary.last_paid_invoice.amount_cents, summary.last_paid_invoice.currency)}
                 </p>
-                <p className="text-xs text-[var(--text-muted)]">{fmtDate(summary.last_paid_invoice.paid_at)}</p>
+                <p className="text-xs text-[var(--text-muted)]">{fmt.d(summary.last_paid_invoice.paid_at)}</p>
               </Card>
             )}
 
@@ -296,7 +289,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                     <Badge variant={STATUS_COLORS[inv.status]}>{STATUS_LABELS[inv.status] ?? inv.status}</Badge>
                   </div>
                   <p className="text-xs font-medium text-[var(--text)]">
-                    {fmtPeriod(inv.period_start, inv.period_end)}
+                    {inv.period_start && inv.period_end ? `${fmt.d(inv.period_start)} – ${fmt.d(inv.period_end)}` : "—"}
                   </p>
                   <div className="flex items-center gap-3 mt-1">
                     <span className="text-sm font-semibold font-mono text-[var(--text)]">
@@ -307,7 +300,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                         new Date(inv.due_at) < new Date() ? "text-red-400" : "text-[var(--text-muted)]"
                       }`}>
                         <Clock className="w-2.5 h-2.5" />
-                        Vence {fmtDate(inv.due_at)}
+                        Vence {fmt.d(inv.due_at)}
                       </span>
                     )}
                   </div>

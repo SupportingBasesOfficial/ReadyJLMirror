@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   ShieldCheck, Plus, Rocket, Trash2, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, RefreshCw, Edit2, ArrowUp, ArrowDown,
@@ -621,6 +622,7 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
 }
 
 export function FirewallPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ open: boolean; ruleset?: Ruleset | null }>({ open: false });
@@ -697,7 +699,7 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
                       <div className="flex flex-col items-end gap-0.5">
                         <StatusBadge status={rs.last_deployment.status} />
                         <span className="text-xs text-gray-400">
-                          {new Date(rs.last_deployment.created_at).toLocaleDateString("pt-BR")}
+                          {fmt.d(rs.last_deployment.created_at)}
                         </span>
                       </div>
                     ) : (

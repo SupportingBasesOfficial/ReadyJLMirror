@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   Container, Plus, RefreshCw, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, Edit2, Trash2, Search
@@ -101,6 +102,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: string }) {
+  const fmt = useFmt();
   const showNs = !["Node", "Namespace", "PersistentVolume"].includes(kind);
   if (resources.length === 0) {
     return <div className="p-4 text-xs text-gray-400 text-center">Nenhum {kind} no cache.</div>;
@@ -131,7 +133,7 @@ function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: st
               </td>
               <td className="px-3 py-1.5 text-gray-500">{r.ready || "—"}</td>
               <td className="px-3 py-1.5 text-gray-400">
-                {new Date(r.last_synced_at).toLocaleString("pt-BR")}
+                {fmt.dt(r.last_synced_at)}
               </td>
             </tr>
           ))}
@@ -142,6 +144,7 @@ function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: st
 }
 
 function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
+  const fmt = useFmt();
   if (logs.length === 0) {
     return <div className="p-4 text-xs text-gray-400 text-center">Nenhum sync realizado.</div>;
   }
@@ -162,7 +165,7 @@ function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
           <tr key={s.sync_id} className="border-t border-gray-100 dark:border-gray-700/50">
             <td className="px-3 py-1.5"><StatusBadge status={s.status} /></td>
             <td className="px-3 py-1.5 text-gray-600 dark:text-gray-300">
-              {new Date(s.created_at).toLocaleString("pt-BR")}
+              {fmt.dt(s.created_at)}
             </td>
             <td className="px-3 py-1.5 text-gray-500">{s.resource_count ?? "—"}</td>
             <td className="px-3 py-1.5 text-gray-500">{s.duration_s !== null ? `${s.duration_s}s` : "—"}</td>
@@ -365,6 +368,7 @@ function ClusterModal({
 }
 
 export function K8sPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ open: boolean; cluster?: Cluster | null }>({ open: false });
@@ -441,7 +445,7 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
                       <div className="flex flex-col items-end gap-0.5">
                         <StatusBadge status={cluster.last_sync.status} />
                         <span className="text-xs text-gray-400">
-                          {new Date(cluster.last_sync.created_at).toLocaleDateString("pt-BR")}
+                          {fmt.d(cluster.last_sync.created_at)}
                           {cluster.last_sync.resource_count != null ? ` · ${cluster.last_sync.resource_count} recursos` : ""}
                         </span>
                       </div>

@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -84,15 +85,6 @@ const OUTCOME_VARIANTS: Record<string, "muted" | "success" | "danger" | "warning
   failed: "danger",
 };
 
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
-function fmtDate(iso?: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString(); } catch { return String(iso); }
-}
 
 function fmtInterval(s: number) {
   if (s < 7200) return `every ${Math.round(s / 3600)}h`;
@@ -570,6 +562,7 @@ function ReportPreviewModal({
 }
 
 export function ReportsPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -792,7 +785,7 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                       <td className="px-4 py-2.5"><EmailList value={s.delivery_email} /></td>
                       <td className="px-4 py-2.5 text-[var(--text-muted)]">{fmtInterval(s.interval_secs)}</td>
                       <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {fmtTs(s.next_send_at)}
+                        {fmt.dt(s.next_send_at)}
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-3">
@@ -879,13 +872,13 @@ export function ReportsPage({ tenantId }: { tenantId: string }) {
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">{d.recipient}</td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap text-[10px]">
-                      {fmtDate(d.period_start)} → {d.period_end ? fmtDate(d.period_end) : "—"}
+                      {fmt.d(d.period_start)} → {d.period_end ? fmt.d(d.period_end) : "—"}
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">
                       {d.row_count ?? "—"}
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(d.delivered_at)}
+                      {fmt.dt(d.delivered_at)}
                     </td>
                   </tr>
                 ))}

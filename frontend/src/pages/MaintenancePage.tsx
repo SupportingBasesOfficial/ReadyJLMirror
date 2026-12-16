@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -19,13 +20,6 @@ interface MaintenanceWindow {
   created_by: string;
   created_at: string;
   active: boolean;
-}
-
-function fmtDT(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
 }
 
 function toLocalInput(iso: string): string {
@@ -286,6 +280,7 @@ function WindowCard({
   canOperate: boolean;
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   return (
     <Card>
       <div className="p-4 flex items-start justify-between gap-4">
@@ -297,7 +292,7 @@ function WindowCard({
             </Badge>
           </div>
           <p className="text-xs text-[var(--text-muted)]">
-            {fmtDT(w.starts_at)} → {fmtDT(w.ends_at)}
+            {fmt.dt(w.starts_at)} → {fmt.dt(w.ends_at)}
           </p>
           {w.source_ids ? (
             <p className="text-xs text-[var(--text-muted)] font-mono truncate">
@@ -307,7 +302,7 @@ function WindowCard({
             <p className="text-xs text-[var(--text-muted)]">{t("maintenance.allSources")}</p>
           )}
           <p className="text-xs text-[var(--text-muted)]">
-            {t("maintenance.createdBy")} {w.created_by} · {fmtDT(w.created_at)}
+            {t("maintenance.createdBy")} {w.created_by} · {fmt.dt(w.created_at)}
           </p>
         </div>
         {canOperate && (

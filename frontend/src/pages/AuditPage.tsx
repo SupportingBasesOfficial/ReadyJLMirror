@@ -2,6 +2,7 @@ import { useState, useEffect, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
+import { useFmt } from "@/hooks/usePreferences";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,13 +41,6 @@ const ACTOR_VARIANTS: Record<string, "success" | "warning" | "danger" | "muted">
   worker: "muted",
   delegated_principal: "success",
 };
-
-function fmt(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    dateStyle: "short",
-    timeStyle: "medium",
-  });
-}
 
 const PAGE_SIZE = 50;
 
@@ -92,6 +86,7 @@ const KNOWN_SUBJECT_TYPES = [
 
 export function AuditPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [filterAction, setFilterAction] = useState("");
   const [filterSubjectType, setFilterSubjectType] = useState("");
@@ -422,7 +417,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
                         cursor-pointer transition-colors"
                     >
                       <td className="px-3 py-2 font-mono text-[var(--text-muted)] whitespace-nowrap">
-                        {fmt(ev.occurred_at)}
+                        {fmt.dt(ev.occurred_at)}
                       </td>
                       <td className="px-3 py-2 font-mono text-[var(--brand)]">
                         {ev.action}

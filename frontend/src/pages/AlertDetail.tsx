@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -79,11 +80,6 @@ function sevVariant(cls?: unknown): "danger" | "warning" | "info" | "muted" {
   return "muted";
 }
 
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
 const KV = ({ label, value }: { label: string; value: React.ReactNode }) => (
   <div className="flex gap-3 py-1.5 border-b border-[var(--border)] last:border-0">
     <dt className="w-36 flex-shrink-0 text-xs text-[var(--text-muted)]">{label}</dt>
@@ -101,6 +97,7 @@ export function AlertDetail({
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const { toast } = useToast();
   const canOperate = useCanOperate();
   const navigate = useNavigate();
@@ -257,10 +254,10 @@ export function AlertDetail({
             <KV label={t("alertDetail.fieldPolicy")} value={`${a.policy_id} v${a.policy_version}`} />
             <KV label={t("alertDetail.fieldSource")} value={a.monitoring_source_id} />
             <KV label={t("alertDetail.fieldResource")} value={a.monitoring_resource_id} />
-            <KV label={t("alertDetail.fieldOpened")} value={fmtTs(a.opened_at)} />
-            <KV label={t("alertDetail.fieldResolved")} value={a.resolved_at ? fmtTs(a.resolved_at) : "—"} />
+            <KV label={t("alertDetail.fieldOpened")} value={fmt.dt(a.opened_at)} />
+            <KV label={t("alertDetail.fieldResolved")} value={a.resolved_at ? fmt.dt(a.resolved_at) : "—"} />
             {a.acknowledged_at && (
-              <KV label={t("alertDetail.fieldAckedAt")} value={fmtTs(a.acknowledged_at)} />
+              <KV label={t("alertDetail.fieldAckedAt")} value={fmt.dt(a.acknowledged_at)} />
             )}
             {a.acknowledged_by && (
               <KV label={t("alertDetail.fieldAckedBy")} value={String(a.acknowledged_by)} />
@@ -286,7 +283,7 @@ export function AlertDetail({
                 <span className="text-[var(--text-muted)]">{t.from_lifecycle_state || "—"}</span>
                 {" → "}
                 <span className="text-[var(--brand)]">{t.to_lifecycle_state}</span>
-                <span className="text-[var(--text-muted)] ml-2">{fmtTs(t.occurred_at)}</span>
+                <span className="text-[var(--text-muted)] ml-2">{fmt.dt(t.occurred_at)}</span>
               </li>
             ))}
           </ul>
@@ -351,7 +348,7 @@ export function AlertDetail({
                           </span>
                           <p className="text-xs text-[var(--text)]">{label}</p>
                           {ev.note && <p className="text-[10px] text-[var(--text-muted)] mt-0.5 italic">"{ev.note}"</p>}
-                          <time className="text-[10px] text-[var(--text-muted)] font-mono">{fmtTs(ev.at)}</time>
+                          <time className="text-[10px] text-[var(--text-muted)] font-mono">{fmt.dt(ev.at)}</time>
                         </li>
                       );
                     })}

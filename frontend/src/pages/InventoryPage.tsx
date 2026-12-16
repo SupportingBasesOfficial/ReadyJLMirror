@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -38,15 +39,11 @@ function healthLabel(r: Resource): string {
   return r.scope_evidence_state ?? r.presence_evidence_state ?? "unknown";
 }
 
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
 const PAGE_LIMIT = 50;
 
 export function InventoryPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [search, setSearch] = useState("");
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
   const [selectedResource, setSelectedResource] = useState<{ sourceId: string; resourceId: string } | null>(null);
@@ -204,7 +201,7 @@ export function InventoryPage({ tenantId }: { tenantId: string }) {
                       </Badge>
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(r.last_observed_at)}
+                      {fmt.dt(r.last_observed_at)}
                     </td>
                   </tr>
                 ))}

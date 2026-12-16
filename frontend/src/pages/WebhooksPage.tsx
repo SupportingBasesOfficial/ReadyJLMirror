@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import {
@@ -50,6 +51,7 @@ function statusBadge(status: string | null) {
 }
 
 function DeliveryHistory({ endpointId }: { endpointId: string }) {
+  const fmt = useFmt();
   const q = useQuery<Delivery[]>({
     queryKey: ["webhook-deliveries", endpointId],
     queryFn: () => api.get<Delivery[]>(`/api/v1/webhooks/${endpointId}/deliveries`),
@@ -78,7 +80,7 @@ function DeliveryHistory({ endpointId }: { endpointId: string }) {
                 <td className="px-3 py-2">{statusBadge(d.status)}</td>
                 <td className="px-3 py-2 text-gray-500">{d.response_code ?? "—"}</td>
                 <td className="px-3 py-2 text-gray-400">
-                  {new Date(d.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                  {fmt.dt(d.created_at)}
                 </td>
               </tr>
             ))}

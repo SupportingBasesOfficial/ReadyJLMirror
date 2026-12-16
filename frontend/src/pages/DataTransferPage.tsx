@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import {
   Download, Upload, FileText, Plus, RefreshCw, CheckCircle,
@@ -53,11 +54,6 @@ function fmtBytes(b: number | null) {
   if (b < 1024) return `${b} B`;
   if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
   return `${(b / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function fmtDate(d: string | null) {
-  if (!d) return "—";
-  return new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 const EXPORT_STATUS: Record<ExportStatus, { label: string; cls: string; Icon: typeof Clock }> = {
@@ -280,6 +276,7 @@ function ImportRow({ job, onConfirm, onCancel }: {
   onConfirm: (id: string) => void;
   onCancel: (id: string) => void;
 }) {
+  const fmt = useFmt();
   const [expanded, setExpanded] = useState(false);
   const hasErrors = job.errors && job.errors.length > 0;
 
@@ -291,7 +288,7 @@ function ImportRow({ job, onConfirm, onCancel }: {
         </button>
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{job.file_name}</p>
-          <p className="text-xs text-gray-500">{job.entity_type} · {job.format.toUpperCase()} · {fmtDate(job.created_at)}</p>
+          <p className="text-xs text-gray-500">{job.entity_type} · {job.format.toUpperCase()} · {fmt.dt(job.created_at)}</p>
         </div>
         <StatusBadge status={job.status} type="import" />
         {job.row_count != null && (
@@ -338,6 +335,7 @@ type Tab = "exports" | "imports" | "templates";
 
 export function DataTransferPage({ tenantId }: Props) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("exports");
   const [showExportModal, setShowExportModal] = useState(false);
@@ -511,7 +509,7 @@ export function DataTransferPage({ tenantId }: Props) {
                         {j.row_count != null ? j.row_count.toLocaleString("pt-BR") : "—"}
                       </td>
                       <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300">{fmtBytes(j.file_size_bytes)}</td>
-                      <td className="px-4 py-3 text-gray-500">{fmtDate(j.created_at)}</td>
+                      <td className="px-4 py-3 text-gray-500">{fmt.dt(j.created_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -569,7 +567,7 @@ export function DataTransferPage({ tenantId }: Props) {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-500">{t.created_by_name ?? "—"}</td>
-                      <td className="px-4 py-3 text-gray-500">{fmtDate(t.created_at)}</td>
+                      <td className="px-4 py-3 text-gray-500">{fmt.dt(t.created_at)}</td>
                       <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           <button onClick={() => setTemplateModal(t)}

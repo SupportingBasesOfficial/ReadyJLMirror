@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   HardDrive, Plus, Play, Trash2, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, AlertCircle, RefreshCw, Edit2
@@ -97,6 +98,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) {
+  const fmt = useFmt();
   const { data: snaps = [], isLoading } = useQuery<Snapshot[]>({
     queryKey: ["backup-snapshots", tenantId, jobId],
     queryFn: async () => {
@@ -136,7 +138,7 @@ function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) 
             <tr key={s.snapshot_id} className="border-t border-gray-100 dark:border-gray-700/50">
               <td className="px-3 py-2"><StatusBadge status={s.status} /></td>
               <td className="px-3 py-2 text-gray-600 dark:text-gray-300">
-                {s.started_at ? new Date(s.started_at).toLocaleString("pt-BR") : "—"}
+                {s.started_at ? fmt.dt(s.started_at) : "—"}
               </td>
               <td className="px-3 py-2 text-gray-600 dark:text-gray-300">{formatDuration(s.duration_s)}</td>
               <td className="px-3 py-2 text-gray-600 dark:text-gray-300">{formatBytes(s.size_bytes)}</td>
@@ -303,6 +305,7 @@ function JobModal({
 }
 
 export function BackupPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ open: boolean; job?: BackupJob | null }>({ open: false });
@@ -422,7 +425,7 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
                       <div className="flex flex-col items-end gap-0.5">
                         <StatusBadge status={job.last_snapshot.status} />
                         <span className="text-xs text-gray-400">
-                          {new Date(job.last_snapshot.created_at).toLocaleDateString("pt-BR")}
+                          {fmt.d(job.last_snapshot.created_at)}
                           {job.last_snapshot.size_bytes ? ` · ${formatBytes(job.last_snapshot.size_bytes)}` : ""}
                         </span>
                       </div>

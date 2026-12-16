@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
@@ -60,6 +61,7 @@ function LevelIcon({ level }: { level: string }) {
 }
 
 function LogRow({ entry }: { entry: LogEntry }) {
+  const fmt = useFmt();
   const [expanded, setExpanded] = useState(false);
   const hasExtra = !!entry.metadata || !!entry.source;
   return (
@@ -69,7 +71,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
         onClick={() => hasExtra && setExpanded(!expanded)}
       >
         <span className="text-xs text-gray-400 w-32 flex-shrink-0 font-mono mt-0.5">
-          {new Date(entry.logged_at).toLocaleString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit", day: "2-digit", month: "2-digit" })}
+          {fmt.dt(entry.logged_at)}
         </span>
         <span className={`inline-flex items-center gap-1 text-xs font-semibold px-1.5 py-0.5 rounded flex-shrink-0 ${levelColor(entry.level)}`}>
           <LevelIcon level={entry.level} />{entry.level}

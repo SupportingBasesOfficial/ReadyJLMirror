@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Bug, CheckCircle, Clock, XCircle, AlertTriangle } from "lucide-react";
@@ -58,6 +59,7 @@ interface DetailModalProps {
 }
 
 function DetailModal({ report, onClose }: DetailModalProps) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [status, setStatus] = useState<BugReport["status"]>(report.status);
   const [resolution, setResolution] = useState(report.resolution ?? "");
@@ -84,7 +86,7 @@ function DetailModal({ report, onClose }: DetailModalProps) {
             </div>
             <div className="flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
               <span className="font-mono bg-[var(--surface-2)] border border-[var(--border)] px-1.5 py-0.5 rounded">{report.screen_id}</span>
-              <span>{new Date(report.created_at).toLocaleString("pt-BR")}</span>
+              <span>{fmt.dt(report.created_at)}</span>
             </div>
           </div>
           <button onClick={onClose} className="text-[var(--text-muted)] hover:text-[var(--text)] text-lg leading-none">×</button>
@@ -149,6 +151,7 @@ interface Props {
 
 export function BugReportsPage({ tenantId }: Props) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [statusFilter, setStatusFilter] = useState<string>("open");
   const [selected, setSelected] = useState<BugReport | null>(null);
 
@@ -215,7 +218,7 @@ export function BugReportsPage({ tenantId }: Props) {
                   </td>
                   <td className="px-4 py-2.5"><StatusBadge status={r.status} /></td>
                   <td className="px-4 py-2.5 text-[var(--text-muted)]">
-                    {new Date(r.created_at).toLocaleDateString("pt-BR")}
+                    {fmt.d(r.created_at)}
                   </td>
                 </tr>
               ))}

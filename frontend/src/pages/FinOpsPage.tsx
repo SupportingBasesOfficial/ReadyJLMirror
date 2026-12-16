@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -63,16 +64,6 @@ function meterLabel(m: string) {
   }[m] ?? m;
 }
 
-function fmtTs(iso?: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
-function fmtDate(iso?: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString(); } catch { return iso; }
-}
-
 function entVariant(state: string): "success" | "warning" | "danger" | "muted" {
   if (state === "active") return "success";
   if (state === "suspended") return "warning";
@@ -88,6 +79,7 @@ interface BillingStatus {
 
 export function FinOpsPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const summaryQ = useQuery({
     queryKey: ["finops-summary", tenantId],
     queryFn: () => api.get<Summary>("/api/v1/finops/summary"),
@@ -164,12 +156,12 @@ export function FinOpsPage({ tenantId }: { tenantId: string }) {
                 </div>
                 <div className="flex justify-between text-xs">
                   <dt className="text-[var(--text-muted)]">{t("finops.from")}</dt>
-                  <dd className="text-[var(--text)]">{fmtDate(s.contract.effective_from)}</dd>
+                  <dd className="text-[var(--text)]">{s.contract.effective_from ? fmt.d(s.contract.effective_from) : "—"}</dd>
                 </div>
                 {s.contract.effective_until && (
                   <div className="flex justify-between text-xs">
                     <dt className="text-[var(--text-muted)]">{t("finops.until")}</dt>
-                    <dd className="text-[var(--text)]">{fmtDate(s.contract.effective_until)}</dd>
+                    <dd className="text-[var(--text)]">{s.contract.effective_until ? fmt.d(s.contract.effective_until) : "—"}</dd>
                   </div>
                 )}
                 <div className="flex justify-between text-xs">
@@ -319,7 +311,7 @@ export function FinOpsPage({ tenantId }: { tenantId: string }) {
                     {r.quantity}
                   </td>
                   <td className="px-4 py-2 text-[var(--text-muted)] whitespace-nowrap">
-                    {fmtTs(r.window_end)}
+                    {fmt.dt(r.window_end)}
                   </td>
                 </tr>
               ))}

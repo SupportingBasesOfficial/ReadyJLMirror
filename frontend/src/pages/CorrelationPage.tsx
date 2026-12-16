@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   GitMerge, Plus, CheckCircle, XCircle, Clock, AlertTriangle,
   ChevronDown, ChevronRight, Edit2, Trash2, Zap, RefreshCw
@@ -181,6 +182,7 @@ function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null;
 // Alert group detail
 // ---------------------------------------------------------------------------
 function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose: () => void; tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { data } = useQuery<AlertGroup>({
     queryKey: ["corr-group-detail", group.group_id],
@@ -263,7 +265,7 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
                     <td className="px-2 py-1.5 text-gray-500">{m.host_id || "—"}</td>
                     <td className="px-2 py-1.5"><SevBadge severity={m.severity} /></td>
                     <td className="px-2 py-1.5 text-gray-500 max-w-[180px] truncate">{m.summary || "—"}</td>
-                    <td className="px-2 py-1.5 text-gray-400">{new Date(m.added_at).toLocaleString("pt-BR")}</td>
+                    <td className="px-2 py-1.5 text-gray-400">{fmt.dt(m.added_at)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -273,7 +275,7 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
 
         <div className="p-5 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
           <span className="text-xs text-gray-400">
-            Iniciado {new Date(g.first_fired_at).toLocaleString("pt-BR")}
+            Iniciado {fmt.dt(g.first_fired_at)}
           </span>
           <div className="flex gap-2">
             {g.status === "firing" && (
@@ -300,6 +302,7 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
 // Main page
 // ---------------------------------------------------------------------------
 export function CorrelationPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"groups" | "rules">("groups");
   const [statusFilter, setStatusFilter] = useState<string>("firing");
@@ -453,7 +456,7 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
                   </div>
                   <div className="flex-shrink-0 text-right">
                     <div className="text-xs text-gray-400">
-                      {new Date(g.last_updated_at).toLocaleString("pt-BR")}
+                      {fmt.dt(g.last_updated_at)}
                     </div>
                     {g.acknowledged_by && (
                       <div className="text-xs text-yellow-500">ack: {g.acknowledged_by}</div>

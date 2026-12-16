@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -65,16 +66,6 @@ const STATUS_LABELS: Record<string, string> = {
 const PRIORITY_LABELS: Record<string, string> = {
   low: "Baixa", medium: "Média", high: "Alta", critical: "Crítica",
 };
-
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleString("pt-BR", {
-      day: "2-digit", month: "2-digit", year: "numeric",
-      hour: "2-digit", minute: "2-digit",
-    });
-  } catch { return iso; }
-}
 
 function slaColor(deadline?: string): string {
   if (!deadline) return "text-[var(--text-muted)]";
@@ -181,6 +172,7 @@ function CreateTicketForm({
 function TicketDetail({
   ticket, tenantId, canOperate,
 }: { ticket: Ticket; tenantId: string; canOperate: boolean }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [comment, setComment] = useState("");
   const [isInternal, setIsInternal] = useState(false);
@@ -251,16 +243,16 @@ function TicketDetail({
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
         <div className="text-[var(--text-muted)]">SLA resposta</div>
         <div className={slaColor(ticket.response_sla_deadline_at)}>
-          {fmtTs(ticket.response_sla_deadline_at)}
+          {fmt.dt(ticket.response_sla_deadline_at)}
           {ticket.first_response_at && <span className="ml-1 text-green-500">✓</span>}
         </div>
         <div className="text-[var(--text-muted)]">SLA resolução</div>
         <div className={slaColor(ticket.resolve_sla_deadline_at)}>
-          {fmtTs(ticket.resolve_sla_deadline_at)}
+          {fmt.dt(ticket.resolve_sla_deadline_at)}
           {ticket.resolved_at && <span className="ml-1 text-green-500">✓</span>}
         </div>
         <div className="text-[var(--text-muted)]">Aberto em</div>
-        <div>{fmtTs(ticket.created_at)}</div>
+        <div>{fmt.dt(ticket.created_at)}</div>
       </div>
 
       {/* Comments */}
@@ -283,7 +275,7 @@ function TicketDetail({
                   <Lock className="w-2.5 h-2.5" /> Nota interna
                 </span>
               )}
-              <span className="ml-auto text-[var(--text-muted)]">{fmtTs(c.created_at)}</span>
+              <span className="ml-auto text-[var(--text-muted)]">{fmt.dt(c.created_at)}</span>
             </div>
             <p className="text-[var(--text-muted)] leading-relaxed whitespace-pre-wrap">{c.body}</p>
           </div>
@@ -325,6 +317,7 @@ export function HelpDeskPage({ tenantId, permissions = [] }: {
   permissions?: string[];
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("open");
@@ -426,12 +419,12 @@ export function HelpDeskPage({ tenantId, permissions = [] }: {
                   <div className="flex items-center gap-3 mt-1">
                     <span className="flex items-center gap-1 text-[10px] text-[var(--text-muted)]">
                       <Clock className="w-2.5 h-2.5" />
-                      {fmtTs(ticket.created_at)}
+                      {fmt.dt(ticket.created_at)}
                     </span>
                     {ticket.resolve_sla_deadline_at && !ticket.resolved_at && (
                       <span className={`text-[10px] flex items-center gap-0.5 ${slaColor(ticket.resolve_sla_deadline_at)}`}>
                         <AlertTriangle className="w-2.5 h-2.5" />
-                        SLA {fmtTs(ticket.resolve_sla_deadline_at)}
+                        SLA {fmt.dt(ticket.resolve_sla_deadline_at)}
                       </span>
                     )}
                   </div>

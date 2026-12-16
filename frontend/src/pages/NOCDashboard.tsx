@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -66,11 +67,6 @@ function healthVariant(state: string): "success" | "warning" | "danger" | "muted
   if (state === "stale" || state === "incomplete" || state === "reconciliation_required") return "warning";
   if (state === "unavailable") return "danger";
   return "muted";
-}
-
-function fmtTs(iso?: string) {
-  if (!iso) return "";
-  try { return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch { return iso; }
 }
 
 function LiveDot({ connected }: { connected: boolean }) {
@@ -162,6 +158,7 @@ const WIDGET_LABELS: Record<WidgetKey, string> = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function NOCDashboard({ tenantId }: Props) {
+  const fmt = useFmt();
   const [alerts, setAlerts] = useState<RawAlert[]>([]);
   const [sources, setSources] = useState<RawSource[]>([]);
   const [connected, setConnected] = useState(false);
@@ -376,7 +373,7 @@ export function NOCDashboard({ tenantId }: Props) {
                   <td className="py-1.5 pr-3 text-[var(--text-muted)] max-w-[120px] truncate font-mono text-[10px]">
                     {a.monitoring_source_id}
                   </td>
-                  <td className="py-1.5 text-[var(--text-muted)] whitespace-nowrap">{fmtTs(a.opened_at)}</td>
+                  <td className="py-1.5 text-[var(--text-muted)] whitespace-nowrap">{fmt.dt(a.opened_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -459,7 +456,7 @@ export function NOCDashboard({ tenantId }: Props) {
                     </Badge>
                   </td>
                   <td className="py-1.5 pr-3 text-[var(--text)] max-w-[260px] truncate">{i.title}</td>
-                  <td className="py-1.5 text-[var(--text-muted)] whitespace-nowrap">{fmtTs(i.created_at)}</td>
+                  <td className="py-1.5 text-[var(--text-muted)] whitespace-nowrap">{fmt.dt(i.created_at)}</td>
                 </tr>
               ))}
             </tbody>

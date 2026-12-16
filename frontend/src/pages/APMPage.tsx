@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import { Gauge, TrendingUp, AlertCircle, Clock, BarChart2, Search } from "lucide-react";
 import { api } from "@/api/client";
@@ -109,6 +110,7 @@ function latencyColor(ms: number): string {
 
 export function APMPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [traceInput, setTraceInput] = useState("");
   const [submittedTrace, setSubmittedTrace] = useState("");
 
@@ -326,7 +328,7 @@ export function APMPage({ tenantId }: { tenantId: string }) {
                   {traceQuery.data.map((r) => (
                     <tr key={r.id} className="border-b border-[var(--border)] last:border-0">
                       <td className="py-1.5 pr-3 text-[var(--text-muted)] whitespace-nowrap font-mono">
-                        {new Date(r.recorded_at).toLocaleTimeString()}
+                        {fmt.dt(r.recorded_at)}
                       </td>
                       <td className="py-1.5 pr-3">
                         <span

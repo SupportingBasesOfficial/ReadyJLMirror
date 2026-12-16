@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import { GitCompare, Plus, Trash2, ScanSearch, CheckCircle2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -55,18 +56,11 @@ function stateVariant(state: string): "danger" | "warning" | "muted" {
   return "muted";
 }
 
-function fmtDate(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
-}
-
 const EMPTY_FORM = { source_id: "", resource_ref: "", config_key: "", expected_value: "" };
 
 export function ConfigDriftPage({ tenantId }: Props) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("events");
@@ -182,7 +176,7 @@ export function ConfigDriftPage({ tenantId }: Props) {
         {[
           { label: t("drift.total_baselines"), value: summary?.total_baselines ?? "—", accent: "" },
           { label: t("drift.open_drifts"), value: summary?.open_drifts ?? "—", accent: "text-[var(--red)]" },
-          { label: t("drift.last_scan"), value: fmtDate(summary?.last_scan_at ?? null), accent: "text-sm" },
+          { label: t("drift.last_scan"), value: summary?.last_scan_at ? fmt.dt(summary.last_scan_at) : "—", accent: "text-sm" },
         ].map(({ label, value, accent }) => (
           <div key={label} className="rounded-lg border border-[var(--border)] bg-[var(--surface-1)] p-4">
             <p className="text-[11px] text-[var(--text-muted)] uppercase tracking-wide">{label}</p>
@@ -264,7 +258,7 @@ export function ConfigDriftPage({ tenantId }: Props) {
                     <td className="px-3 py-2 font-mono max-w-[120px] truncate">{ev.config_key}</td>
                     <td className="px-3 py-2 text-[var(--green)] max-w-[100px] truncate">{ev.expected_value}</td>
                     <td className="px-3 py-2 text-[var(--red)] max-w-[100px] truncate">{ev.actual_value}</td>
-                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmtDate(ev.detected_at)}</td>
+                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmt.dt(ev.detected_at)}</td>
                     <td className="px-3 py-2">
                       <Badge variant={stateVariant(ev.state)}>{t(`drift.state_${ev.state}`)}</Badge>
                     </td>
@@ -384,7 +378,7 @@ export function ConfigDriftPage({ tenantId }: Props) {
                     <td className="px-3 py-2 font-mono max-w-[120px] truncate">{b.config_key}</td>
                     <td className="px-3 py-2 max-w-[140px] truncate">{b.expected_value}</td>
                     <td className="px-3 py-2 text-[var(--text-muted)]">{b.captured_by ?? "—"}</td>
-                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmtDate(b.captured_at)}</td>
+                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmt.dt(b.captured_at)}</td>
                     <td className="px-3 py-2 text-right">
                       <Button
                         size="sm"

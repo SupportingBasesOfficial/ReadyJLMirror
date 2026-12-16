@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -77,21 +78,6 @@ const RISK_COLORS: Record<string, "muted" | "info" | "warning" | "danger"> = {
 const CATEGORY_LABELS: Record<string, string> = {
   standard: "Padrão", normal: "Normal", emergency: "Emergência",
 };
-
-function fmtDate(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleDateString("pt-BR"); } catch { return iso; }
-}
-
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try {
-    return new Date(iso).toLocaleString("pt-BR", {
-      day: "2-digit", month: "2-digit", year: "numeric",
-      hour: "2-digit", minute: "2-digit",
-    });
-  } catch { return iso; }
-}
 
 // ── Progress stepper ──────────────────────────────────────────────────────────
 
@@ -232,6 +218,7 @@ function CreateRFCForm({ tenantId, onDone }: { tenantId: string; onDone: () => v
 function RFCDetail({ rfc, tenantId, onBack }: {
   rfc: RFC; tenantId: string; onBack: () => void;
 }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [taskTitle, setTaskTitle] = useState("");
   const [taskAssignee, setTaskAssignee] = useState("");
@@ -341,9 +328,9 @@ function RFCDetail({ rfc, tenantId, onBack }: {
         )}
         <div className="flex flex-wrap gap-4 text-xs text-[var(--text-muted)] pt-1">
           <span>Criado por <strong className="text-[var(--text)]">{d.created_by}</strong></span>
-          <span>Em {fmtDate(d.created_at)}</span>
-          {d.planned_start && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{fmtTs(d.planned_start)}</span>}
-          {d.planned_end && <span>até {fmtTs(d.planned_end)}</span>}
+          <span>Em {fmt.d(d.created_at)}</span>
+          {d.planned_start && <span className="flex items-center gap-1"><Clock className="w-3 h-3" />{fmt.dt(d.planned_start)}</span>}
+          {d.planned_end && <span>até {fmt.dt(d.planned_end)}</span>}
           {d.incident_id && <span>Incidente: {d.incident_id}</span>}
         </div>
 
@@ -490,7 +477,7 @@ function RFCDetail({ rfc, tenantId, onBack }: {
               <div className="min-w-0">
                 <p className="text-xs font-medium truncate">{a.approver_ref}</p>
                 {a.notes && <p className="text-[10px] text-[var(--text-muted)] mt-0.5">{a.notes}</p>}
-                {a.decided_at && <p className="text-[10px] text-[var(--text-muted)]">{fmtTs(a.decided_at)}</p>}
+                {a.decided_at && <p className="text-[10px] text-[var(--text-muted)]">{fmt.dt(a.decided_at)}</p>}
               </div>
               <Badge variant={a.decision === "approved" ? "success" : a.decision === "rejected" ? "danger" : "muted"}>
                 {a.decision === "approved" ? "Aprovado" : a.decision === "rejected" ? "Rejeitado" : "Pendente"}
@@ -545,6 +532,7 @@ function RFCDetail({ rfc, tenantId, onBack }: {
 
 export function ITSMPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [creating, setCreating] = useState(false);
   const [selected, setSelected] = useState<RFC | null>(null);
@@ -665,10 +653,10 @@ export function ITSMPage({ tenantId }: { tenantId: string }) {
                       <Badge variant={RISK_COLORS[r.risk] ?? "muted"}>{r.risk}</Badge>
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {r.planned_start ? fmtTs(r.planned_start) : "—"}
+                      {r.planned_start ? fmt.dt(r.planned_start) : "—"}
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtDate(r.created_at)}
+                      {fmt.d(r.created_at)}
                     </td>
                   </tr>
                 ))}

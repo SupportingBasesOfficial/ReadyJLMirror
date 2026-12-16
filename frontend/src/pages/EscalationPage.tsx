@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -416,6 +417,7 @@ function PolicyDetailView({
 
 export function EscalationPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const canOperate = useCanOperate();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -604,7 +606,7 @@ export function EscalationPage({ tenantId }: { tenantId: string }) {
                     case "colPolicy": return <td key={col} className="px-4 py-2.5 font-medium text-[var(--text)]">{p.name}</td>;
                     case "colDescription": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] max-w-[240px] truncate">{p.description ?? "—"}</td>;
                     case "colLinked": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] font-mono text-[10px]">{p.linked_alert_policy_id ? p.linked_alert_policy_id.slice(0, 20) + "…" : "—"}</td>;
-                    case "colCreated": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">{new Date(p.created_at).toLocaleDateString()}</td>;
+                    case "colCreated": return <td key={col} className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">{fmt.d(p.created_at)}</td>;
                   }
                 };
                 return (

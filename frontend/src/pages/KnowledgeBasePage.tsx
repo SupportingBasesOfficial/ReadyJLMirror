@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useSearchParams } from "react-router-dom";
 import DOMPurify from "dompurify";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -148,6 +149,7 @@ function ArticleDetailView({
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [incidentInput, setIncidentInput] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -201,7 +203,7 @@ function ArticleDetailView({
           <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: "0.78rem", color: "var(--text-muted)" }}>
             <StatusBadge status={article.status} />
             {article.category_name && <span>in {article.category_name}</span>}
-            <span>updated {new Date(article.updated_at).toLocaleDateString()}</span>
+            <span>updated {fmt.d(article.updated_at)}</span>
           </div>
         </div>
         <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
@@ -281,6 +283,7 @@ function loadKbStatus(tenantId: string): string {
 
 export function KnowledgeBasePage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [search, setSearch] = useState("");
@@ -488,7 +491,7 @@ export function KnowledgeBasePage({ tenantId }: { tenantId: string }) {
                   <span key={tag} style={{ background: "var(--surface-2)", border: "1px solid var(--border)", borderRadius: 999, padding: "0 7px", fontSize: "0.7rem", color: "var(--text-muted)" }}>{tag}</span>
                 ))}
                 <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginLeft: "auto" }}>
-                  {new Date(a.updated_at).toLocaleDateString()}
+                  {fmt.d(a.updated_at)}
                 </span>
               </div>
             </div>

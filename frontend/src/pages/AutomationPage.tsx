@@ -1,5 +1,6 @@
 import { useState, Fragment } from "react";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -67,11 +68,6 @@ const APPROVAL_LABELS: Record<string, string> = {
   approved: "Aprovado",
   rejected: "Rejeitado",
 };
-
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
 
 function fmtSecs(s: number) {
   if (s < 3600) return `every ${Math.round(s / 60)}m`;
@@ -199,6 +195,7 @@ function AddScheduleForm({ tenantId, scripts, onDone }: {
 
 export function AutomationPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const canOperate = useCanOperate();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -465,10 +462,10 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
                     <td className="px-4 py-2.5 font-medium text-[var(--text)]">{s.script_name}</td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)]">{fmtSecs(s.interval_secs)}</td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(s.next_run_at)}
+                      {fmt.dt(s.next_run_at)}
                     </td>
                     <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmtTs(s.last_run_at)}
+                      {fmt.dt(s.last_run_at)}
                     </td>
                     <td className="px-4 py-2.5">
                       {canOperate && (
@@ -519,7 +516,7 @@ export function AutomationPage({ tenantId }: { tenantId: string }) {
                         {r.http_status ?? "—"}
                       </td>
                       <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {fmtTs(r.started_at)}
+                        {fmt.dt(r.started_at)}
                       </td>
                       <td className="px-4 py-2.5">
                         {r.error_detail && (

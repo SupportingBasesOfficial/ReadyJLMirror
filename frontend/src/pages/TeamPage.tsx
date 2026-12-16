@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -45,10 +46,6 @@ const ALL_PERMISSIONS = [
   "observability:read",
   "audit:read",
 ];
-
-function fmt(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { dateStyle: "short" });
-}
 
 function roleVariant(role: string): "success" | "warning" | "muted" {
   if (role === "admin" || role === "tenant_admin") return "warning";
@@ -268,6 +265,7 @@ function CreateUserModal({
 // Members section
 // ---------------------------------------------------------------------------
 function MembersSection({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [showCreate, setShowCreate] = useState(false);
@@ -437,7 +435,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
                     )}
                   </td>
                   <td className="px-2 py-2 text-[var(--text-muted)]">
-                    {fmt(m.created_at)}
+                    {fmt.d(m.created_at)}
                   </td>
                   <td className="px-2 py-2 text-right">
                     <button

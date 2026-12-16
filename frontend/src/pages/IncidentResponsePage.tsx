@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useToast } from "@/components/ui/toast";
@@ -70,11 +71,6 @@ function statusVariant(s: string): "success" | "warning" | "danger" | "muted" {
   return "muted";
 }
 
-function fmtTs(iso?: string) {
-  if (!iso) return "";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
 function EventDetail({
   event,
   tenantId,
@@ -84,6 +80,7 @@ function EventDetail({
   tenantId: string;
   onBack: () => void;
 }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [assignTo, setAssignTo] = useState("");
@@ -165,8 +162,8 @@ function EventDetail({
           <Row label="Aplicação" value={event.application_id} mono />
           <Row label="Código do erro" value={event.error_code} mono />
           <Row label="Mensagem" value={event.error_message} />
-          <Row label="Ocorreu em" value={fmtTs(event.occurred_at)} />
-          <Row label="Recebido em" value={fmtTs(event.received_at)} />
+          <Row label="Ocorreu em" value={fmt.dt(event.occurred_at)} />
+          <Row label="Recebido em" value={fmt.dt(event.received_at)} />
           <Row label="Operação" value={event.operation ?? "—"} />
           <Row label="Principal" value={event.source_principal_id} mono />
         </div>
@@ -268,6 +265,7 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
 }
 
 function EventsTab({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const [selected, setSelected] = useState<ErrorEvent | null>(null);
 
   const q = useQuery({
@@ -338,7 +336,7 @@ function EventsTab({ tenantId }: { tenantId: string }) {
                     <Badge variant={statusVariant(e.status)}>{e.status}</Badge>
                   </td>
                   <td className="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">
-                    {fmtTs(e.occurred_at)}
+                    {fmt.dt(e.occurred_at)}
                   </td>
                 </tr>
               ))}
@@ -480,6 +478,7 @@ function ScriptPicker({
 }
 
 function PolicyTab({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
 
@@ -533,7 +532,7 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
           <span className="text-sm font-medium">Política de Resposta a Incidentes</span>
           {policy.updated_at && (
             <span className="text-xs text-[var(--text-muted)]">
-              atualizado em {fmtTs(policy.updated_at)}
+              atualizado em {fmt.dt(policy.updated_at)}
             </span>
           )}
         </CardHeader>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Monitor, AppWindow, KeyRound, Package, AlertTriangle, CheckCircle, Clock, XCircle, Plus, Pencil, Trash2 } from "lucide-react";
 
@@ -60,13 +61,14 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function ExpiryBadge({ date }: { date?: string }) {
+  const fmt = useFmt();
   if (!date) return null;
   const d = new Date(date);
   const now = new Date();
   const diff = Math.ceil((d.getTime() - now.getTime()) / 86400000);
   if (diff < 0) return <span style={{ background: "#ef444422", color: "#ef4444", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>Expirado</span>;
   if (diff <= 30) return <span style={{ background: "#eab30822", color: "#eab308", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>Vence em {diff}d</span>;
-  return <span style={{ color: "#6b7280", fontSize: 12 }}>{d.toLocaleDateString("pt-BR")}</span>;
+  return <span style={{ color: "#6b7280", fontSize: 12 }}>{fmt.d(date)}</span>;
 }
 
 function StatCard({ label, value, color, icon: Icon }: { label: string; value: number; color: string; icon: typeof Package }) {

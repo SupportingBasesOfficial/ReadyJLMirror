@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
@@ -117,11 +118,6 @@ function StatusBadge({ status, map, labels }: { status: string; map: Record<stri
       {labels[status] || status}
     </span>
   );
-}
-
-function fmt(dt: string | null) {
-  if (!dt) return "—";
-  return new Date(dt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 // ── Step Editor Modal ─────────────────────────────────────────────────────────
@@ -294,6 +290,7 @@ function RunDetailPanel({
   tenantId: string;
   onClose: () => void;
 }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { data: run, isLoading } = useQuery<RunDetail>({
     queryKey: ["workflow-run", runId],
@@ -355,8 +352,8 @@ function RunDetailPanel({
           {run && (
             <>
               <div style={{ display: "flex", gap: 24, marginBottom: 20, fontSize: 13, color: "var(--fg-muted)" }}>
-                <span>Início: {fmt(run.started_at)}</span>
-                {run.finished_at && <span>Fim: {fmt(run.finished_at)}</span>}
+                <span>Início: {fmt.dt(run.started_at)}</span>
+                {run.finished_at && <span>Fim: {fmt.dt(run.finished_at)}</span>}
                 <span>Passos: {run.done_steps}/{run.total_steps}</span>
               </div>
               {run.step_runs.map((sr, idx) => (
@@ -511,6 +508,7 @@ const iconBtn: React.CSSProperties = {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function WorkflowsPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"flows" | "runs">("flows");
   const [stepEditorId, setStepEditorId] = useState<string | null>(null);
@@ -733,7 +731,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
                           }} />
                         </div>
                       </td>
-                      <td style={{ padding: "12px 14px", fontSize: 13, color: "var(--fg-muted)" }}>{fmt(r.started_at)}</td>
+                      <td style={{ padding: "12px 14px", fontSize: 13, color: "var(--fg-muted)" }}>{fmt.dt(r.started_at)}</td>
                       <td style={{ padding: "12px 14px" }}>
                         <button onClick={() => setViewingRunId(r.id)} style={{ ...btnSecondary, fontSize: 12, padding: "4px 10px" }}>
                           Ver detalhes

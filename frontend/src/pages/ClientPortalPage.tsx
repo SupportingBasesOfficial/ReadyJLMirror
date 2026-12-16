@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useEffect, useState } from "react";
+import { useFmt } from "@/hooks/usePreferences";
 import { CheckCircle, AlertTriangle, XCircle, RefreshCw } from "lucide-react";
 
 const SEVERITY_COLOR: Record<string, string> = {
@@ -40,11 +41,6 @@ function SeverityPill({ severity }: { severity: string }) {
   );
 }
 
-function fmtDate(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
 function fmtDuration(secs: number) {
   if (secs < 60) return `${secs}s`;
   if (secs < 3600) return `${Math.round(secs / 60)}min`;
@@ -52,6 +48,7 @@ function fmtDuration(secs: number) {
 }
 
 export function ClientPortalPage() {
+  const fmt = useFmt();
   const [lastRefresh, setLastRefresh] = useState(new Date());
 
   const overview = useQuery({
@@ -126,7 +123,7 @@ export function ClientPortalPage() {
         <div className="flex items-center gap-4">
           {st && <StatusBadge status={st.status} />}
           <span className="text-[11px]" style={{ color: "var(--text-dim)" }}>
-            Atualizado {lastRefresh.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+            Atualizado {fmt.dt(lastRefresh.toISOString())}
           </span>
           <button
             onClick={() => { overview.refetch(); statusQ.refetch(); alertsQ.refetch(); incidentsQ.refetch(); slaQ.refetch(); }}
@@ -241,7 +238,7 @@ export function ClientPortalPage() {
                     >
                       <td className="px-4 py-3" style={{ color: "var(--text)" }}>{a.title}</td>
                       <td className="px-4 py-3"><SeverityPill severity={a.severity} /></td>
-                      <td className="px-4 py-3 text-[12px]" style={{ color: "var(--text-muted)" }}>{fmtDate(a.fired_at)}</td>
+                      <td className="px-4 py-3 text-[12px]" style={{ color: "var(--text-muted)" }}>{fmt.dt(a.fired_at)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -285,7 +282,7 @@ export function ClientPortalPage() {
                     >
                       <td className="px-4 py-3" style={{ color: "var(--text)" }}>{inc.title}</td>
                       <td className="px-4 py-3"><SeverityPill severity={inc.severity} /></td>
-                      <td className="px-4 py-3 text-[12px]" style={{ color: "var(--text-muted)" }}>{fmtDate(inc.detected_at)}</td>
+                      <td className="px-4 py-3 text-[12px]" style={{ color: "var(--text-muted)" }}>{fmt.dt(inc.detected_at)}</td>
                       <td className="px-4 py-3 text-[12px]" style={{ color: "var(--text-muted)" }}>{inc.state}</td>
                     </tr>
                   ))}

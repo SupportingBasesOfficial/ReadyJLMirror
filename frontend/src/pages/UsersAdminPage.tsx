@@ -1,6 +1,7 @@
 import { useState, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -31,11 +32,6 @@ function roleVariant(role: string): "warning" | "success" | "muted" {
   if (role === "admin" || role === "tenant_admin") return "warning";
   if (role === "operator") return "success";
   return "muted";
-}
-
-function fmt(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR", { dateStyle: "short" });
 }
 
 function fullName(u: User): string {
@@ -575,6 +571,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
   currentLabel: string;
   onClose: () => void;
 }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
 
@@ -680,7 +677,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
               </div>
               {cfg?.updated_at && (
                 <p className="text-[10px] text-[var(--text-muted)]">
-                  Última atualização: {new Date(cfg.updated_at).toLocaleString()}
+                  Última atualização: {fmt.dt(cfg.updated_at)}
                 </p>
               )}
               <div className="flex gap-2">
@@ -698,6 +695,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
 }
 
 function TvTokensSection({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [showNew, setShowNew] = useState(false);
@@ -762,8 +760,8 @@ function TvTokensSection({ tenantId }: { tenantId: string }) {
                   <Fragment key={tk.principal_id}>
                     <tr className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
                       <td className="px-2 py-2 font-medium">{tk.label}</td>
-                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.created_at)}</td>
-                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tk.expires_at)}</td>
+                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt.d(tk.created_at)}</td>
+                      <td className="px-2 py-2 text-[var(--text-muted)]">{fmt.d(tk.expires_at)}</td>
                       <td className="px-2 py-2 flex gap-1">
                         <button
                           onClick={() => setExpandedConfigId(
@@ -842,6 +840,7 @@ function TvTokensSection({ tenantId }: { tenantId: string }) {
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export function UsersAdminPage({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -986,7 +985,7 @@ export function UsersAdminPage({ tenantId }: { tenantId: string }) {
                       <RoleCell user={u} />
                     </td>
                     <td className="px-2 py-2 text-[var(--text-muted)] whitespace-nowrap">
-                      {fmt(u.last_login)}
+                      {fmt.d(u.last_login)}
                     </td>
                     <td className="px-2 py-2">
                       {u.mfa_enabled === true ? (

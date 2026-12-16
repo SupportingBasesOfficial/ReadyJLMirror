@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import {
   Plus, Zap, CheckCircle, XCircle, AlertTriangle, Trash2,
@@ -41,11 +42,6 @@ interface CommandLog {
 interface Stats {
   total_workspaces: number; active_workspaces: number; total_bindings: number;
   messages_sent: number; messages_failed: number; commands_received: number;
-}
-
-function fmtDate(d: string | null) {
-  if (!d) return "—";
-  return new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 // ── Platform badge ────────────────────────────────────────────────────────────
@@ -244,6 +240,7 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
   onDelete: () => void;
   onPing: () => void;
 }) {
+  const fmt = useFmt();
   const [expanded, setExpanded] = useState(false);
   const [bindingModal, setBindingModal] = useState(false);
   const qc = useQueryClient();
@@ -280,7 +277,7 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
             {ws.binding_count} canal{ws.binding_count !== 1 ? "is" : ""} vinculado{ws.binding_count !== 1 ? "s" : ""}
-            {ws.last_ping_at && <> · último ping {fmtDate(ws.last_ping_at)}</>}
+            {ws.last_ping_at && <> · último ping {fmt.dt(ws.last_ping_at)}</>}
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
@@ -353,6 +350,7 @@ type Tab = "workspaces" | "messages" | "commands";
 
 export function ChatOpsPage({ tenantId }: Props) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("workspaces");
   const [modal, setModal] = useState<Workspace | null | "new">(null);
@@ -512,7 +510,7 @@ export function ChatOpsPage({ tenantId }: Props) {
                           <span className={`text-xs ${cfg.cls}`}>{m.status}</span>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-gray-500">{fmtDate(m.sent_at ?? m.created_at)}</td>
+                      <td className="px-4 py-2.5 text-xs text-gray-500">{fmt.dt(m.sent_at ?? m.created_at)}</td>
                     </tr>
                   );
                 })}
@@ -546,7 +544,7 @@ export function ChatOpsPage({ tenantId }: Props) {
               <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
                 {commands.map(c => (
                   <tr key={c.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                    <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{fmtDate(c.received_at)}</td>
+                    <td className="px-4 py-2.5 text-xs text-gray-500 whitespace-nowrap">{fmt.dt(c.received_at)}</td>
                     <td className="px-4 py-2.5">
                       <div className="flex items-center gap-1.5">
                         <PlatformBadge platform={c.platform as Platform} />

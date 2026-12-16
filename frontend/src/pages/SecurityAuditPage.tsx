@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, Plus, Trash2, ScanSearch, CheckCircle2, XCircle, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -50,15 +51,8 @@ function statusVariant(s: string): "danger" | "muted" | "warning" {
   return "muted";
 }
 
-function fmtDate(iso: string | null) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit", month: "2-digit", year: "numeric",
-    hour: "2-digit", minute: "2-digit",
-  });
-}
-
 export function SecurityAuditPage({ tenantId }: Props) {
+  const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("findings");
@@ -246,7 +240,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
                         </Badge>
                       </td>
                       <td className="px-4 py-2.5 text-[var(--muted)] text-xs whitespace-nowrap">
-                        {fmtDate(f.found_at)}
+                        {fmt.dt(f.found_at)}
                       </td>
                       <td className="px-4 py-2.5">
                         {f.status === "open" && (
@@ -393,7 +387,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
                         )}
                       </td>
                       <td className="px-4 py-2.5 text-[var(--muted)] text-xs whitespace-nowrap">
-                        {fmtDate(r.created_at)}
+                        {fmt.dt(r.created_at)}
                       </td>
                       <td className="px-4 py-2.5">
                         <button

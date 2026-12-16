@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -218,6 +219,7 @@ function OncallNowWidget({ tenantId }: { tenantId: string }) {
 // ── Widget: alerts_feed ───────────────────────────────────────────────────────
 
 function AlertsFeedWidget({ tenantId }: { tenantId: string }) {
+  const fmt = useFmt();
   const { data, isLoading, refetch } = useQuery<RawAlert[]>({
     queryKey: ["dash-alerts-feed", tenantId],
     queryFn: () => api.get(`/api/v1/alerting/alerts?lifecycle_state=open&limit=10&tenant_id=${tenantId}`),
@@ -258,7 +260,7 @@ function AlertsFeedWidget({ tenantId }: { tenantId: string }) {
                         {sev ?? "—"}
                       </span>
                     </td>
-                    <td className="py-1 text-[var(--text-muted)]">{new Date(a.opened_at).toLocaleString("pt-BR")}</td>
+                    <td className="py-1 text-[var(--text-muted)]">{fmt.dt(a.opened_at)}</td>
                   </tr>
                 );
               })}

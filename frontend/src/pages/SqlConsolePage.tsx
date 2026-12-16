@@ -1,6 +1,7 @@
 import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { useFmt } from "@/hooks/usePreferences";
 import {
   Play, ChevronRight, ChevronDown, Trash2, Clock,
   CheckCircle, XCircle, Database, Table2, Columns3,
@@ -23,10 +24,6 @@ interface QueryResult {
   id: string; status: "completed" | "failed"; duration_ms: number;
   row_count: number | null; error_message: string | null;
   columns: string[]; rows: unknown[][];
-}
-
-function fmtDate(d: string) {
-  return new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
 // ── Schema tree ───────────────────────────────────────────────────────────────
@@ -150,6 +147,7 @@ function HistoryPanel({ onSelect, onDelete }: {
   onSelect: (q: string) => void;
   onDelete: (id: string) => void;
 }) {
+  const fmt = useFmt();
   const { data: history = [] } = useQuery<HistoryItem[]>({
     queryKey: ["sql-history"],
     queryFn: () => fetch(`${API}/history?limit=100`).then(r => r.json()),
@@ -168,7 +166,7 @@ function HistoryPanel({ onSelect, onDelete }: {
             {h.status === "completed"
               ? <CheckCircle size={11} className="text-green-500 shrink-0" />
               : <XCircle size={11} className="text-red-500 shrink-0" />}
-            <span className="text-gray-400">{fmtDate(h.executed_at)}</span>
+            <span className="text-gray-400">{fmt.dt(h.executed_at)}</span>
             {h.duration_ms != null && <span className="text-gray-400 ml-auto">{h.duration_ms}ms</span>}
             <button onClick={() => onDelete(h.id)}
               className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 ml-1">

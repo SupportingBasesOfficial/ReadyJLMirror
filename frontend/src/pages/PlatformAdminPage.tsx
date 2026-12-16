@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { i18n } from "@/i18n";
 import { useSession } from "@/hooks/useSession";
@@ -89,11 +90,6 @@ interface Principal {
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
-
-function fmt(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(i18n.language, { dateStyle: "short" });
-}
 
 function truncate(id: string | null | undefined, len = 8): string {
   if (!id) return "—";
@@ -431,6 +427,7 @@ function CreateOrgModal({ onClose }: { onClose: () => void }) {
 }
 
 function OrgsTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -550,7 +547,7 @@ function OrgsTab() {
                   <td className="px-2 py-2">
                     <Badge variant={stateVariant(org.state)}>{org.state}</Badge>
                   </td>
-                  <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(org.created_at)}</td>
+                  <td className="px-2 py-2 text-[var(--text-muted)]">{fmt.d(org.created_at)}</td>
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1 justify-end">
                       {org.state === "suspended" ? (
@@ -703,6 +700,7 @@ function CreateTenantModal({
 }
 
 function TenantsTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -815,7 +813,7 @@ function TenantsTab() {
                   <td className="px-2 py-2">
                     <Badge variant={stateVariant(tenant.state)}>{tenant.state}</Badge>
                   </td>
-                  <td className="px-2 py-2 text-[var(--text-muted)]">{fmt(tenant.created_at)}</td>
+                  <td className="px-2 py-2 text-[var(--text-muted)]">{fmt.d(tenant.created_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -1725,6 +1723,7 @@ function CreateEntitlementModal({
 }
 
 function ContractsTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const [showCreateContract, setShowCreateContract] = useState(false);
   const [showCreateEntitlement, setShowCreateEntitlement] = useState(false);
@@ -1800,7 +1799,7 @@ function ContractsTab() {
                             {c.plan_ref || "—"}
                           </span>
                           <span className="text-[var(--text-muted)]">
-                            {fmt(c.effective_from)} → {fmt(c.effective_until)}
+                            {fmt.d(c.effective_from)} → {fmt.d(c.effective_until)}
                           </span>
                           <span
                             className="text-[10px] font-mono text-[var(--text-muted)] ml-auto"
@@ -1886,6 +1885,7 @@ function StatCard({
 }
 
 function HealthTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const orgsQ = useQuery({
     queryKey: ["platform-organizations"],
@@ -2039,10 +2039,10 @@ function HealthTab() {
                         {m.quantity.toFixed(2)}
                       </td>
                       <td className="px-2 py-1.5 text-[var(--text-muted)]">
-                        {fmt(m.window_start)}
+                        {fmt.d(m.window_start)}
                       </td>
                       <td className="px-2 py-1.5 text-[var(--text-muted)]">
-                        {fmt(m.window_end)}
+                        {fmt.d(m.window_end)}
                       </td>
                     </tr>
                   );
@@ -2874,6 +2874,7 @@ interface DisplayToken {
 }
 
 function TVModeTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -3004,7 +3005,7 @@ function TVModeTab() {
                   <p className="text-[var(--text-muted)] text-[10px] font-mono truncate">{tok.tenant_id}</p>
                 </div>
                 <span className="text-[var(--text-muted)] whitespace-nowrap">
-                  {t("platformAdmin.tv.expiryPrefix")}{tok.expires_at ? new Date(tok.expires_at).toLocaleDateString(i18n.language) : t("platformAdmin.tv.neverExpires")}
+                  {t("platformAdmin.tv.expiryPrefix")}{tok.expires_at ? fmt.d(tok.expires_at) : t("platformAdmin.tv.neverExpires")}
                 </span>
                 <button
                   onClick={() => setConfirmRevoke(tok.principal_id)}
@@ -3215,6 +3216,7 @@ function actorBadge(kind: string): "success" | "warning" | "danger" | "muted" {
 }
 
 function AuditTab() {
+  const fmt = useFmt();
   const { t } = useTranslation();
   const [filterTenant, setFilterTenant] = useState("");
   const [filterCategory, setFilterCategory] = useState("");
@@ -3334,7 +3336,7 @@ function AuditTab() {
                         {hasDetail ? (isExpanded ? "▼" : "▶") : ""}
                       </td>
                       <td className="px-2 py-1.5 text-[var(--text-muted)] whitespace-nowrap">
-                        {new Date(ev.occurred_at).toLocaleString(i18n.language)}
+                        {fmt.dt(ev.occurred_at)}
                       </td>
                       <td className="px-2 py-1.5" title={ev.tenant_id}>
                         {tenantName ? (
@@ -3396,6 +3398,7 @@ function quotaUsage(key: string, health: TenantHealth): number {
 }
 
 function QuotaHealthTab() {
+  const fmt = useFmt();
   const q = useQuery<TenantHealth[]>({
     queryKey: ["platform-quota-health"],
     queryFn: () => api.get("/api/v1/platform/quota-health"),
@@ -3570,7 +3573,7 @@ function BillingTab() {
                       <Badge variant={stateVariant(c.state)}>{c.state}</Badge>
                     </td>
                     <td className="px-3 py-2 text-[var(--text-muted)]">
-                      {fmt(c.effective_from)} → {c.effective_until ? fmt(c.effective_until) : "∞"}
+                      {fmt.d(c.effective_from)} → {c.effective_until ? fmt.d(c.effective_until) : "∞"}
                     </td>
                     <td className="px-3 py-2">
                       <Badge variant={daysBadge(c.days_remaining, c.state)}>

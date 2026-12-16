@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useTranslation } from "react-i18next";
 import {
@@ -82,6 +83,7 @@ function StatCard({ label, value, icon: Icon, color }: {
 
 export function MarketplacePage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("catalog");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -309,7 +311,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                       {stateIcon(inst.state)}
                     </div>
                     <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {CATEGORY_LABELS[inst.category] ?? inst.category} · Instalada {new Date(inst.installed_at).toLocaleDateString("pt-BR")}
+                      {CATEGORY_LABELS[inst.category] ?? inst.category} · Instalada {fmt.d(inst.installed_at)}
                     </div>
                   </div>
                 </div>

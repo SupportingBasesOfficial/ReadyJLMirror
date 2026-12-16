@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useCanOperate } from "@/hooks/usePermission";
@@ -147,11 +148,6 @@ function typeLabel(t: Finding["finding_type"], tFn: (k: string) => string) {
   return map[t];
 }
 
-function fmtTs(iso: string | null) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString(); } catch { return iso; }
-}
-
 function fmtConfidence(c: number | null) {
   if (c === null) return "—";
   return `${Math.round(c * 100)}%`;
@@ -168,6 +164,7 @@ function fmtNum(n: number | null, decimals = 1) {
 
 function FindingsTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const canOperate = useCanOperate();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -301,8 +298,8 @@ function FindingsTab({ tenantId }: { tenantId: string }) {
 
                   <div className="flex items-center gap-4 text-[10px] text-[var(--text-muted)]">
                     <span>{t("aiops.model")} <span className="font-mono">{f.model_id}</span></span>
-                    <span>{t("aiops.generated")} {fmtTs(f.created_at)}</span>
-                    <span>{t("aiops.expires")} {fmtTs(f.expires_at)}</span>
+                    <span>{t("aiops.generated")} {fmt.dt(f.created_at)}</span>
+                    <span>{t("aiops.expires")} {fmt.dt(f.expires_at)}</span>
                   </div>
                 </div>
               )}
@@ -316,6 +313,7 @@ function FindingsTab({ tenantId }: { tenantId: string }) {
 
 function AnomaliesTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const canOperate = useCanOperate();
@@ -478,7 +476,7 @@ function AnomaliesTab({ tenantId }: { tenantId: string }) {
                         {fmtNum(a.z_score, 2)}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmtTs(a.observed_at)}</td>
+                    <td className="px-3 py-2 text-[var(--text-muted)] whitespace-nowrap">{fmt.dt(a.observed_at)}</td>
                     {canOperate && (
                       <td className="px-3 py-2 text-center">
                         <div className="flex items-center justify-center gap-1.5">
@@ -545,6 +543,7 @@ const OUTCOME_VARIANTS: Record<string, "success" | "danger" | "muted"> = {
 
 function PredictionsTab({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
   const canOperate = useCanOperate();
@@ -648,7 +647,7 @@ function PredictionsTab({ tenantId }: { tenantId: string }) {
                       </Badge>
                     ) : p.predicted_critical_at ? (
                       <Badge variant="danger">
-                        {t("aiops.predictions.critical")} {fmtTs(p.predicted_critical_at)}
+                        {t("aiops.predictions.critical")} {fmt.dt(p.predicted_critical_at)}
                       </Badge>
                     ) : (
                       <Badge variant="warning">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SearchInput, useSearch } from "@/components/ui/search-input";
+import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -62,11 +63,6 @@ function sevVariant(cls?: string): "danger" | "warning" | "info" | "muted" {
   return "muted";
 }
 
-function fmtTs(iso?: string) {
-  if (!iso) return "—";
-  try { return new Date(iso).toLocaleString("pt-BR"); } catch { return iso; }
-}
-
 function StateFilters({ active, onChange }: { active: string; onChange: (v: string) => void }) {
   const { t } = useTranslation();
   const options = [
@@ -97,6 +93,7 @@ function StateFilters({ active, onChange }: { active: string; onChange: (v: stri
 
 function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; onBack: () => void; tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const { toast } = useToast();
   const canOperate = useCanOperate();
   const qc = useQueryClient();
@@ -212,8 +209,8 @@ function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; on
               [t("incidents.fieldAlert"), d.alert_id],
               [t("incidents.fieldAlertState"), d.alert_summary?.lifecycle_state ?? "—"],
               [t("incidents.fieldAssignee"), currentAssignee ? currentAssignee.assignee_principal_id : "—"],
-              [t("incidents.fieldOpenedAt"), fmtTs(d.created_at)],
-              [t("incidents.fieldUpdated"), fmtTs(d.updated_at)],
+              [t("incidents.fieldOpenedAt"), fmt.dt(d.created_at)],
+              [t("incidents.fieldUpdated"), fmt.dt(d.updated_at)],
               [t("incidents.fieldSyncTicket"), d.provider_sync?.provider_ticket_ref ?? d.provider_sync?.sync_state ?? "—"],
             ].map(([l, v]) => (
               <div key={l} className="flex gap-3 py-1.5 border-b border-[var(--border)] last:border-0">
@@ -237,7 +234,7 @@ function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; on
                   <span className="text-[var(--text-muted)]">{t(`incidents.states.${tr.from_state}`, { defaultValue: tr.from_state })}</span>
                   {" → "}
                   <span className="text-[var(--brand)]">{t(`incidents.states.${tr.to_state}`, { defaultValue: tr.to_state })}</span>
-                  <span className="text-[var(--text-muted)] ml-2">{fmtTs(tr.occurred_at)}</span>
+                  <span className="text-[var(--text-muted)] ml-2">{fmt.dt(tr.occurred_at)}</span>
                 </li>
               ))}
             </ul>
@@ -260,7 +257,7 @@ function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; on
               <div className="flex items-center gap-2 mb-1">
                 <User className="w-3 h-3 text-[var(--text-muted)]" />
                 <span className="text-[var(--text-muted)] font-mono">{c.actor_principal_id}</span>
-                <span className="text-[var(--text-muted)] ml-auto">{fmtTs(c.created_at)}</span>
+                <span className="text-[var(--text-muted)] ml-auto">{fmt.dt(c.created_at)}</span>
               </div>
               <p className="text-[var(--text)] whitespace-pre-wrap">{c.body}</p>
             </div>
@@ -313,7 +310,7 @@ function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; on
                 <p className="font-medium">{e.minutes} min
                   {e.description && <span className="text-[var(--text-muted)] font-normal"> — {e.description}</span>}
                 </p>
-                <p className="text-[var(--text-muted)] font-mono">{e.logged_by_principal_id} · {fmtTs(e.logged_at)}</p>
+                <p className="text-[var(--text-muted)] font-mono">{e.logged_by_principal_id} · {fmt.dt(e.logged_at)}</p>
               </div>
             </div>
           ))}
@@ -353,6 +350,7 @@ function IncidentDetail({ incident, onBack, tenantId }: { incident: Incident; on
 
 export function IncidentsPage({ tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const fmt = useFmt();
   const [stateFilter, setStateFilter] = useState("open");
   const [selected, setSelected] = useState<Incident | null>(null);
   const { search, setSearch, deferred: q_lower } = useSearch();
@@ -461,7 +459,7 @@ export function IncidentsPage({ tenantId }: { tenantId: string }) {
                     {t(`incidents.states.${inc.lifecycle_state}`)}
                   </Badge>
                   <span className="text-[10px] text-[var(--text-muted)] hidden sm:block">
-                    {fmtTs(inc.updated_at)}
+                    {fmt.dt(inc.updated_at)}
                   </span>
                 </div>
               </div>
