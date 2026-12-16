@@ -1315,7 +1315,9 @@
       "sessions": "Sessions",
       "mfa": "Two-Factor Auth",
       "privacy": "Privacy (LGPD)",
-      "push": "Push Notifications"
+      "push": "Push Notifications",
+      "avatar": "Avatar",
+      "preferences": "Preferences"
     },
     "sessions": {
       "heading": "Active Sessions",

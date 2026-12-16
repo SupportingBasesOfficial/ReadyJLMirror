@@ -27,7 +27,7 @@ interface Props {
   tenantId: string;
 }
 
-type Tab = "sessions" | "mfa" | "privacy" | "push" | "avatar";
+type Tab = "sessions" | "mfa" | "privacy" | "push" | "avatar" | "preferences";
 
 // ── API helpers ──────────────────────────────────────────────────────────────
 
@@ -780,14 +780,211 @@ function AvatarTab() {
   );
 }
 
+// ── Preferences Tab ───────────────────────────────────────────────────────────
+
+// All IANA timezone names the browser knows — sorted alphabetically.
+const ALL_TIMEZONES: string[] = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf: (k: string) => string[] })
+      .supportedValuesOf("timeZone")
+      .sort();
+  } catch {
+    // Fallback for browsers that don't support supportedValuesOf
+    return [
+      "America/Sao_Paulo", "America/Manaus", "America/Belem",
+      "America/Fortaleza", "America/Recife", "America/Bahia",
+      "America/Noronha", "America/Rio_Branco", "UTC",
+      "America/New_York", "America/Chicago", "America/Los_Angeles",
+      "Europe/London", "Europe/Lisbon", "Europe/Madrid", "Europe/Paris",
+      "Europe/Berlin", "Asia/Tokyo", "Asia/Shanghai", "Asia/Kolkata",
+    ];
+  }
+})();
+
+const DATE_FORMATS = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
+
+function PreferencesTab() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const { data: prefs, isLoading } = useQuery({
+    queryKey: ["user-preferences"],
+    queryFn: () =>
+      apiFetch<{
+        timezone: string; date_format: string;
+        timezone_source: string; date_format_source: string;
+        tenant_timezone: string; tenant_date_format: string;
+        user_timezone: string | null; user_date_format: string | null;
+      }>("/api/v1/me/preferences"),
+    staleTime: 60_000,
+  });
+
+  const [tz, setTz] = useState("");
+  const [fmt, setFmt] = useState("");
+  const [tzSearch, setTzSearch] = useState("");
+  const [initialized, setInitialized] = useState(false);
+
+  if (!initialized && prefs) {
+    setTz(prefs.user_timezone ?? "");
+    setFmt(prefs.user_date_format ?? "");
+    setInitialized(true);
+  }
+
+  const saveMut = useMutation({
+    mutationFn: () =>
+      apiFetch("/api/v1/me/preferences", {
+        method: "PUT",
+        body: JSON.stringify({
+          timezone: tz || null,
+          date_format: fmt || null,
+        }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["user-preferences"] });
+      toast("Preferências salvas", "success");
+    },
+    onError: () => toast("Erro ao salvar preferências", "error"),
+  });
+
+  const clearMut = useMutation({
+    mutationFn: () =>
+      apiFetch("/api/v1/me/preferences", {
+        method: "PUT",
+        body: JSON.stringify({ timezone: null, date_format: null }),
+      }),
+    onSuccess: () => {
+      setTz("");
+      setFmt("");
+      setInitialized(false);
+      qc.invalidateQueries({ queryKey: ["user-preferences"] });
+      toast("Preferências redefinidas para o padrão do tenant", "success");
+    },
+    onError: () => toast("Erro ao redefinir preferências", "error"),
+  });
+
+  const filteredTzs = tzSearch
+    ? ALL_TIMEZONES.filter(z => z.toLowerCase().includes(tzSearch.toLowerCase()))
+    : ALL_TIMEZONES;
+
+  if (isLoading) return <div className="py-6 text-xs text-[var(--text-muted)]">{t("common.loading")}</div>;
+
+  return (
+    <div className="space-y-5 py-2">
+      <p className="text-xs text-[var(--text-muted)]">
+        Sobrepõe as configurações de fuso horário e formato de data do tenant <strong>apenas para você</strong>.
+        Deixe em branco para herdar o padrão do tenant.
+      </p>
+
+      {/* Current effective */}
+      {prefs && (
+        <div className="rounded-lg bg-[var(--surface-2)] border border-[var(--border)] p-3 text-xs space-y-1">
+          <p className="font-medium">Configuração efetiva</p>
+          <p className="text-[var(--text-muted)]">
+            Fuso horário: <span className="font-mono">{prefs.timezone}</span>
+            {" "}
+            <span className={prefs.timezone_source === "user" ? "text-[var(--brand)]" : "text-[var(--text-muted)]"}>
+              ({prefs.timezone_source === "user" ? "sua preferência" : "padrão do tenant"})
+            </span>
+          </p>
+          <p className="text-[var(--text-muted)]">
+            Formato de data: <span className="font-mono">{prefs.date_format}</span>
+            {" "}
+            <span className={prefs.date_format_source === "user" ? "text-[var(--brand)]" : "text-[var(--text-muted)]"}>
+              ({prefs.date_format_source === "user" ? "sua preferência" : "padrão do tenant"})
+            </span>
+          </p>
+          <p className="text-[var(--text-muted)]">
+            Exemplo: {new Intl.DateTimeFormat("pt-BR", {
+              timeZone: prefs.timezone,
+              year: "numeric", month: "2-digit", day: "2-digit",
+              hour: "2-digit", minute: "2-digit", second: "2-digit",
+              hour12: false,
+            }).format(new Date())}
+          </p>
+        </div>
+      )}
+
+      {/* Timezone */}
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-[var(--text-muted)]">
+          Fuso horário (minha preferência)
+        </label>
+        <input
+          type="text"
+          placeholder="Buscar fuso... ex: Sao_Paulo, Tokyo"
+          value={tzSearch}
+          onChange={e => setTzSearch(e.target.value)}
+          className="w-full text-xs rounded border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 focus:outline-none focus:border-[var(--brand)]"
+        />
+        <select
+          value={tz}
+          onChange={e => setTz(e.target.value)}
+          size={6}
+          className="w-full text-xs rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 focus:outline-none focus:border-[var(--brand)]"
+        >
+          <option value="">— herdar do tenant ({prefs?.tenant_timezone}) —</option>
+          {filteredTzs.map(z => (
+            <option key={z} value={z}>{z}</option>
+          ))}
+        </select>
+        {tz && (
+          <p className="text-[10px] text-[var(--text-muted)]">
+            Agora neste fuso: {new Intl.DateTimeFormat("pt-BR", {
+              timeZone: tz,
+              hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+            }).format(new Date())}
+          </p>
+        )}
+      </div>
+
+      {/* Date format */}
+      <div className="space-y-1.5">
+        <label className="text-xs font-medium text-[var(--text-muted)]">
+          Formato de data (minha preferência)
+        </label>
+        <select
+          value={fmt}
+          onChange={e => setFmt(e.target.value)}
+          className="w-full text-xs rounded border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 focus:outline-none focus:border-[var(--brand)]"
+        >
+          <option value="">— herdar do tenant ({prefs?.tenant_date_format}) —</option>
+          {DATE_FORMATS.map(f => <option key={f} value={f}>{f}</option>)}
+        </select>
+      </div>
+
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          onClick={() => saveMut.mutate()}
+          disabled={saveMut.isPending}
+        >
+          {saveMut.isPending ? "Salvando…" : "Salvar preferências"}
+        </Button>
+        {(prefs?.user_timezone || prefs?.user_date_format) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => clearMut.mutate()}
+            disabled={clearMut.isPending}
+          >
+            Redefinir para padrão do tenant
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 const TABS: { id: Tab; labelKey: string }[] = [
-  { id: "sessions", labelKey: "accountSecurity.tabs.sessions" },
-  { id: "mfa", labelKey: "accountSecurity.tabs.mfa" },
-  { id: "privacy", labelKey: "accountSecurity.tabs.privacy" },
-  { id: "push", labelKey: "accountSecurity.tabs.push" },
-  { id: "avatar", labelKey: "accountSecurity.tabs.avatar" },
+  { id: "sessions",     labelKey: "accountSecurity.tabs.sessions" },
+  { id: "mfa",         labelKey: "accountSecurity.tabs.mfa" },
+  { id: "privacy",     labelKey: "accountSecurity.tabs.privacy" },
+  { id: "push",        labelKey: "accountSecurity.tabs.push" },
+  { id: "avatar",      labelKey: "accountSecurity.tabs.avatar" },
+  { id: "preferences", labelKey: "accountSecurity.tabs.preferences" },
 ];
 
 export function AccountSecurityPage({ tenantId: _tenantId }: Props) {
@@ -828,6 +1025,7 @@ export function AccountSecurityPage({ tenantId: _tenantId }: Props) {
       {tab === "privacy" && <PrivacyTab />}
       {tab === "push" && <PushTab />}
       {tab === "avatar" && <AvatarTab />}
+      {tab === "preferences" && <PreferencesTab />}
     </div>
   );
 }

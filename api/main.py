@@ -32,6 +32,7 @@ from shared.db import check_db_ready, close_pool, db_connection, init_pool
 from shared import telemetry
 from api.routers import (
     account_security,
+    me,
     aiops,
     apm,
     client_portal,
@@ -692,6 +693,7 @@ app.include_router(synthetic.router)
 app.include_router(oncall.router)
 app.include_router(account_security.router)
 app.include_router(account_security._public_mfa_router)
+app.include_router(me.router)
 app.include_router(config_drift.router)
 app.include_router(security_audit.router)
 app.include_router(feature_flags.router)

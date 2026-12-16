@@ -1312,7 +1312,9 @@
       "sessions": "Sessões",
       "mfa": "Autenticação de 2 Fatores",
       "privacy": "Privacidade (LGPD)",
-      "push": "Notificações Push"
+      "push": "Notificações Push",
+      "avatar": "Avatar",
+      "preferences": "Preferências"
     },
     "sessions": {
       "heading": "Sessões Ativas",
