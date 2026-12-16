@@ -3199,6 +3199,13 @@ function AuditTab() {
   });
   const categories = categoriesQ.data ?? [];
 
+  const tenantsQ = useQuery<Tenant[]>({
+    queryKey: ["platform-tenants"],
+    queryFn: () => api.get<Tenant[]>("/api/v1/platform/tenants"),
+    staleTime: 60_000,
+  });
+  const tenants = tenantsQ.data ?? [];
+
   const params = new URLSearchParams({ limit: String(limit) });
   if (filterTenant) params.set("tenant_id", filterTenant);
   if (filterAction) params.set("action", filterAction);
@@ -3224,12 +3231,18 @@ function AuditTab() {
       </div>
 
       <div className="flex gap-2 flex-wrap">
-        <input
-          className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-40"
-          placeholder="tenant_id"
+        <select
+          className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-44"
           value={filterTenant}
-          onChange={(e) => setFilterTenant(e.target.value.trim())}
-        />
+          onChange={(e) => setFilterTenant(e.target.value)}
+        >
+          <option value="">Todos os tenants</option>
+          {tenants.map((t) => (
+            <option key={t.tenant_id} value={t.tenant_id}>
+              {t.display_name || t.tenant_id}
+            </option>
+          ))}
+        </select>
         <select
           className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-36"
           value={filterCategory}
