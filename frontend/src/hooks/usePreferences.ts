@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 
@@ -75,4 +76,23 @@ export function fmtDate(
   } catch {
     return String(value);
   }
+}
+
+/**
+ * Hook that returns pre-bound formatters using the user's effective timezone.
+ * Use inside React components:
+ *   const fmt = useFmt();
+ *   fmt.dt(row.occurred_at)   // date + time
+ *   fmt.d(row.created_at)     // date only
+ */
+export function useFmt() {
+  const { timezone } = usePreferences();
+  return useMemo(
+    () => ({
+      dt: (v: string | Date | null | undefined) => fmtDateTime(v, timezone),
+      d: (v: string | Date | null | undefined) => fmtDate(v, timezone),
+      tz: timezone,
+    }),
+    [timezone]
+  );
 }

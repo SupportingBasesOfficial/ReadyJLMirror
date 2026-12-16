@@ -21,22 +21,21 @@ interface TenantSettings {
   date_format?: string;
 }
 
-const TIMEZONES = [
-  "America/Sao_Paulo",
-  "America/Manaus",
-  "America/Belem",
-  "America/Fortaleza",
-  "America/Recife",
-  "America/Bahia",
-  "America/Noronha",
-  "America/Rio_Branco",
-  "UTC",
-  "America/New_York",
-  "America/Chicago",
-  "America/Los_Angeles",
-  "Europe/London",
-  "Europe/Lisbon",
-];
+const TIMEZONES: string[] = (() => {
+  try {
+    return (Intl as unknown as { supportedValuesOf: (k: string) => string[] })
+      .supportedValuesOf("timeZone")
+      .sort();
+  } catch {
+    return [
+      "America/Sao_Paulo", "America/Manaus", "America/Belem",
+      "America/Fortaleza", "America/Recife", "America/Bahia",
+      "America/Noronha", "America/Rio_Branco", "UTC",
+      "America/New_York", "America/Chicago", "America/Los_Angeles",
+      "Europe/London", "Europe/Lisbon",
+    ];
+  }
+})();
 
 const DATE_FORMATS = ["DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD"];
 
@@ -150,6 +149,7 @@ export function TenantSettingsPage({ tenantId }: Props) {
   const [smtpForm, setSmtpForm] = useState<TenantSettings>({});
   const [prefForm, setPrefForm] = useState<TenantSettings>({});
   const [initialized, setInitialized] = useState(false);
+  const [tzSearch, setTzSearch] = useState("");
 
   if (!initialized && settings && branding !== undefined) {
     setBrandForm({
@@ -368,8 +368,22 @@ export function TenantSettingsPage({ tenantId }: Props) {
           </div>
           <div className="space-y-1">
             <label className="text-xs font-medium text-[var(--text-muted)]">{t("tenantSettings.prefs.timezone")}</label>
-            <select value={prefForm.timezone ?? "America/Sao_Paulo"} onChange={e => setPrefForm(f => ({ ...f, timezone: e.target.value }))} className="w-full text-sm rounded border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 focus:outline-none focus:border-[var(--brand)]">
-              {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+            <input
+              type="text"
+              placeholder="Buscar fuso... ex: Sao_Paulo, Tokyo, UTC"
+              value={tzSearch}
+              onChange={e => setTzSearch(e.target.value)}
+              className="w-full text-xs rounded border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 mb-1 focus:outline-none focus:border-[var(--brand)]"
+            />
+            <select
+              value={prefForm.timezone ?? "America/Sao_Paulo"}
+              onChange={e => setPrefForm(f => ({ ...f, timezone: e.target.value }))}
+              size={6}
+              className="w-full text-sm rounded border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 focus:outline-none focus:border-[var(--brand)]"
+            >
+              {(tzSearch ? TIMEZONES.filter(z => z.toLowerCase().includes(tzSearch.toLowerCase())) : TIMEZONES).map(tz => (
+                <option key={tz} value={tz}>{tz}</option>
+              ))}
             </select>
           </div>
           <div className="space-y-1">
