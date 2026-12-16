@@ -148,7 +148,7 @@ interface Org360 {
     permissions: string[];
     state: string;
   }[];
-  members: { principal_id: string; tenant_id: string; role: string; state: string }[];
+  members: { principal_id: string; tenant_id: string; role: string; state: string; display_name: string | null; email: string | null }[];
 }
 
 function OrgDetailPanel({ orgId, orgKind, onClose }: {
@@ -249,20 +249,47 @@ function OrgDetailPanel({ orgId, orgKind, onClose }: {
           </div>
 
           {/* Members */}
-          <div className="bg-[var(--surface)] p-3 space-y-1.5">
+          <div className="bg-[var(--surface)] p-3 space-y-1.5 col-span-2">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2 flex items-center gap-1">
               {t("platformAdmin.org360.membersSection", { count: data.members.length })}
               <InfoIcon text={t("platformAdmin.org360.membersTip")} position="bottom" align="right" />
             </p>
             {data.members.length === 0 ? (
               <p className="text-[11px] text-[var(--text-muted)]">{t("platformAdmin.org360.noMembers")}</p>
-            ) : data.members.map((m, i) => (
-              <div key={m.principal_id + i} className="flex items-center gap-1.5 text-xs">
-                <span className="font-mono text-[10px] text-[var(--text-muted)] flex-1 truncate">{truncate(m.principal_id, 14)}</span>
-                <Badge variant="muted">{m.role}</Badge>
-                <span className="text-[10px] text-[var(--text-muted)] truncate max-w-[80px]">{truncate(m.tenant_id, 10)}</span>
-              </div>
-            ))}
+            ) : (
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                    <th className="text-left py-1 font-medium">Usuário</th>
+                    <th className="text-left py-1 font-medium">E-mail</th>
+                    <th className="text-left py-1 font-medium">Workspace</th>
+                    <th className="text-left py-1 font-medium">Papel</th>
+                    <th className="text-left py-1 font-medium">Estado</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.members.map((m, i) => (
+                    <tr key={m.principal_id + i} className="border-b border-[var(--border)]">
+                      <td className="py-1.5 pr-3">
+                        {m.display_name ? (
+                          <span className="font-medium">{m.display_name}</span>
+                        ) : (
+                          <span className="font-mono text-[var(--text-muted)]">{truncate(m.principal_id, 14)}</span>
+                        )}
+                      </td>
+                      <td className="py-1.5 pr-3 text-[var(--text-muted)]">{m.email || "—"}</td>
+                      <td className="py-1.5 pr-3 font-mono text-[var(--text-muted)] text-[10px]">{truncate(m.tenant_id, 12)}</td>
+                      <td className="py-1.5 pr-3">
+                        <Badge variant={m.role === "admin" ? "warning" : "muted"}>{m.role}</Badge>
+                      </td>
+                      <td className="py-1.5">
+                        <Badge variant={stateVariant(m.state)}>{m.state}</Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       )}

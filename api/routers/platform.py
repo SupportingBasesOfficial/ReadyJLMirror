@@ -361,10 +361,36 @@ async def organization_360(request: Request,
               FROM g1.tenant_memberships m
               JOIN g1.tenants t USING (tenant_id)
              WHERE t.organization_id = %s
+             ORDER BY m.role, m.principal_id
             """, (organization_id,))
-        members = [{"principal_id": r[0], "tenant_id": r[1],
-                    "role": r[2], "state": r[3]}
-                   for r in await cur.fetchall()]
+        raw_members = await cur.fetchall()
+
+    member_ids = list({r[0] for r in raw_members})
+    kc_map: dict = {}
+    if member_ids:
+        try:
+            from shared import keycloak_admin
+            kc_map = await keycloak_admin.get_users_by_ids(member_ids)
+        except Exception:
+            import logging as _logging
+            _logging.getLogger(__name__).warning(
+                "org360: failed to resolve Keycloak display names", exc_info=True)
+
+    members = []
+    for r in raw_members:
+        pid, tid, role, state = r
+        kc = kc_map.get(pid, {})
+        fn = (kc.get("first_name") or "").strip()
+        ln = (kc.get("last_name") or "").strip()
+        display_name = f"{fn} {ln}".strip() or kc.get("email") or None
+        members.append({
+            "principal_id": pid,
+            "tenant_id": tid,
+            "role": role,
+            "state": state,
+            "display_name": display_name,
+            "email": kc.get("email") if kc else None,
+        })
 
     return {
         "organization_id": org[0], "display_name": org[1],
