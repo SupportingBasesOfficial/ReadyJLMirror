@@ -12,9 +12,10 @@ import { logout, api } from "@/api/client";
 import {
   Building2, Server, GitMerge, Users, Package, FileText,
   Activity, Tv2, Network, ClipboardList, BarChart3, CreditCard,
-  ShoppingBag, LogOut, ChevronLeft, ChevronRight, Plus, ShieldAlert, Eye, X,
+  ShoppingBag, LogOut, ChevronLeft, ChevronRight, Plus, ShieldAlert, Eye, X, Settings,
 } from "lucide-react";
 import { PlatformAdminPage, type PlatformAdminTab } from "@/pages/PlatformAdminPage";
+import { AccountSecurityPage } from "@/pages/AccountSecurityPage";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -55,6 +56,7 @@ export function PlatformAdminShell() {
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<PlatformAdminTab>("orgs");
+  const [showAccount, setShowAccount] = useState(false);
   const [mspWizardOpen, setMspWizardOpen] = useState(false);
   const [viewAsOpen, setViewAsOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -161,6 +163,14 @@ export function PlatformAdminShell() {
         {/* Footer: collapse toggle + logout */}
         <div className="border-t border-[var(--border)] p-2 space-y-1">
           <button
+            onClick={() => setShowAccount(true)}
+            title="Minha conta"
+            className="w-full flex items-center gap-2.5 px-2 py-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text)] hover:bg-[var(--surface-hover)] rounded transition-colors cursor-pointer"
+          >
+            <Settings size={14} />
+            {!collapsed && <span>Minha conta</span>}
+          </button>
+          <button
             onClick={() => mutLogout.mutate()}
             title="Sair"
             className="w-full flex items-center gap-2.5 px-2 py-1.5 text-xs text-[var(--text-muted)] hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded transition-colors cursor-pointer"
@@ -219,12 +229,27 @@ export function PlatformAdminShell() {
 
         {/* Content */}
         <main className="flex-1 overflow-y-auto">
-          <PlatformAdminPage
-            tenantId={session.tenant_id ?? ""}
-            activeTab={activeTab}
-            mspWizardOpen={mspWizardOpen}
-            onOpenMSPWizard={setMspWizardOpen}
-          />
+          {showAccount ? (
+            <div className="relative">
+              <div className="flex items-center gap-2 px-6 py-3 border-b border-[var(--border)]">
+                <button
+                  onClick={() => setShowAccount(false)}
+                  className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
+                >
+                  <ChevronLeft size={14} /> Voltar
+                </button>
+                <span className="text-xs text-[var(--text-muted)]">/ Minha conta</span>
+              </div>
+              <AccountSecurityPage tenantId={session.tenant_id ?? ""} />
+            </div>
+          ) : (
+            <PlatformAdminPage
+              tenantId={session.tenant_id ?? ""}
+              activeTab={activeTab}
+              mspWizardOpen={mspWizardOpen}
+              onOpenMSPWizard={setMspWizardOpen}
+            />
+          )}
         </main>
       </div>
       {ViewAsModal}
