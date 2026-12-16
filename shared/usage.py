@@ -63,11 +63,14 @@ def record_sync_usage(conn, *, tenant_id: str,
         INSERT INTO g1.usage_meters
             (usage_id, tenant_id, beneficiary_organization_id,
              contract_id, billing_account_id, meter, quantity,
-             window_start, window_end)
+             window_start, window_end, sync_operation_id)
         VALUES (%s, %s, %s, %s, %s, %s, 1, %s,
-                transaction_timestamp())
+                transaction_timestamp(), %s)
+        ON CONFLICT (tenant_id, sync_operation_id, meter)
+        WHERE sync_operation_id IS NOT NULL
+        DO NOTHING
         """,
         (usage_id, tenant_id, beneficiary, contract_id,
          account_id, f"sync.operation.{operation_kind}",
-         window_start))
+         window_start, sync_operation_id))
     return usage_id
