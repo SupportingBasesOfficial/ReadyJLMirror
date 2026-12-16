@@ -34,65 +34,75 @@ export function usePreferences() {
   return q.data ?? FALLBACK;
 }
 
-/** Format a date/ISO string using the user's effective timezone. */
+/** Extract date parts in a given timezone. */
+function dateParts(d: Date, timeZone: string) {
+  const fmt = (opts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en", { ...opts, timeZone }).format(d);
+  return {
+    yyyy: fmt({ year: "numeric" }),
+    mm:   fmt({ month: "2-digit" }),
+    dd:   fmt({ day: "2-digit" }),
+    hh:   fmt({ hour: "2-digit", hour12: false }),
+    mi:   fmt({ minute: "2-digit" }),
+    ss:   fmt({ second: "2-digit" }),
+  };
+}
+
+/** Apply a date_format pattern ("DD/MM/YYYY", "MM/DD/YYYY", "YYYY-MM-DD") to parts. */
+function applyFormat(parts: ReturnType<typeof dateParts>, dateFormat: string): string {
+  return dateFormat
+    .replace("YYYY", parts.yyyy)
+    .replace("MM",   parts.mm)
+    .replace("DD",   parts.dd);
+}
+
+/** Format a date+time using the user's effective timezone and date_format. */
 export function fmtDateTime(
   value: string | Date | null | undefined,
   timezone: string,
-  locale = "pt-BR"
+  dateFormat = "DD/MM/YYYY"
 ): string {
   if (!value) return "—";
   try {
     const d = typeof value === "string" ? new Date(value) : value;
-    return new Intl.DateTimeFormat(locale, {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    }).format(d);
+    const p = dateParts(d, timezone);
+    return `${applyFormat(p, dateFormat)} ${p.hh}:${p.mi}:${p.ss}`;
   } catch {
     return String(value);
   }
 }
 
-/** Format only the date part. */
+/** Format only the date part using the user's effective timezone and date_format. */
 export function fmtDate(
   value: string | Date | null | undefined,
   timezone: string,
-  locale = "pt-BR"
+  dateFormat = "DD/MM/YYYY"
 ): string {
   if (!value) return "—";
   try {
     const d = typeof value === "string" ? new Date(value) : value;
-    return new Intl.DateTimeFormat(locale, {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(d);
+    return applyFormat(dateParts(d, timezone), dateFormat);
   } catch {
     return String(value);
   }
 }
 
 /**
- * Hook that returns pre-bound formatters using the user's effective timezone.
- * Use inside React components:
+ * Hook that returns pre-bound formatters using the user's effective timezone
+ * and date_format preference.
  *   const fmt = useFmt();
  *   fmt.dt(row.occurred_at)   // date + time
  *   fmt.d(row.created_at)     // date only
  */
 export function useFmt() {
-  const { timezone } = usePreferences();
+  const { timezone, date_format } = usePreferences();
   return useMemo(
     () => ({
-      dt: (v: string | Date | null | undefined) => fmtDateTime(v, timezone),
-      d: (v: string | Date | null | undefined) => fmtDate(v, timezone),
+      dt: (v: string | Date | null | undefined) => fmtDateTime(v, timezone, date_format),
+      d:  (v: string | Date | null | undefined) => fmtDate(v, timezone, date_format),
       tz: timezone,
+      df: date_format,
     }),
-    [timezone]
+    [timezone, date_format]
   );
 }
