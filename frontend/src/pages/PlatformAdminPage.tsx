@@ -3188,15 +3188,24 @@ function actorBadge(kind: string): "success" | "warning" | "danger" | "muted" {
 function AuditTab() {
   const { t } = useTranslation();
   const [filterTenant, setFilterTenant] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
   const [filterAction, setFilterAction] = useState("");
   const [limit, setLimit] = useState(50);
+
+  const categoriesQ = useQuery<string[]>({
+    queryKey: ["platform-audit-actions"],
+    queryFn: () => api.get("/api/v1/platform/audit/actions"),
+    staleTime: 60_000,
+  });
+  const categories = categoriesQ.data ?? [];
 
   const params = new URLSearchParams({ limit: String(limit) });
   if (filterTenant) params.set("tenant_id", filterTenant);
   if (filterAction) params.set("action", filterAction);
+  else if (filterCategory) params.set("category", filterCategory);
 
   const q = useQuery<AuditEvent[]>({
-    queryKey: ["platform-audit", filterTenant, filterAction, limit],
+    queryKey: ["platform-audit", filterTenant, filterCategory, filterAction, limit],
     queryFn: () => api.get(`/api/v1/platform/audit?${params}`),
     refetchInterval: 15_000,
     retry: 1,
@@ -3216,16 +3225,26 @@ function AuditTab() {
 
       <div className="flex gap-2 flex-wrap">
         <input
-          className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-48"
+          className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-40"
           placeholder="tenant_id"
           value={filterTenant}
           onChange={(e) => setFilterTenant(e.target.value.trim())}
         />
+        <select
+          className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-36"
+          value={filterCategory}
+          onChange={(e) => { setFilterCategory(e.target.value); setFilterAction(""); }}
+        >
+          <option value="">Todas categorias</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>{c}</option>
+          ))}
+        </select>
         <input
           className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)] w-48"
-          placeholder="action (ex: quota.exceeded)"
+          placeholder="action exata (ex: auth.login)"
           value={filterAction}
-          onChange={(e) => setFilterAction(e.target.value.trim())}
+          onChange={(e) => { setFilterAction(e.target.value.trim()); setFilterCategory(""); }}
         />
         <select
           className="border border-[var(--border)] rounded-lg px-2 py-1 text-xs bg-[var(--surface)]"

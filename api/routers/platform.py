@@ -1681,12 +1681,23 @@ async def remove_plan_quota(request: Request, plan_id: str,
 
 # ── Cross-tenant audit log ────────────────────────────────────────────────────
 
+@router.get("/audit/actions")
+async def platform_audit_actions(request: Request) -> list[str]:
+    """Return distinct action-category prefixes present in the audit log."""
+    await _require_platform_admin(request)
+    async with db_connection() as conn:
+        cur = await conn.execute("SELECT * FROM audit.list_action_categories()")
+        rows = await cur.fetchall()
+    return [r[0] for r in rows]
+
+
 @router.get("/audit")
 async def platform_audit(
     request: Request,
     limit: int = 50,
     tenant_id: str | None = None,
     action: str | None = None,
+    category: str | None = None,
     actor_id: str | None = None,
     since: str | None = None,
 ) -> list[dict]:
@@ -1699,8 +1710,8 @@ async def platform_audit(
             raise HTTPException(status_code=422, detail="since inválido (ISO 8601)")
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT * FROM audit.list_all_events(%s, %s, %s, %s, %s)",
-            (min(limit, 500), tenant_id, action, actor_id, since_dt),
+            "SELECT * FROM audit.list_all_events(%s, %s, %s, %s, %s, %s)",
+            (min(limit, 500), tenant_id, action, actor_id, since_dt, category),
         )
         rows = await cur.fetchall()
         cols = [d[0] for d in cur.description]
