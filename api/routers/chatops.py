@@ -158,8 +158,16 @@ async def delete_workspace(request: Request, workspace_id: UUID):
             "DELETE FROM g1.chatops_workspace WHERE id=$1 AND tenant_id=$2",
             workspace_id, tid,
         )
-    if result == "DELETE 0":
-        raise HTTPException(404, "workspace não encontrado")
+        if result == "DELETE 0":
+            raise HTTPException(404, "workspace não encontrado")
+        await record_audit_event(
+            conn, tid,
+            action="chatops.workspace.deleted",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="chatops_workspace",
+            subject_id=str(workspace_id),
+        )
 
 
 @router.post("/workspaces/{workspace_id}/ping")
@@ -298,6 +306,14 @@ async def send_message(request: Request, body: SendMessage):
             """,
             tid, ws["id"], body.channel_id, body.entity_type,
             body.entity_id, body.event_type, json.dumps(payload),
+        )
+        await record_audit_event(
+            conn, tid,
+            action="chatops.message.sent",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="chatops_message",
+            subject_id=str(row["id"]),
         )
     return dict(row)
 
