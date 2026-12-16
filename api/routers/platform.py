@@ -1741,7 +1741,35 @@ async def platform_audit(
         )
         rows = await cur.fetchall()
         cols = [d[0] for d in cur.description]
-    return [dict(zip(cols, row)) for row in rows]
+
+    events = [dict(zip(cols, row)) for row in rows]
+
+    principal_ids = list({
+        e["actor_id"] for e in events
+        if e.get("actor_kind") == "principal" and e.get("actor_id")
+    })
+    kc_map: dict = {}
+    if principal_ids:
+        try:
+            from shared import keycloak_admin
+            kc_map = await keycloak_admin.get_users_by_ids(principal_ids)
+        except Exception:
+            import logging as _logging
+            _logging.getLogger(__name__).warning(
+                "audit: failed to resolve Keycloak display names", exc_info=True)
+
+    for e in events:
+        kc = kc_map.get(e.get("actor_id", ""), {})
+        if kc:
+            fn = (kc.get("first_name") or "").strip()
+            ln = (kc.get("last_name") or "").strip()
+            e["actor_display_name"] = f"{fn} {ln}".strip() or kc.get("email") or None
+            e["actor_email"] = kc.get("email")
+        else:
+            e["actor_display_name"] = None
+            e["actor_email"] = None
+
+    return events
 
 
 # ── Quota health (per-tenant usage vs limits) ─────────────────────────────────

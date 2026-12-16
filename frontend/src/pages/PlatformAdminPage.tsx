@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
@@ -3199,6 +3199,8 @@ interface AuditEvent {
   action: string;
   actor_kind: string;
   actor_id: string;
+  actor_display_name: string | null;
+  actor_email: string | null;
   subject_type: string | null;
   subject_id: string | null;
   detail: Record<string, unknown> | null;
@@ -3218,6 +3220,7 @@ function AuditTab() {
   const [filterCategory, setFilterCategory] = useState("");
   const [filterAction, setFilterAction] = useState("");
   const [limit, setLimit] = useState(50);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const categoriesQ = useQuery<string[]>({
     queryKey: ["platform-audit-actions"],
@@ -3308,6 +3311,7 @@ function AuditTab() {
           <table className="w-full text-xs min-w-[700px]">
             <thead>
               <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                <th className="text-left px-2 py-1.5 font-medium w-4"></th>
                 <th className="text-left px-2 py-1.5 font-medium">Quando</th>
                 <th className="text-left px-2 py-1.5 font-medium">Tenant</th>
                 <th className="text-left px-2 py-1.5 font-medium">Ação</th>
@@ -3316,24 +3320,54 @@ function AuditTab() {
               </tr>
             </thead>
             <tbody>
-              {events.map((ev) => (
-                <tr key={ev.audit_event_id} className="border-b border-[var(--border)] hover:bg-[var(--surface-2)]">
-                  <td className="px-2 py-1.5 text-[var(--text-muted)] whitespace-nowrap">
-                    {new Date(ev.occurred_at).toLocaleString(i18n.language)}
-                  </td>
-                  <td className="px-2 py-1.5 font-mono text-[var(--text-muted)]" title={ev.tenant_id}>
-                    {truncate(ev.tenant_id, 10)}
-                  </td>
-                  <td className="px-2 py-1.5 font-mono" style={{ color: "var(--text)" }}>{ev.action}</td>
-                  <td className="px-2 py-1.5">
-                    <Badge variant={actorBadge(ev.actor_kind)}>{ev.actor_kind}</Badge>
-                    <span className="ml-1 text-[var(--text-muted)] font-mono">{truncate(ev.actor_id, 10)}</span>
-                  </td>
-                  <td className="px-2 py-1.5 text-[var(--text-muted)]">
-                    {ev.subject_type ? `${ev.subject_type}:${truncate(ev.subject_id ?? "", 8)}` : "—"}
-                  </td>
-                </tr>
-              ))}
+              {events.map((ev) => {
+                const isExpanded = expandedId === ev.audit_event_id;
+                const tenantName = tenants.find(t => t.tenant_id === ev.tenant_id)?.display_name;
+                const hasDetail = ev.detail && Object.keys(ev.detail).length > 0;
+                return (
+                  <React.Fragment key={ev.audit_event_id}>
+                    <tr
+                      className={`border-b border-[var(--border)] hover:bg-[var(--surface-2)] ${hasDetail ? "cursor-pointer" : ""}`}
+                      onClick={() => hasDetail && setExpandedId(isExpanded ? null : ev.audit_event_id)}
+                    >
+                      <td className="px-2 py-1.5 text-[var(--text-muted)]">
+                        {hasDetail ? (isExpanded ? "▼" : "▶") : ""}
+                      </td>
+                      <td className="px-2 py-1.5 text-[var(--text-muted)] whitespace-nowrap">
+                        {new Date(ev.occurred_at).toLocaleString(i18n.language)}
+                      </td>
+                      <td className="px-2 py-1.5" title={ev.tenant_id}>
+                        {tenantName ? (
+                          <span className="font-medium">{tenantName}</span>
+                        ) : (
+                          <span className="font-mono text-[var(--text-muted)]">{truncate(ev.tenant_id, 10)}</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5 font-mono" style={{ color: "var(--text)" }}>{ev.action}</td>
+                      <td className="px-2 py-1.5">
+                        <Badge variant={actorBadge(ev.actor_kind)}>{ev.actor_kind}</Badge>
+                        {ev.actor_display_name ? (
+                          <span className="ml-1 font-medium" title={ev.actor_id}>{ev.actor_display_name}</span>
+                        ) : (
+                          <span className="ml-1 text-[var(--text-muted)] font-mono">{truncate(ev.actor_id, 10)}</span>
+                        )}
+                      </td>
+                      <td className="px-2 py-1.5 text-[var(--text-muted)]">
+                        {ev.subject_type ? `${ev.subject_type}:${truncate(ev.subject_id ?? "", 8)}` : "—"}
+                      </td>
+                    </tr>
+                    {isExpanded && hasDetail && (
+                      <tr className="bg-[var(--surface-2)]">
+                        <td colSpan={6} className="px-4 py-2">
+                          <pre className="text-[10px] font-mono text-[var(--text-muted)] whitespace-pre-wrap break-all max-h-48 overflow-y-auto">
+                            {JSON.stringify(ev.detail, null, 2)}
+                          </pre>
+                        </td>
+                      </tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
