@@ -528,7 +528,7 @@ async def set_avatar(body: AvatarBody, request: Request) -> dict:
 
     async with db_connection() as conn:
         await conn.execute(
-            "UPDATE g1.principals SET avatar_data = %s, avatar_content_type = %s WHERE id = %s",
+            "UPDATE g1.principals SET avatar_data = %s, avatar_content_type = %s WHERE principal_id = %s",
             (body.data, body.content_type, principal_id),
         )
         await conn.commit()
@@ -545,7 +545,7 @@ async def delete_avatar(request: Request) -> dict:
 
     async with db_connection() as conn:
         await conn.execute(
-            "UPDATE g1.principals SET avatar_data = NULL, avatar_content_type = NULL WHERE id = %s",
+            "UPDATE g1.principals SET avatar_data = NULL, avatar_content_type = NULL WHERE principal_id = %s",
             (principal_id,),
         )
         await conn.commit()
