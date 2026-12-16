@@ -595,12 +595,14 @@ async def mfa_recover_account(body: MFARecoverBody) -> dict:
         raise HTTPException(status_code=400, detail="Invalid email or recovery code")
     principal_id = users[0]["id"]
 
-    # 2. Validate the recovery code
+    # 2. Atomically claim the recovery code with UPDATE ... RETURNING to prevent
+    # race conditions — two concurrent requests with the same code cannot both
+    # succeed because only one UPDATE wins the used_at IS NULL predicate.
     async with db_connection() as conn:
         cur = await conn.execute(
-            "SELECT code_id FROM g1.mfa_recovery_codes "
+            "UPDATE g1.mfa_recovery_codes SET used_at = now() "
             "WHERE principal_id = %s AND code_hash = %s AND used_at IS NULL "
-            "LIMIT 1",
+            "RETURNING code_id",
             (principal_id, code_hash),
         )
         row = await cur.fetchone()
@@ -608,30 +610,8 @@ async def mfa_recover_account(body: MFARecoverBody) -> dict:
             raise HTTPException(status_code=400, detail="Invalid email or recovery code")
         code_id = row[0]
 
-        # 3. Mark code as used (before removing MFA to avoid partial state)
-        await conn.execute(
-            "UPDATE g1.mfa_recovery_codes SET used_at = now() WHERE code_id = %s",
-            (code_id,),
-        )
-
-        # 4. Remove OTP credential from Keycloak
-        async with httpx.AsyncClient() as client:
-            creds_r = await client.get(
-                f"{_REALM_BASE}/users/{principal_id}/credentials",
-                headers=headers,
-                timeout=10,
-            )
-        if creds_r.status_code < 400:
-            otp_ids = [c["id"] for c in creds_r.json() if c.get("type") == "otp"]
-            async with httpx.AsyncClient() as client:
-                for cred_id in otp_ids:
-                    await client.delete(
-                        f"{_REALM_BASE}/users/{principal_id}/credentials/{cred_id}",
-                        headers=headers,
-                        timeout=10,
-                    )
-
-        # 5. Audit event (best-effort — no tenant context available here)
+        # 3. Audit event committed before the Keycloak HTTP calls so the DB
+        # connection is released promptly (Keycloak calls can take up to 10 s).
         try:
             await record_audit_event(
                 conn, None,
@@ -646,5 +626,23 @@ async def mfa_recover_account(body: MFARecoverBody) -> dict:
             pass
 
         await conn.commit()
+
+    # 4. Remove OTP credential from Keycloak — done outside the DB context so
+    # the pool connection is not held during external HTTP calls.
+    async with httpx.AsyncClient() as client:
+        creds_r = await client.get(
+            f"{_REALM_BASE}/users/{principal_id}/credentials",
+            headers=headers,
+            timeout=10,
+        )
+    if creds_r.status_code < 400:
+        otp_ids = [c["id"] for c in creds_r.json() if c.get("type") == "otp"]
+        async with httpx.AsyncClient() as client:
+            for cred_id in otp_ids:
+                await client.delete(
+                    f"{_REALM_BASE}/users/{principal_id}/credentials/{cred_id}",
+                    headers=headers,
+                    timeout=10,
+                )
 
     return {"ok": True, "message": "MFA removed. You can now log in without TOTP and re-enroll a new device."}
