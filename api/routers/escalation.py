@@ -150,6 +150,7 @@ async def delete_policy(policy_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="policy not found")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -232,6 +233,7 @@ async def add_step(policy_id: str, request: Request,
                     status_code=409,
                     detail=f"step {body.step_number} already exists")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -254,6 +256,7 @@ async def delete_step(policy_id: str, step_number: int,
                 raise HTTPException(status_code=404,
                                     detail="step not found")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -286,6 +289,7 @@ async def arm_alert(alert_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="policy not found")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -307,6 +311,7 @@ async def disarm_alert(alert_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="no active escalation on this alert")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
