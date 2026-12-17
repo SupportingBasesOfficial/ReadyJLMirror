@@ -9,9 +9,8 @@ Covers:
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock
 
-import pytest
 
 from workers import data_retention
 from workers.data_retention import _process_pending

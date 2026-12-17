@@ -8,7 +8,6 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-import pytest
 
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
