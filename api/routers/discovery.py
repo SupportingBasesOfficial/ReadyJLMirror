@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
@@ -354,7 +353,7 @@ async def bulk_upsert_results(session_id: str, body: BulkResultsBody, request: R
 
         # Build parameterized bulk upsert
         placeholders = ", ".join(
-            f"(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)" for _ in rows_values
+            "(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)" for _ in rows_values
         )
         flat_vals: list = [v for row in rows_values for v in row]
         await conn.execute(

@@ -167,13 +167,21 @@ async def list_patches(
     vals: list = [tid]
     n = 2
     if host:
-        where.append(f"p.target_host=${ n}"); vals.append(host); n += 1
+        where.append(f"p.target_host=${n}")
+        vals.append(host)
+        n += 1
     if severity:
-        where.append(f"p.severity=${n}"); vals.append(severity); n += 1
+        where.append(f"p.severity=${n}")
+        vals.append(severity)
+        n += 1
     if status:
-        where.append(f"p.status=${n}"); vals.append(status); n += 1
+        where.append(f"p.status=${n}")
+        vals.append(status)
+        n += 1
     if requires_reboot is not None:
-        where.append(f"p.requires_reboot=${n}"); vals.append(requires_reboot); n += 1
+        where.append(f"p.requires_reboot=${n}")
+        vals.append(requires_reboot)
+        n += 1
     vals.append(limit)
     async with db_connection() as conn:
         rows = await conn.fetch(

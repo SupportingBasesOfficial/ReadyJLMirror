@@ -1,7 +1,7 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, field_validator
 from typing import Optional, List
-from datetime import datetime, timezone
+from datetime import datetime
 import uuid
 
 from shared.auth import _require_operate, _require_ctx
@@ -337,7 +337,7 @@ async def list_snapshots(request: Request, job_id: str, limit: int = 50):
 async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpdate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    access.get("user_id", "system")
     conn = await db_connection()
     try:
         existing = await conn.fetchrow(

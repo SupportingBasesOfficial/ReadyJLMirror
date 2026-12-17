@@ -125,7 +125,7 @@ async def get_template(request: Request, template_id: UUID):
 async def update_template(request: Request, template_id: UUID, body: TemplateCreate):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    ctx["user_id"]
     async with db_connection() as conn:
         row = await conn.fetchrow(
             """
@@ -146,7 +146,7 @@ async def update_template(request: Request, template_id: UUID, body: TemplateCre
 async def delete_template(request: Request, template_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    ctx["user_id"]
     async with db_connection() as conn:
         result = await conn.execute(
             "DELETE FROM g1.export_template WHERE id=$1 AND tenant_id=$2",
