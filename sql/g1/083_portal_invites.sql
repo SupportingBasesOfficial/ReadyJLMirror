@@ -37,9 +37,11 @@ CREATE TABLE IF NOT EXISTS g1.portal_session (
     last_used_at    TIMESTAMPTZ
 );
 
+-- Partial predicate removed: now() is STABLE, not IMMUTABLE — PostgreSQL
+-- rejects it in index predicates. The token_digest column index suffices;
+-- expiry filtering happens in the query WHERE clause.
 CREATE INDEX IF NOT EXISTS portal_session_digest
-    ON g1.portal_session (token_digest)
-    WHERE expires_at > now();
+    ON g1.portal_session (token_digest);
 
 -- Worker BYPASSRLS tem acesso para criar sessões e validar tokens
 GRANT SELECT, INSERT, UPDATE ON g1.portal_invite  TO jlmirror_worker;
