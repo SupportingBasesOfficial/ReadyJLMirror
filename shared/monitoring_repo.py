@@ -853,7 +853,6 @@ class PgHostInventoryRepository:
                 result.credential_generation_ref,
             ),
         )
-        snapshot_already_existed = cur.rowcount == 0
 
         if result.succeeded:
             self._persist_snapshot(claim, result, snapshot_evidence_id)

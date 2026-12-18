@@ -21,7 +21,6 @@ import psycopg
 from providers.email import EmailError, send_message as send_email
 from providers.slack import SlackError, send_message as send_slack
 from providers.whatsapp import WhatsAppError, send_message as send_whatsapp
-from shared.config import settings
 from shared import notification
 from workers.base import ResilientWorker
 

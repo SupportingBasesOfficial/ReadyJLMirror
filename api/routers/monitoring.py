@@ -18,8 +18,6 @@ import logging
 import secrets
 from typing import Annotated
 
-logger = logging.getLogger(__name__)
-
 from fastapi import APIRouter, Header, HTTPException, Request, status
 from pydantic import BaseModel
 
@@ -63,6 +61,8 @@ from jlmirror_monitoring.health_projection import (
     SeverityClass,
     derive_health,
 )
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/monitoring", tags=["monitoring"])
 

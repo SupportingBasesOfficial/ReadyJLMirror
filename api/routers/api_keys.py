@@ -111,7 +111,7 @@ async def create_api_key(request: Request, body: ApiKeyCreate) -> dict:
                 (tenant, principal, digest, body.label.strip(), body.scopes),
             )
             key_id = (await cur.fetchone())[0]
-        except Exception as exc:
+        except Exception:
             raise HTTPException(status_code=500, detail="key creation failed")
         await conn.commit()
 

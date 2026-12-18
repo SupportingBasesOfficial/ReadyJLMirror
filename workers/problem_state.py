@@ -36,7 +36,6 @@ from jlmirror_monitoring.validation_worker import (
 from providers.credentials import ChainedCredentialResolver
 from providers.egress import DevOutboundAdmission
 from providers.zabbix import ZabbixClient
-from shared.config import settings
 from shared import alerting_eval
 from shared import telemetry
 from shared.monitoring_repo import (

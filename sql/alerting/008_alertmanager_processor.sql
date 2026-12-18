@@ -58,19 +58,40 @@ ALTER TABLE alerting.alert
     ADD COLUMN IF NOT EXISTS alertmanager_source_id  TEXT,
     ADD COLUMN IF NOT EXISTS alertmanager_fingerprint TEXT;
 
--- ── 4. Track processing state on alertmanager_event ───────────────────────
+-- ── 4-5. Extend g1.alertmanager_event (only when the table exists) ─────────
+-- The migrate script applies sql/ in global lexicographic order, so
+-- alerting/008 runs before g1/019_g34_alertmanager.sql creates the table.
+-- Wrapping in DO $$ avoids a hard failure in environments without TimescaleDB
+-- where the g1 migrations have not yet run. The columns/index/grant are
+-- applied by g1 migrations once the table exists.
 
-ALTER TABLE g1.alertmanager_event
-    ADD COLUMN IF NOT EXISTS processed_at TIMESTAMPTZ,
-    ADD COLUMN IF NOT EXISTS alert_id     TEXT;
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = 'g1' AND table_name = 'alertmanager_event'
+    ) THEN
+        -- 4. Track processing state on alertmanager_event
+        ALTER TABLE g1.alertmanager_event
+            ADD COLUMN IF NOT EXISTS processed_at TIMESTAMPTZ,
+            ADD COLUMN IF NOT EXISTS alert_id     TEXT;
 
--- Fast path for the processor: unprocessed events only.
-CREATE INDEX IF NOT EXISTS alertmanager_event_unprocessed_idx
-    ON g1.alertmanager_event (tenant_id, received_at)
-    WHERE processed_at IS NULL;
+        -- Fast path for the processor: unprocessed events only.
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_indexes
+            WHERE schemaname = 'g1'
+              AND tablename  = 'alertmanager_event'
+              AND indexname  = 'alertmanager_event_unprocessed_idx'
+        ) THEN
+            CREATE INDEX alertmanager_event_unprocessed_idx
+                ON g1.alertmanager_event (tenant_id, received_at)
+                WHERE processed_at IS NULL;
+        END IF;
 
--- ── 5. Grant UPDATE to worker (INSERT already granted in 019) ─────────────
-
-GRANT UPDATE ON g1.alertmanager_event TO jlmirror_worker;
+        -- 5. Grant UPDATE to worker (INSERT already granted in 019)
+        GRANT UPDATE ON g1.alertmanager_event TO jlmirror_worker;
+    END IF;
+END
+$$;
 
 COMMIT;

@@ -31,8 +31,18 @@ ALTER TABLE alerting.alert
     ));
 
 -- ── 2. Track the open alert per synthetic check ───────────────────────────
+-- monitoring.synthetic_check is created by monitoring/024 which sorts after
+-- alerting/ in rglob order; wrap in IF EXISTS so both orderings succeed.
 
-ALTER TABLE monitoring.synthetic_check
-    ADD COLUMN IF NOT EXISTS alert_id TEXT;
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.tables
+         WHERE table_schema = 'monitoring' AND table_name = 'synthetic_check'
+    ) THEN
+        ALTER TABLE monitoring.synthetic_check
+            ADD COLUMN IF NOT EXISTS alert_id TEXT;
+    END IF;
+END $$;
 
 COMMIT;

@@ -76,6 +76,8 @@ _KNOWN_DUPLICATE_PREFIXES: set[tuple[str, str]] = {
     ("g1", "033"),
     ("g1", "050"),
     ("g1", "051"),
+    ("g1", "998"),   # 998_seed_prod_e2e_users.sql + 998_seed_prod_test_users.sql (seeds de ambiente, não migrations funcionais)
+    ("g1", "999"),   # 999_seed_e2e_test_users.sql + (futuro) seeds adicionais de test
     ("alerting", "005"),
     ("monitoring", "023"),
     ("monitoring", "033"),  # 033_fix_config_drift + 033_rls_maintenance_window_force (criados em paralelo)

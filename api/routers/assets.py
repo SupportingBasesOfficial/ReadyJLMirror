@@ -100,14 +100,21 @@ async def list_assets(
     vals: list = [tid]
     n = 2
     if asset_type:
-        where.append(f"a.asset_type=${n}"); vals.append(asset_type); n += 1
+        where.append(f"a.asset_type=${n}")
+        vals.append(asset_type)
+        n += 1
     if status:
-        where.append(f"a.status=${n}"); vals.append(status); n += 1
+        where.append(f"a.status=${n}")
+        vals.append(status)
+        n += 1
     if category:
-        where.append(f"a.category=${n}"); vals.append(category); n += 1
+        where.append(f"a.category=${n}")
+        vals.append(category)
+        n += 1
     if search:
         where.append(f"(a.name ILIKE ${n} OR a.serial_number ILIKE ${n} OR a.license_key ILIKE ${n})")
-        vals.append(f"%{search}%"); n += 1
+        vals.append(f"%{search}%")
+        n += 1
     vals.append(limit)
     async with db_connection() as conn:
         rows = await conn.fetch(

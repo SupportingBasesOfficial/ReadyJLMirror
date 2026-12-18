@@ -284,15 +284,20 @@ async def update_endpoint(request: Request, endpoint_id: str, body: WebhookEndpo
     params: list = []
 
     if body.name is not None:
-        updates.append("name = %s"); params.append(body.name)
+        updates.append("name = %s")
+        params.append(body.name)
     if body.url is not None:
-        updates.append("url = %s"); params.append(body.url)
+        updates.append("url = %s")
+        params.append(body.url)
     if body.secret is not None:
-        updates.append("secret = %s"); params.append(body.secret)
+        updates.append("secret = %s")
+        params.append(body.secret)
     if body.event_types is not None:
-        updates.append("event_types = %s"); params.append(body.event_types)
+        updates.append("event_types = %s")
+        params.append(body.event_types)
     if body.enabled is not None:
-        updates.append("enabled = %s"); params.append(body.enabled)
+        updates.append("enabled = %s")
+        params.append(body.enabled)
 
     if not updates:
         raise HTTPException(status_code=422, detail="nothing to update")

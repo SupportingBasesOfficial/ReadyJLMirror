@@ -20,13 +20,19 @@
 -- Este arquivo documenta a estrutura; para apply use o script shell.
 
 -- Delegated grant: test-msp-operator pode acessar tenant:a via org:msp-alpha
+-- Guard: principal.test-msp-operator só existe após seed_test_users.sh;
+-- em CI não há Keycloak, então pulamos silenciosamente via WHERE EXISTS.
 INSERT INTO g1.delegated_grants
     (grant_id, source_organization_id, target_tenant_id,
      principal_id, permissions, state, granted_by)
-VALUES
-    ('grant-test-msp-op-a', 'org:msp-alpha', 'tenant:a',
-     'principal.test-msp-operator',
-     ARRAY['tenant:read','monitoring:read','monitoring:operate',
-           'alerting:read','alerting:operate','observability:read'],
-     'active', 'seed-test')
+SELECT
+    'grant-test-msp-op-a', 'org:msp-alpha', 'tenant:a',
+    'principal.test-msp-operator',
+    ARRAY['tenant:read','monitoring:read','monitoring:operate',
+          'alerting:read','alerting:operate','observability:read'],
+    'active', 'seed-test'
+WHERE EXISTS (
+    SELECT 1 FROM g1.principals
+     WHERE principal_id = 'principal.test-msp-operator'
+)
 ON CONFLICT DO NOTHING;

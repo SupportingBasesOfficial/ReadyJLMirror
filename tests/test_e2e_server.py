@@ -16,9 +16,7 @@ from __future__ import annotations
 
 import os
 import re
-import sys
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional
 
 import httpx
@@ -81,7 +79,7 @@ def _login(username: str, password: str = E2E_PASS) -> Optional[httpx.Client]:
         form_action = m.group(1).replace("&amp;", "&")
 
         # 3. Submeter credenciais
-        r2 = client.post(form_action, data={"username": username, "password": password})
+        client.post(form_action, data={"username": username, "password": password})
 
         # 4. Verificar que temos sessão — requer cookie jl_session explícito.
         # Em produção o BFF "fail closed": usuários sem registro em g1.principals

@@ -33,7 +33,6 @@ import os
 import psycopg
 
 from shared import telemetry
-from shared.config import settings
 from workers.base import ResilientWorker
 
 logger = logging.getLogger(__name__)

@@ -9,7 +9,6 @@ import os
 import sys
 from unittest.mock import patch
 
-import pytest
 
 
 def _run_preflight(env: dict[str, str]):

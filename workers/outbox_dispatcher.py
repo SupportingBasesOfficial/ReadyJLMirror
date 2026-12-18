@@ -21,7 +21,6 @@ from __future__ import annotations
 import base64
 import logging
 import os
-import time
 from datetime import datetime, timezone
 
 import httpx
@@ -30,7 +29,6 @@ import psycopg
 from api.routers.async_ops import _outbox
 from jlmirror_async.outbox import BrokerPublicationReceipt
 from shared import telemetry
-from shared.config import settings
 from workers.base import ResilientWorker
 
 logger = logging.getLogger(__name__)

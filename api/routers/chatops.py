@@ -1,7 +1,5 @@
-﻿import hashlib
-import hmac
+﻿import hmac
 import json
-import time
 from typing import Optional
 from uuid import UUID
 
@@ -154,7 +152,7 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
 async def delete_workspace(request: Request, workspace_id: UUID):
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    ctx["user_id"]
     async with db_connection() as conn:
         result = await conn.execute(
             "DELETE FROM g1.chatops_workspace WHERE id=$1 AND tenant_id=$2",
@@ -281,7 +279,7 @@ async def send_message(request: Request, body: SendMessage):
     """Registra e (futuramente) envia mensagem para canal via worker."""
     ctx = _require_operate(request)
     tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    ctx["user_id"]
     async with db_connection() as conn:
         ws = await conn.fetchrow(
             "SELECT * FROM g1.chatops_workspace WHERE id=$1 AND tenant_id=$2 AND status='active'",
