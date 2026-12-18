@@ -300,7 +300,7 @@ async def upsert_threshold(request: Request, body: ThresholdUpsert) -> dict:
         await record_audit_event(
             conn, tid,
             action="capacity.threshold_upserted",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=pid,
             subject_type="capacity_threshold",
             subject_id=body.resource_id,
@@ -322,7 +322,7 @@ async def delete_threshold(request: Request, threshold_id: str) -> None:
         await record_audit_event(
             conn, tid,
             action="capacity.threshold_deleted",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=pid,
             subject_type="capacity_threshold",
             subject_id=threshold_id,

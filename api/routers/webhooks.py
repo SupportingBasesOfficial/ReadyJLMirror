@@ -249,8 +249,7 @@ async def create_endpoint(request: Request, body: WebhookEndpointCreate) -> dict
             (tid, body.name, body.url, body.secret, body.event_types, body.enabled, pid),
         )
         row = await cur.fetchone()
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.created",
-                                 {"endpoint_id": str(row[0]), "name": body.name, "url": body.url})
+        await record_audit_event(conn, tid, action="webhook_endpoint.created", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(row[0]), detail={"name": body.name, "url": body.url})
     return {"endpoint_id": str(row[0]), "created_at": row[1].isoformat()}
 
 
@@ -312,8 +311,7 @@ async def update_endpoint(request: Request, endpoint_id: str, body: WebhookEndpo
         row = await cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.updated",
-                                 {"endpoint_id": endpoint_id, **body.model_dump(exclude_none=True)})
+        await record_audit_event(conn, tid, action="webhook_endpoint.updated", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id), detail=body.model_dump(exclude_none=True))
     return {"endpoint_id": str(row[0])}
 
 
@@ -328,7 +326,7 @@ async def delete_endpoint(request: Request, endpoint_id: str) -> None:
         row = await cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.deleted", {"endpoint_id": endpoint_id})
+        await record_audit_event(conn, tid, action="webhook_endpoint.deleted", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id))
 
 
 @router.post("/{endpoint_id}/test")
@@ -339,8 +337,7 @@ async def test_endpoint(request: Request, endpoint_id: str) -> dict:
             "message": "Test dispatch from JLMirror",
             "triggered_by": pid,
         })
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.tested",
-                                 {"endpoint_id": endpoint_id, "status": result["status"]})
+        await record_audit_event(conn, tid, action="webhook_endpoint.tested", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id), detail={"status": result["status"]})
     return result
 
 

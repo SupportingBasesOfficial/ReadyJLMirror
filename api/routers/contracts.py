@@ -200,8 +200,7 @@ async def create_contract(request: Request, body: ContractCreate) -> dict:
              body.client_id, body.notes, pid),
         )
         row = await cur.fetchone()
-        await record_audit_event(conn, pid, tid, "contract.created",
-                                 {"contract_id": str(row[0]), "name": body.name})
+        await record_audit_event(conn, tid, action="contract.created", actor_kind="principal", actor_id=pid, subject_type="contract", subject_id=str(row[0]), detail={"name": body.name})
     return {"contract_id": str(row[0]), "created_at": row[1].isoformat()}
 
 
@@ -259,8 +258,7 @@ async def update_contract(request: Request, contract_id: str, body: ContractUpda
         row = await cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "contract.updated",
-                                 {"contract_id": contract_id, **body.model_dump(exclude_none=True)})
+        await record_audit_event(conn, tid, action="contract.updated", actor_kind="principal", actor_id=pid, subject_type="contract", subject_id=str(contract_id), detail=body.model_dump(exclude_none=True))
     return {"contract_id": str(row[0])}
 
 
@@ -274,7 +272,7 @@ async def delete_contract(request: Request, contract_id: str) -> None:
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "contract.deleted", {"contract_id": contract_id})
+        await record_audit_event(conn, tid, action="contract.deleted", actor_kind="principal", actor_id=pid, subject_type="contract", subject_id=str(contract_id))
 
 
 # ---------------------------------------------------------------------------
@@ -326,8 +324,7 @@ async def add_hours(request: Request, contract_id: str, body: HourEntry) -> dict
             (contract_id, tid, body.description, body.hours, entry_date, pid),
         )
         row = await cur2.fetchone()
-        await record_audit_event(conn, pid, tid, "contract.hours_added",
-                                 {"contract_id": contract_id, "hours": body.hours, "date": str(entry_date)})
+        await record_audit_event(conn, tid, action="contract.hours_added", actor_kind="principal", actor_id=pid, subject_type="contract_hour_entry", subject_id=str(row[0]), detail={"contract_id": contract_id, "hours": body.hours, "date": str(entry_date)})
     return {"entry_id": str(row[0]), "created_at": row[1].isoformat()}
 
 
@@ -341,7 +338,7 @@ async def delete_hour_entry(request: Request, contract_id: str, entry_id: str) -
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "contract.hours_deleted", {"entry_id": entry_id})
+        await record_audit_event(conn, tid, action="contract.hours_deleted", actor_kind="principal", actor_id=pid, subject_type="contract_hour_entry", subject_id=str(entry_id))
 
 
 # ---------------------------------------------------------------------------
@@ -407,9 +404,7 @@ async def create_closure(request: Request, contract_id: str, body: ClosureCreate
              monthly_hours, used_hours, total_amount, body.notes),
         )
         row = await cur3.fetchone()
-        await record_audit_event(conn, pid, tid, "contract.closure_created",
-                                 {"contract_id": contract_id, "period": f"{body.period_start}/{body.period_end}",
-                                  "used_hours": used_hours})
+        await record_audit_event(conn, tid, action="contract.closure_created", actor_kind="principal", actor_id=pid, subject_type="contract_closure", subject_id=str(row[0]), detail={"contract_id": contract_id, "period": f"{body.period_start}/{body.period_end}", "used_hours": used_hours})
     return {
         "closure_id": str(row[0]),
         "used_hours": used_hours,
@@ -437,6 +432,5 @@ async def update_closure_status(request: Request, contract_id: str, closure_id: 
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "contract.closure_updated",
-                                 {"closure_id": closure_id, "status": status})
+        await record_audit_event(conn, tid, action="contract.closure_updated", actor_kind="principal", actor_id=pid, subject_type="contract_closure", subject_id=str(closure_id), detail={"status": status})
     return {"closure_id": closure_id, "status": status}

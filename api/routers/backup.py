@@ -185,7 +185,7 @@ async def create_job(request: Request, body: JobCreate):
         await record_audit_event(
             conn, tid,
             action="backup_job.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="backup_job",
             subject_id=str(row["job_id"]),
@@ -247,7 +247,7 @@ async def update_job(request: Request, job_id: str, body: JobUpdate):
         await record_audit_event(
             conn, tid,
             action="backup_job.update",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="backup_job",
             subject_id=job_id,
@@ -270,7 +270,7 @@ async def delete_job(request: Request, job_id: str):
         await record_audit_event(
             conn, tid,
             action="backup_job.delete",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="backup_job",
             subject_id=job_id,
@@ -298,7 +298,7 @@ async def trigger_snapshot(request: Request, job_id: str):
         await record_audit_event(
             conn, tid,
             action="backup_snapshot.trigger",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="backup_snapshot",
             subject_id=str(row["snapshot_id"]),
@@ -377,7 +377,7 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
         await record_audit_event(
             conn, tid,
             action="backup.snapshot.updated",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="snapshot",
             subject_id=snapshot_id,
@@ -399,7 +399,7 @@ async def delete_snapshot(request: Request, snapshot_id: str):
         await record_audit_event(
             conn, tid,
             action="backup_snapshot.delete",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="backup_snapshot",
             subject_id=snapshot_id,

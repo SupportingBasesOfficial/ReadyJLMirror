@@ -169,7 +169,7 @@ async def create_cluster(request: Request, body: ClusterCreate):
         await record_audit_event(
             conn, tid,
             action="k8s_cluster.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="k8s_cluster",
             subject_id=str(row["cluster_id"]),
@@ -223,7 +223,7 @@ async def update_cluster(request: Request, cluster_id: str, body: ClusterUpdate)
         await record_audit_event(
             conn, tid,
             action="k8s_cluster.update",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="k8s_cluster",
             subject_id=cluster_id,
@@ -246,7 +246,7 @@ async def delete_cluster(request: Request, cluster_id: str):
         await record_audit_event(
             conn, tid,
             action="k8s_cluster.delete",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="k8s_cluster",
             subject_id=cluster_id,
@@ -423,7 +423,7 @@ async def trigger_sync(request: Request, cluster_id: str):
         await record_audit_event(
             conn, tid,
             action="k8s_sync.trigger",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="k8s_sync_log",
             subject_id=str(row["sync_id"]),

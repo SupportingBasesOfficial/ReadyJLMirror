@@ -123,7 +123,7 @@ async def create_session(body: SessionCreate, request: Request):
         )
         row = await cur.fetchone()
         session_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "discovery_session.created", session_id, {"name": body.name})
+        await record_audit_event(conn, tid, action="discovery_session.created", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id), detail={"name": body.name})
         await conn.commit()
     return {"session_id": session_id}
 
@@ -155,7 +155,7 @@ async def update_session(session_id: str, body: SessionUpdate, request: Request)
         )
         if not await cur.fetchone():
             raise HTTPException(404, "sessão não encontrada")
-        await record_audit_event(conn, tid, actor, "discovery_session.updated", session_id, {})
+        await record_audit_event(conn, tid, action="discovery_session.updated", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id))
         await conn.commit()
     return {"ok": True}
 
@@ -171,7 +171,7 @@ async def delete_session(session_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "sessão não encontrada")
-        await record_audit_event(conn, tid, actor, "discovery_session.deleted", session_id, {})
+        await record_audit_event(conn, tid, action="discovery_session.deleted", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id))
         await conn.commit()
 
 
@@ -210,8 +210,7 @@ async def trigger_scan(session_id: str, request: Request):
             "UPDATE g1.discovery_session SET status = 'running' WHERE session_id = %s",
             (session_id,),
         )
-        await record_audit_event(conn, tid, actor, "discovery_session.scan_triggered", session_id,
-                                 {"log_id": log_id, "cidr_ranges": cidr_ranges})
+        await record_audit_event(conn, tid, action="discovery_session.scan_triggered", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id), detail={"log_id": log_id, "cidr_ranges": cidr_ranges})
         await conn.commit()
     return {"log_id": log_id}
 
@@ -450,7 +449,7 @@ async def mark_imported(session_id: str, result_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "resultado não encontrado")
-        await record_audit_event(conn, tid, actor, "discovery_result.imported", result_id, {})
+        await record_audit_event(conn, tid, action="discovery_result.imported", actor_kind="principal", actor_id=actor, subject_type="discovery_result", subject_id=str(result_id))
         await conn.commit()
     return {"ok": True}
 

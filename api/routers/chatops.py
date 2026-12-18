@@ -104,7 +104,7 @@ async def create_workspace(request: Request, body: WorkspaceCreate):
         await record_audit_event(
             conn, tid,
             action="chatops_workspace.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="chatops_workspace",
             subject_id=str(row["id"]),
@@ -228,7 +228,7 @@ async def ping_workspace(request: Request, workspace_id: UUID):
         await record_audit_event(
             conn, tid,
             action="chatops_workspace.ping",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="chatops_workspace",
             subject_id=str(workspace_id),

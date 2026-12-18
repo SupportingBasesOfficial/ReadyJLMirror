@@ -107,7 +107,7 @@ async def create_template(request: Request, body: TemplateCreate):
         await record_audit_event(
             conn, tid,
             action="export_template.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="export_template",
             subject_id=str(row["id"]),
@@ -266,7 +266,7 @@ async def create_export(request: Request, body: ExportCreate):
         await record_audit_event(
             conn, tid,
             action="export_job.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="export_job",
             subject_id=str(row["id"]),
@@ -390,7 +390,7 @@ async def create_import(request: Request, body: ImportCreate):
         await record_audit_event(
             conn, tid,
             action="import_job.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="import_job",
             subject_id=str(row["id"]),
@@ -477,7 +477,7 @@ async def confirm_import(request: Request, job_id: UUID):
         await record_audit_event(
             conn, tid,
             action="import_job.confirm",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="import_job",
             subject_id=str(job_id),
@@ -506,7 +506,7 @@ async def cancel_import(request: Request, job_id: UUID):
         await record_audit_event(
             conn, tid,
             action="import_job.cancel",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="import_job",
             subject_id=str(job_id),

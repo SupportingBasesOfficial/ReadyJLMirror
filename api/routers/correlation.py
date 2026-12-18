@@ -114,7 +114,7 @@ async def create_rule(body: RuleCreate, request: Request):
         )
         row = await cur.fetchone()
         rule_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "correlation_rule.created", rule_id, {"name": body.name})
+        await record_audit_event(conn, tid, action="correlation_rule.created", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id), detail={"name": body.name})
         await conn.commit()
     return {"rule_id": rule_id}
 
@@ -148,7 +148,7 @@ async def update_rule(rule_id: str, body: RuleUpdate, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "regra não encontrada")
-        await record_audit_event(conn, tid, actor, "correlation_rule.updated", rule_id, {})
+        await record_audit_event(conn, tid, action="correlation_rule.updated", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id))
         await conn.commit()
     return {"ok": True}
 
@@ -164,7 +164,7 @@ async def delete_rule(rule_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "regra não encontrada")
-        await record_audit_event(conn, tid, actor, "correlation_rule.deleted", rule_id, {})
+        await record_audit_event(conn, tid, action="correlation_rule.deleted", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id))
         await conn.commit()
 
 
@@ -251,7 +251,7 @@ async def create_alert_group(body: GroupCreate, request: Request):
         )
         row = await cur.fetchone()
         group_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "alert_group.created", group_id, {"fingerprint": fp})
+        await record_audit_event(conn, tid, action="alert_group.created", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id), detail={"fingerprint": fp})
         await conn.commit()
     return {"group_id": group_id, "fingerprint": fp}
 
@@ -312,7 +312,7 @@ async def acknowledge_group(group_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "grupo não encontrado ou já não está firing")
-        await record_audit_event(conn, tid, actor, "alert_group.acknowledged", group_id, {})
+        await record_audit_event(conn, tid, action="alert_group.acknowledged", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id))
         await conn.commit()
     return {"ok": True}
 
@@ -333,7 +333,7 @@ async def resolve_group(group_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "grupo não encontrado ou já resolvido")
-        await record_audit_event(conn, tid, actor, "alert_group.resolved", group_id, {})
+        await record_audit_event(conn, tid, action="alert_group.resolved", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id))
         await conn.commit()
     return {"ok": True}
 
@@ -381,8 +381,7 @@ async def add_member(group_id: str, body: MemberAdd, request: Request):
             """,
             (body.severity, body.severity, body.severity, group_id),
         )
-        await record_audit_event(conn, tid, actor, "alert_group.member_added", group_id,
-                                 {"alert_name": body.alert_name, "member_id": member_id})
+        await record_audit_event(conn, tid, action="alert_group.member_added", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id), detail={"alert_name": body.alert_name, "member_id": member_id})
         await conn.commit()
     return {"member_id": member_id}
 

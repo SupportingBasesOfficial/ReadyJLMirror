@@ -228,7 +228,7 @@ async def create_ruleset(request: Request, body: RulesetCreate):
         await record_audit_event(
             conn, tid,
             action="firewall_ruleset.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_ruleset",
             subject_id=str(row["ruleset_id"]),
@@ -290,7 +290,7 @@ async def update_ruleset(request: Request, ruleset_id: str, body: RulesetUpdate)
         await record_audit_event(
             conn, tid,
             action="firewall_ruleset.update",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_ruleset",
             subject_id=ruleset_id,
@@ -313,7 +313,7 @@ async def delete_ruleset(request: Request, ruleset_id: str):
         await record_audit_event(
             conn, tid,
             action="firewall_ruleset.delete",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_ruleset",
             subject_id=ruleset_id,
@@ -366,7 +366,7 @@ async def add_rule(request: Request, ruleset_id: str, body: RuleCreate):
         await record_audit_event(
             conn, tid,
             action="firewall_rule.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_rule",
             subject_id=str(row["rule_id"]),
@@ -402,7 +402,7 @@ async def update_rule(request: Request, rule_id: str, body: RuleUpdate):
         await record_audit_event(
             conn, tid,
             action="firewall_rule.update",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_rule",
             subject_id=rule_id,
@@ -425,7 +425,7 @@ async def delete_rule(request: Request, rule_id: str):
         await record_audit_event(
             conn, tid,
             action="firewall_rule.delete",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_rule",
             subject_id=rule_id,
@@ -469,7 +469,7 @@ async def trigger_deploy(request: Request, ruleset_id: str, comment: Optional[st
         await record_audit_event(
             conn, tid,
             action="firewall_deployment.trigger",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="firewall_deployment",
             subject_id=str(deploy["deployment_id"]),
