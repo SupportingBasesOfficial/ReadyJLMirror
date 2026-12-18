@@ -123,6 +123,7 @@ async def create_workflow(request: Request, body: WorkflowCreate) -> dict:
         )
         cols = [d.name for d in cur.description]
         row = dict(zip(cols, await cur.fetchone()))
+    row["workflow_id"] = str(row.get("id", ""))
     return row
 
 

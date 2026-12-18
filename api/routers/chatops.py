@@ -84,7 +84,7 @@ async def create_workspace(request: Request, body: WorkspaceCreate):
     actor = pid
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
-    if body.webhook_url and not settings.dev_auth_bypass:
+    if body.webhook_url:
         err = validate_outbound_url(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")
@@ -133,7 +133,7 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
     tid, pid = await _require_operate(request)
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
-    if body.webhook_url and not settings.dev_auth_bypass:
+    if body.webhook_url:
         err = validate_outbound_url(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")

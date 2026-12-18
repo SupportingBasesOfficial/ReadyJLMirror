@@ -93,7 +93,7 @@ async def create_rule(body: RuleCreate, request: Request):
     tid, pid = await _require_operate(request)
     actor = pid
     for sev in body.match_severity:
-        if sev not in _SEVERITIES:
+        if sev.lower() not in _SEVERITIES:
             raise HTTPException(400, f"severity inválida: {sev}")
     async with db_connection() as conn:
         cur = await conn.execute(

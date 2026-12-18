@@ -228,7 +228,7 @@ async def test_human_ops_alert_assign_not_found(api_client):
         f"/api/v1/alerting/alerts/{fake_id}/assign",
         json={
             "owner_principal_id": "principal.e2e-dev-bloco7",
-            "action_kind": "investigate",
+            "action_kind": "investigate_alert",
         },
     )
     assert r.status_code == 404

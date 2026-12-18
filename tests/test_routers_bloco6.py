@@ -242,7 +242,7 @@ async def test_correlation_rule_create_and_delete(api_client):
 
 
 async def test_correlation_groups_list_ok(api_client):
-    r = await api_client.get("/api/v1/correlation/groups")
+    r = await api_client.get("/api/v1/correlation/alert-groups")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 

@@ -11,7 +11,7 @@ from shared.audit import record_audit_event
 
 router = APIRouter(prefix="/api/v1", tags=["backup"])
 
-VALID_TARGET_TYPES = {"local", "s3", "sftp", "nfs", "rsync"}
+VALID_TARGET_TYPES = {"local", "s3", "sftp", "nfs", "rsync", "filesystem"}
 VALID_STATUSES = {"pending", "running", "success", "failed", "cancelled"}
 
 

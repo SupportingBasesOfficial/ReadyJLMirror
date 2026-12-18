@@ -128,6 +128,51 @@ async def create_session(body: SessionCreate, request: Request):
     return {"session_id": session_id}
 
 
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str, request: Request):
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT session_id, name, description, scan_type,
+                   cidr_ranges, snmp_community, snmp_version, snmp_port,
+                   snmp_timeout_ms, snmp_retries, probe_ports,
+                   status, last_scan_at, last_scan_duration_s,
+                   discovered_count, enabled, created_at
+            FROM g1.discovery_session
+            WHERE session_id = %s AND tenant_id = %s
+            """,
+            (session_id, tid),
+        )
+        row = await cur.fetchone()
+    if not row:
+        raise HTTPException(404, "sessão não encontrada")
+    cols = [d[0] for d in cur.description]
+    return _ser(dict(zip(cols, row)))
+
+
+@router.get("/results")
+async def list_all_results(request: Request, limit: int = 100):
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT r.result_id, r.session_id, r.ip_address, r.hostname,
+                   r.mac_address, r.os_guess, r.open_ports, r.labels,
+                   r.status, r.first_seen_at, r.last_seen_at
+            FROM g1.discovery_result r
+            JOIN g1.discovery_session s ON s.session_id = r.session_id
+            WHERE s.tenant_id = %s
+            ORDER BY r.last_seen_at DESC
+            LIMIT %s
+            """,
+            (tid, limit),
+        )
+        rows = await cur.fetchall()
+        cols = [d[0] for d in cur.description]
+    return [_ser(dict(zip(cols, r))) for r in rows]
+
+
 @router.put("/sessions/{session_id}")
 async def update_session(session_id: str, body: SessionUpdate, request: Request):
     tid, pid = await _require_operate(request)
