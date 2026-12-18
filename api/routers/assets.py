@@ -1,4 +1,5 @@
-﻿from typing import Optional
+﻿import json
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -62,24 +63,25 @@ def _validate_type_status(asset_type: Optional[str], status: Optional[str]):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1) AS total,
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1 AND asset_type='hardware' AND status='active') AS hardware,
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1 AND asset_type='software' AND status='active') AS software,
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1 AND asset_type='license' AND status='active') AS licenses,
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1 AND asset_type='license'
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s) AS total,
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s AND asset_type='hardware' AND status='active') AS hardware,
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s AND asset_type='software' AND status='active') AS software,
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s AND asset_type='license' AND status='active') AS licenses,
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s AND asset_type='license'
                     AND status='active' AND expiry_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 30) AS expiring_soon,
-                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=$1 AND asset_type='license'
+                (SELECT COUNT(*) FROM g1.asset WHERE tenant_id=%s AND asset_type='license'
                     AND status='active' AND expiry_date < CURRENT_DATE) AS expired
             """,
-            tid,
+            (tid, tid, tid, tid, tid, tid),
         )
-    return dict(row)
+        raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
+    return dict(zip(cols, raw))
 
 
 # ── List ──────────────────────────────────────────────────────────────────────
@@ -93,31 +95,25 @@ async def list_assets(
     search: Optional[str] = None,
     limit: int = 200,
 ):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, _pid = _require_ctx(request)
     _validate_type_status(asset_type, status)
-    where = ["a.tenant_id=$1"]
+    where = ["a.tenant_id=%s"]
     vals: list = [tid]
-    n = 2
     if asset_type:
-        where.append(f"a.asset_type=${n}")
+        where.append("a.asset_type=%s")
         vals.append(asset_type)
-        n += 1
     if status:
-        where.append(f"a.status=${n}")
+        where.append("a.status=%s")
         vals.append(status)
-        n += 1
     if category:
-        where.append(f"a.category=${n}")
+        where.append("a.category=%s")
         vals.append(category)
-        n += 1
     if search:
-        where.append(f"(a.name ILIKE ${n} OR a.serial_number ILIKE ${n} OR a.license_key ILIKE ${n})")
-        vals.append(f"%{search}%")
-        n += 1
+        where.append("(a.name ILIKE %s OR a.serial_number ILIKE %s OR a.license_key ILIKE %s)")
+        vals.extend([f"%{search}%", f"%{search}%", f"%{search}%"])
     vals.append(limit)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             f"""
             SELECT a.*,
                    u.full_name AS assigned_to_name
@@ -125,24 +121,25 @@ async def list_assets(
             LEFT JOIN g1.user_account u ON u.id = a.assigned_to
             WHERE {' AND '.join(where)}
             ORDER BY a.created_at DESC
-            LIMIT ${n}
+            LIMIT %s
             """,
-            *vals,
+            tuple(vals),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+    return rows
 
 
 # ── Create ────────────────────────────────────────────────────────────────────
 
 @router.post("/", status_code=201)
 async def create_asset(request: Request, body: AssetCreate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     _validate_type_status(body.asset_type, body.status)
     assigned = UUID(body.assigned_to) if body.assigned_to else None
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             INSERT INTO g1.asset (
                 tenant_id, name, asset_type, category, status,
@@ -152,113 +149,143 @@ async def create_asset(request: Request, body: AssetCreate):
                 vendor, license_key, seats_total, seats_used, expiry_date,
                 assigned_to, tags, notes, metadata
             ) VALUES (
-                $1,$2,$3,$4,$5,
-                $6,$7,$8,$9,
-                $10::date,$11::date,
-                $12,$13,
-                $14,$15,$16,$17,$18::date,
-                $19,$20,$21,$22
+                %s,%s,%s,%s,%s,
+                %s,%s,%s,%s,
+                %s::date,%s::date,
+                %s,%s,
+                %s,%s,%s,%s,%s::date,
+                %s,%s,%s,%s::jsonb
             ) RETURNING *
             """,
-            tid, body.name, body.asset_type, body.category, body.status,
-            body.manufacturer, body.model, body.serial_number, body.location,
-            body.purchase_date, body.warranty_expiry,
-            body.version, body.installed_on,
-            body.vendor, body.license_key, body.seats_total, body.seats_used, body.expiry_date,
-            assigned, body.tags, body.notes, body.metadata,
+            (
+                tid, body.name, body.asset_type, body.category, body.status,
+                body.manufacturer, body.model, body.serial_number, body.location,
+                body.purchase_date, body.warranty_expiry,
+                body.version, body.installed_on,
+                body.vendor, body.license_key, body.seats_total, body.seats_used, body.expiry_date,
+                assigned, body.tags, body.notes, json.dumps(body.metadata),
+            ),
         )
-        await record_audit_event(conn, tid, actor, "asset.create", row["id"],
-                                 {"name": body.name, "type": body.asset_type})
-    return dict(row)
+        raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="asset.create",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="asset",
+            subject_id=str(row["id"]),
+            detail={"name": body.name, "type": body.asset_type},
+        )
+    return row
 
 
 # ── Get ───────────────────────────────────────────────────────────────────────
 
 @router.get("/{asset_id}")
 async def get_asset(request: Request, asset_id: UUID):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT a.*, u.full_name AS assigned_to_name
             FROM g1.asset a
             LEFT JOIN g1.user_account u ON u.id = a.assigned_to
-            WHERE a.id=$1 AND a.tenant_id=$2
+            WHERE a.id=%s AND a.tenant_id=%s
             """,
-            asset_id, tid,
+            (asset_id, tid),
         )
-    if not row:
+        raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
+    if not raw:
         raise HTTPException(404, "ativo não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 # ── Update ────────────────────────────────────────────────────────────────────
 
 @router.put("/{asset_id}")
 async def update_asset(request: Request, asset_id: UUID, body: AssetUpdate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     _validate_type_status(body.asset_type, body.status)
     assigned = UUID(body.assigned_to) if body.assigned_to else None
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.asset SET
-                name            = COALESCE($3, name),
-                asset_type      = COALESCE($4, asset_type),
-                category        = $5,
-                status          = COALESCE($6, status),
-                manufacturer    = $7,
-                model           = $8,
-                serial_number   = $9,
-                location        = $10,
-                purchase_date   = $11::date,
-                warranty_expiry = $12::date,
-                version         = $13,
-                installed_on    = $14,
-                vendor          = $15,
-                license_key     = $16,
-                seats_total     = $17,
-                seats_used      = $18,
-                expiry_date     = $19::date,
-                assigned_to     = $20,
-                tags            = $21,
-                notes           = $22,
-                metadata        = $23,
+                name            = COALESCE(%s, name),
+                asset_type      = COALESCE(%s, asset_type),
+                category        = %s,
+                status          = COALESCE(%s, status),
+                manufacturer    = %s,
+                model           = %s,
+                serial_number   = %s,
+                location        = %s,
+                purchase_date   = %s::date,
+                warranty_expiry = %s::date,
+                version         = %s,
+                installed_on    = %s,
+                vendor          = %s,
+                license_key     = %s,
+                seats_total     = %s,
+                seats_used      = %s,
+                expiry_date     = %s::date,
+                assigned_to     = %s,
+                tags            = %s,
+                notes           = %s,
+                metadata        = %s::jsonb,
                 updated_at      = NOW()
-            WHERE id=$1 AND tenant_id=$2
+            WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            asset_id, tid,
-            body.name, body.asset_type, body.category, body.status,
-            body.manufacturer, body.model, body.serial_number, body.location,
-            body.purchase_date, body.warranty_expiry,
-            body.version, body.installed_on,
-            body.vendor, body.license_key, body.seats_total, body.seats_used, body.expiry_date,
-            assigned, body.tags, body.notes, body.metadata,
+            (
+                body.name, body.asset_type, body.category, body.status,
+                body.manufacturer, body.model, body.serial_number, body.location,
+                body.purchase_date, body.warranty_expiry,
+                body.version, body.installed_on,
+                body.vendor, body.license_key, body.seats_total, body.seats_used, body.expiry_date,
+                assigned, body.tags, body.notes, json.dumps(body.metadata),
+                asset_id, tid,
+            ),
         )
-        if not row:
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "ativo não encontrado")
-        await record_audit_event(conn, tid, actor, "asset.update", asset_id, {"name": body.name})
-    if not row:
-        raise HTTPException(404, "ativo não encontrado")
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="asset.update",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="asset",
+            subject_id=str(asset_id),
+            detail={"name": body.name},
+        )
+    return row
 
 
 # ── Delete ────────────────────────────────────────────────────────────────────
 
 @router.delete("/{asset_id}", status_code=204, response_model=None)
 async def delete_asset(request: Request, asset_id: UUID):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
-        result = await conn.execute(
-            "DELETE FROM g1.asset WHERE id=$1 AND tenant_id=$2",
-            asset_id, tid,
+        cur = await conn.execute(
+            "DELETE FROM g1.asset WHERE id=%s AND tenant_id=%s",
+            (asset_id, tid),
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "ativo não encontrado")
-        await record_audit_event(conn, tid, actor, "asset.delete", asset_id, {})
+        await record_audit_event(
+            conn, tid,
+            action="asset.delete",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="asset",
+            subject_id=str(asset_id),
+            detail={},
+        )
