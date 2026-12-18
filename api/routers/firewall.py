@@ -159,7 +159,7 @@ class DeploymentUpdate(BaseModel):
 
 @router.get("/firewall/rulesets")
 async def list_rulesets(request: Request):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute("""
@@ -242,7 +242,7 @@ async def create_ruleset(request: Request, body: RulesetCreate):
 
 @router.get("/firewall/rulesets/{ruleset_id}")
 async def get_ruleset(request: Request, ruleset_id: str):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -329,7 +329,7 @@ async def delete_ruleset(request: Request, ruleset_id: str):
 
 @router.get("/firewall/rulesets/{ruleset_id}/rules")
 async def list_rules(request: Request, ruleset_id: str):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -495,7 +495,7 @@ async def trigger_deploy(request: Request, ruleset_id: str, comment: Optional[st
 
 @router.get("/firewall/rulesets/{ruleset_id}/deployments")
 async def list_deployments(request: Request, ruleset_id: str, limit: int = 50):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -558,7 +558,7 @@ async def update_deployment(request: Request, deployment_id: str, body: Deployme
 
 @router.get("/firewall/rulesets/{ruleset_id}/versions")
 async def list_versions(request: Request, ruleset_id: str, limit: int = 20):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(

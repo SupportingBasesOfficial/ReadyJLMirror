@@ -108,7 +108,7 @@ class SnapshotUpdate(BaseModel):
 
 @router.get("/backup/jobs")
 async def list_jobs(request: Request):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute("""
@@ -199,7 +199,7 @@ async def create_job(request: Request, body: JobCreate):
 
 @router.get("/backup/jobs/{job_id}")
 async def get_job(request: Request, job_id: str):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -320,7 +320,7 @@ async def trigger_snapshot(request: Request, job_id: str):
 
 @router.get("/backup/jobs/{job_id}/snapshots")
 async def list_snapshots(request: Request, job_id: str, limit: int = 50):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -417,7 +417,7 @@ async def delete_snapshot(request: Request, snapshot_id: str):
 
 @router.get("/backup/stats")
 async def backup_stats(request: Request):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute("""

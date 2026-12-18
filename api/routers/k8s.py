@@ -100,7 +100,7 @@ class SyncLogUpdate(BaseModel):
 
 @router.get("/k8s/clusters")
 async def list_clusters(request: Request):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute("""
@@ -183,7 +183,7 @@ async def create_cluster(request: Request, body: ClusterCreate):
 
 @router.get("/k8s/clusters/{cluster_id}")
 async def get_cluster(request: Request, cluster_id: str):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -269,7 +269,7 @@ async def list_resources(
     search: Optional[str] = Query(None),
     limit: int = Query(200, le=1000),
 ):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -385,7 +385,7 @@ async def clear_resources(request: Request, cluster_id: str, kind: Optional[str]
 
 @router.get("/k8s/clusters/{cluster_id}/summary")
 async def cluster_summary(request: Request, cluster_id: str):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -448,7 +448,7 @@ async def trigger_sync(request: Request, cluster_id: str):
 
 @router.get("/k8s/clusters/{cluster_id}/sync-logs")
 async def list_sync_logs(request: Request, cluster_id: str, limit: int = 50):
-    access = await _require_ctx(request)
+    access = _require_ctx(request)
     tid = access["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
