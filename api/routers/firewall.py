@@ -159,8 +159,7 @@ class DeploymentUpdate(BaseModel):
 
 @router.get("/firewall/rulesets")
 async def list_rulesets(request: Request):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute("""
             SELECT
@@ -211,9 +210,8 @@ async def list_rulesets(request: Request):
 
 @router.post("/firewall/rulesets", status_code=201)
 async def create_ruleset(request: Request, body: RulesetCreate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute("""
             INSERT INTO g1.firewall_ruleset
@@ -242,8 +240,7 @@ async def create_ruleset(request: Request, body: RulesetCreate):
 
 @router.get("/firewall/rulesets/{ruleset_id}")
 async def get_ruleset(request: Request, ruleset_id: str):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -268,9 +265,8 @@ async def get_ruleset(request: Request, ruleset_id: str):
 
 @router.put("/firewall/rulesets/{ruleset_id}")
 async def update_ruleset(request: Request, ruleset_id: str, body: RulesetUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -305,9 +301,8 @@ async def update_ruleset(request: Request, ruleset_id: str, body: RulesetUpdate)
 
 @router.delete("/firewall/rulesets/{ruleset_id}", status_code=204, response_model=None)
 async def delete_ruleset(request: Request, ruleset_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -329,8 +324,7 @@ async def delete_ruleset(request: Request, ruleset_id: str):
 
 @router.get("/firewall/rulesets/{ruleset_id}/rules")
 async def list_rules(request: Request, ruleset_id: str):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -349,9 +343,8 @@ async def list_rules(request: Request, ruleset_id: str):
 
 @router.post("/firewall/rulesets/{ruleset_id}/rules", status_code=201)
 async def add_rule(request: Request, ruleset_id: str, body: RuleCreate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -384,9 +377,8 @@ async def add_rule(request: Request, ruleset_id: str, body: RuleCreate):
 
 @router.put("/firewall/rules/{rule_id}")
 async def update_rule(request: Request, rule_id: str, body: RuleUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT rule_id FROM g1.firewall_rule WHERE rule_id=%s AND tenant_id=%s",
@@ -421,9 +413,8 @@ async def update_rule(request: Request, rule_id: str, body: RuleUpdate):
 
 @router.delete("/firewall/rules/{rule_id}", status_code=204, response_model=None)
 async def delete_rule(request: Request, rule_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.firewall_rule WHERE rule_id=%s AND tenant_id=%s",
@@ -445,9 +436,8 @@ async def delete_rule(request: Request, rule_id: str):
 
 @router.post("/firewall/rulesets/{ruleset_id}/deploy", status_code=201)
 async def trigger_deploy(request: Request, ruleset_id: str, comment: Optional[str] = None):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -495,8 +485,7 @@ async def trigger_deploy(request: Request, ruleset_id: str, comment: Optional[st
 
 @router.get("/firewall/rulesets/{ruleset_id}/deployments")
 async def list_deployments(request: Request, ruleset_id: str, limit: int = 50):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
@@ -533,8 +522,7 @@ async def list_deployments(request: Request, ruleset_id: str, limit: int = 50):
 
 @router.put("/firewall/deployments/{deployment_id}")
 async def update_deployment(request: Request, deployment_id: str, body: DeploymentUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT deployment_id FROM g1.firewall_deployment WHERE deployment_id=%s AND tenant_id=%s",
@@ -558,8 +546,7 @@ async def update_deployment(request: Request, deployment_id: str, body: Deployme
 
 @router.get("/firewall/rulesets/{ruleset_id}/versions")
 async def list_versions(request: Request, ruleset_id: str, limit: int = 20):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",

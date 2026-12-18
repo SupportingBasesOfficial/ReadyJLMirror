@@ -69,8 +69,7 @@ class RuleUpdate(BaseModel):
 
 @router.get("/rules")
 async def list_rules(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -91,9 +90,8 @@ async def list_rules(request: Request):
 
 @router.post("/rules", status_code=status.HTTP_201_CREATED)
 async def create_rule(body: RuleCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     for sev in body.match_severity:
         if sev not in _SEVERITIES:
             raise HTTPException(400, f"severity inválida: {sev}")
@@ -123,9 +121,8 @@ async def create_rule(body: RuleCreate, request: Request):
 
 @router.put("/rules/{rule_id}")
 async def update_rule(rule_id: str, body: RuleUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     updates: list[str] = []
     vals: list = []
     for field, col in [
@@ -158,9 +155,8 @@ async def update_rule(rule_id: str, body: RuleUpdate, request: Request):
 
 @router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_rule(rule_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.correlation_rule WHERE rule_id = %s AND tenant_id = %s RETURNING rule_id",
@@ -201,8 +197,7 @@ async def list_alert_groups(
     severity: str | None = None,
     limit: int = 50,
 ):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     where = ["ag.tenant_id = %s"]
     vals: list = [tid]
     if status_filter and status_filter in _STATUSES:
@@ -234,9 +229,8 @@ async def list_alert_groups(
 
 @router.post("/alert-groups", status_code=status.HTTP_201_CREATED)
 async def create_alert_group(body: GroupCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.severity not in _SEVERITIES:
         raise HTTPException(400, f"severity inválida: {body.severity}")
     fp = body.fingerprint or _fingerprint(tid, body.group_by, body.labels)
@@ -264,8 +258,7 @@ async def create_alert_group(body: GroupCreate, request: Request):
 
 @router.get("/alert-groups/{group_id}")
 async def get_alert_group(group_id: str, request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -304,9 +297,8 @@ async def get_alert_group(group_id: str, request: Request):
 
 @router.post("/alert-groups/{group_id}/acknowledge")
 async def acknowledge_group(group_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -327,9 +319,8 @@ async def acknowledge_group(group_id: str, request: Request):
 
 @router.post("/alert-groups/{group_id}/resolve")
 async def resolve_group(group_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -349,9 +340,8 @@ async def resolve_group(group_id: str, request: Request):
 
 @router.post("/alert-groups/{group_id}/members", status_code=status.HTTP_201_CREATED)
 async def add_member(group_id: str, body: MemberAdd, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT group_id FROM g1.alert_group WHERE group_id = %s AND tenant_id = %s",
@@ -399,8 +389,7 @@ async def add_member(group_id: str, body: MemberAdd, request: Request):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -474,8 +463,7 @@ async def _sse_generator(tid: str) -> AsyncIterator[str]:
 
 @router.get("/stream")
 async def stream_alert_groups(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
 
     async def _gen():
         async for chunk in _sse_generator(tid):

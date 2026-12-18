@@ -108,8 +108,7 @@ class SnapshotUpdate(BaseModel):
 
 @router.get("/backup/jobs")
 async def list_jobs(request: Request):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute("""
             SELECT
@@ -166,9 +165,8 @@ async def list_jobs(request: Request):
 
 @router.post("/backup/jobs", status_code=201)
 async def create_job(request: Request, body: JobCreate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute("""
             INSERT INTO g1.backup_job
@@ -199,8 +197,7 @@ async def create_job(request: Request, body: JobCreate):
 
 @router.get("/backup/jobs/{job_id}")
 async def get_job(request: Request, job_id: str):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
@@ -221,9 +218,8 @@ async def get_job(request: Request, job_id: str):
 
 @router.put("/backup/jobs/{job_id}")
 async def update_job(request: Request, job_id: str, body: JobUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT job_id FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
@@ -262,9 +258,8 @@ async def update_job(request: Request, job_id: str, body: JobUpdate):
 
 @router.delete("/backup/jobs/{job_id}", status_code=204, response_model=None)
 async def delete_job(request: Request, job_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
@@ -284,9 +279,8 @@ async def delete_job(request: Request, job_id: str):
 
 @router.post("/backup/jobs/{job_id}/trigger", status_code=201)
 async def trigger_snapshot(request: Request, job_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT job_id, enabled FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
@@ -320,8 +314,7 @@ async def trigger_snapshot(request: Request, job_id: str):
 
 @router.get("/backup/jobs/{job_id}/snapshots")
 async def list_snapshots(request: Request, job_id: str, limit: int = 50):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT job_id FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
@@ -361,9 +354,8 @@ async def list_snapshots(request: Request, job_id: str, limit: int = 50):
 
 @router.put("/backup/snapshots/{snapshot_id}")
 async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT snapshot_id FROM g1.backup_snapshot WHERE snapshot_id=%s AND tenant_id=%s",
@@ -395,9 +387,8 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
 
 @router.delete("/backup/snapshots/{snapshot_id}", status_code=204, response_model=None)
 async def delete_snapshot(request: Request, snapshot_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.backup_snapshot WHERE snapshot_id=%s AND tenant_id=%s",
@@ -417,8 +408,7 @@ async def delete_snapshot(request: Request, snapshot_id: str):
 
 @router.get("/backup/stats")
 async def backup_stats(request: Request):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute("""
             SELECT

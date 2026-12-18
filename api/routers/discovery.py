@@ -60,8 +60,7 @@ class SessionUpdate(BaseModel):
 
 @router.get("/sessions")
 async def list_sessions(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -101,9 +100,8 @@ async def list_sessions(request: Request):
 
 @router.post("/sessions", status_code=status.HTTP_201_CREATED)
 async def create_session(body: SessionCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.scan_type not in _SCAN_TYPES:
         raise HTTPException(400, f"scan_type inválido: {body.scan_type}")
     if body.snmp_version not in _SNMP_VERSIONS:
@@ -132,9 +130,8 @@ async def create_session(body: SessionCreate, request: Request):
 
 @router.put("/sessions/{session_id}")
 async def update_session(session_id: str, body: SessionUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     updates: list[str] = []
     vals: list = []
     for field, col in [
@@ -165,9 +162,8 @@ async def update_session(session_id: str, body: SessionUpdate, request: Request)
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_session(session_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s RETURNING session_id",
@@ -185,9 +181,8 @@ async def delete_session(session_id: str, request: Request):
 
 @router.post("/sessions/{session_id}/scan", status_code=status.HTTP_201_CREATED)
 async def trigger_scan(session_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cidr_ranges, status FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -232,8 +227,7 @@ class ScanLogUpdate(BaseModel):
 
 @router.put("/scan-logs/{log_id}")
 async def update_scan_log(log_id: str, body: ScanLogUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if body.status not in ("completed", "failed", "cancelled"):
         raise HTTPException(400, f"status inválido: {body.status}")
     async with db_connection() as conn:
@@ -275,8 +269,7 @@ async def update_scan_log(log_id: str, body: ScanLogUpdate, request: Request):
 
 @router.get("/sessions/{session_id}/scan-logs")
 async def list_scan_logs(session_id: str, request: Request, limit: int = 20):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT session_id FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -328,8 +321,7 @@ class BulkResultsBody(BaseModel):
 
 @router.post("/sessions/{session_id}/results", status_code=status.HTTP_201_CREATED)
 async def bulk_upsert_results(session_id: str, body: BulkResultsBody, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if not body.results:
         return {"upserted": 0}
     async with db_connection() as conn:
@@ -398,8 +390,7 @@ async def list_results(
     search: Optional[str] = Query(None),
     limit: int = 100,
 ):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT session_id FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -445,9 +436,8 @@ async def list_results(
 
 @router.post("/sessions/{session_id}/results/{result_id}/import")
 async def mark_imported(session_id: str, result_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -467,8 +457,7 @@ async def mark_imported(session_id: str, result_id: str, request: Request):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """

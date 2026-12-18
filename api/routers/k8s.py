@@ -100,8 +100,7 @@ class SyncLogUpdate(BaseModel):
 
 @router.get("/k8s/clusters")
 async def list_clusters(request: Request):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute("""
             SELECT
@@ -153,9 +152,8 @@ async def list_clusters(request: Request):
 
 @router.post("/k8s/clusters", status_code=201)
 async def create_cluster(request: Request, body: ClusterCreate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute("""
             INSERT INTO g1.k8s_cluster
@@ -183,8 +181,7 @@ async def create_cluster(request: Request, body: ClusterCreate):
 
 @router.get("/k8s/clusters/{cluster_id}")
 async def get_cluster(request: Request, cluster_id: str):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -202,9 +199,8 @@ async def get_cluster(request: Request, cluster_id: str):
 
 @router.put("/k8s/clusters/{cluster_id}")
 async def update_cluster(request: Request, cluster_id: str, body: ClusterUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -238,9 +234,8 @@ async def update_cluster(request: Request, cluster_id: str, body: ClusterUpdate)
 
 @router.delete("/k8s/clusters/{cluster_id}", status_code=204, response_model=None)
 async def delete_cluster(request: Request, cluster_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -269,8 +264,7 @@ async def list_resources(
     search: Optional[str] = Query(None),
     limit: int = Query(200, le=1000),
 ):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -322,8 +316,7 @@ async def list_resources(
 @router.post("/k8s/clusters/{cluster_id}/resources", status_code=201)
 async def upsert_resource(request: Request, cluster_id: str, body: ResourceUpsert):
     """Worker uses this to upsert a resource into the cache."""
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -362,8 +355,7 @@ async def upsert_resource(request: Request, cluster_id: str, body: ResourceUpser
 @router.delete("/k8s/clusters/{cluster_id}/resources", status_code=204, response_model=None)
 async def clear_resources(request: Request, cluster_id: str, kind: Optional[str] = Query(None)):
     """Worker clears stale resources before a full sync."""
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -385,8 +377,7 @@ async def clear_resources(request: Request, cluster_id: str, kind: Optional[str]
 
 @router.get("/k8s/clusters/{cluster_id}/summary")
 async def cluster_summary(request: Request, cluster_id: str):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -413,9 +404,8 @@ async def cluster_summary(request: Request, cluster_id: str):
 
 @router.post("/k8s/clusters/{cluster_id}/sync", status_code=201)
 async def trigger_sync(request: Request, cluster_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id, enabled FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -448,8 +438,7 @@ async def trigger_sync(request: Request, cluster_id: str):
 
 @router.get("/k8s/clusters/{cluster_id}/sync-logs")
 async def list_sync_logs(request: Request, cluster_id: str, limit: int = 50):
-    access = _require_ctx(request)
-    tid = access["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cluster_id FROM g1.k8s_cluster WHERE cluster_id=%s AND tenant_id=%s",
@@ -486,8 +475,7 @@ async def list_sync_logs(request: Request, cluster_id: str, limit: int = 50):
 
 @router.put("/k8s/sync-logs/{sync_id}")
 async def update_sync_log(request: Request, sync_id: str, body: SyncLogUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT sync_id FROM g1.k8s_sync_log WHERE sync_id=%s AND tenant_id=%s",
