@@ -7,9 +7,9 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from shared.audit import record_audit_event
 from shared.auth import _require_operate
 from shared.db import db_connection
-from shared.audit import record_audit_event
 
 router = APIRouter(prefix="/sql-console", tags=["sql-console"])
 
@@ -30,7 +30,6 @@ def _validate_query(sql: str) -> None:
     stripped = sql.strip().rstrip(";")
     if _DENY_PATTERNS.match(stripped):
         raise HTTPException(400, "Apenas consultas SELECT são permitidas")
-    # Must start with SELECT or WITH (for CTEs that resolve to SELECT)
     if not re.match(r"^\s*(select|with)\b", stripped, re.IGNORECASE):
         raise HTTPException(400, "A consulta deve começar com SELECT ou WITH")
 
@@ -51,9 +50,7 @@ class ExecuteRequest(BaseModel):
 
 @router.post("/execute")
 async def execute_query(request: Request, body: ExecuteRequest):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, actor = await _require_operate(request)
 
     query = body.query.strip()
     if not query:
@@ -72,16 +69,18 @@ async def execute_query(request: Request, body: ExecuteRequest):
         async with db_connection() as conn:
             # Read-only transaction + statement timeout
             await conn.execute(f"SET LOCAL statement_timeout = '{_TIMEOUT_SECONDS * 1000}'")
-            await conn.execute("SET LOCAL TRANSACTION READ ONLY")
+            await conn.execute("SET TRANSACTION READ ONLY")
 
-            result = await asyncio.wait_for(
-                conn.fetch(safe_query),
-                timeout=_TIMEOUT_SECONDS + 1,
-            )
+            async def _run():
+                cur = await conn.execute(safe_query)
+                return cur
 
-            if result:
-                columns = list(result[0].keys())
-                rows = [list(r.values()) for r in result]
+            cur = await asyncio.wait_for(_run(), timeout=_TIMEOUT_SECONDS + 1)
+            result = await cur.fetchall()
+
+            if result and cur.description:
+                columns = [d[0] for d in cur.description]
+                rows = [list(r) for r in result]
 
     except asyncio.TimeoutError:
         status = "failed"
@@ -93,23 +92,37 @@ async def execute_query(request: Request, body: ExecuteRequest):
     duration_ms = int((time.monotonic() - t0) * 1000)
     row_count = len(rows) if status == "completed" else None
 
+    history_id: Optional[str] = None
+    history_at: Optional[str] = None
     async with db_connection() as conn:
-        hist = await conn.fetchrow(
+        cur = await conn.execute(
             """
             INSERT INTO g1.sql_console_history
                 (tenant_id, query_text, status, duration_ms, row_count,
                  error_message, executed_by)
-            VALUES ($1,$2,$3,$4,$5,$6,$7)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id, executed_at
             """,
-            tid, query, status, duration_ms, row_count, error_message, actor,
+            (tid, query, status, duration_ms, row_count, error_message, actor),
         )
-        await record_audit_event(conn, tid, actor, "sql_console.execute", hist["id"],
-                                 {"status": status, "duration_ms": duration_ms})
+        hist = await cur.fetchone()
+        if hist:
+            history_id = str(hist[0])
+            history_at = hist[1].isoformat()
+        await record_audit_event(
+            conn, tid,
+            action="sql_console.execute",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="sql_console_history",
+            subject_id=history_id or "",
+            detail={"status": status, "duration_ms": duration_ms},
+        )
+        await conn.commit()
 
     return {
-        "id": str(hist["id"]),
-        "executed_at": hist["executed_at"].isoformat(),
+        "id": history_id,
+        "executed_at": history_at,
         "status": status,
         "duration_ms": duration_ms,
         "row_count": row_count,
@@ -123,34 +136,33 @@ async def execute_query(request: Request, body: ExecuteRequest):
 
 @router.get("/history")
 async def list_history(request: Request, limit: int = 50):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, _ = await _require_operate(request)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT h.id, h.query_text, h.status, h.duration_ms, h.row_count,
-                   h.error_message, h.executed_at, u.full_name AS executed_by_name
-            FROM g1.sql_console_history h
-            LEFT JOIN g1.user_account u ON u.id = h.executed_by
-            WHERE h.tenant_id = $1
-            ORDER BY h.executed_at DESC
-            LIMIT $2
+                   h.error_message, h.executed_at, h.executed_by
+              FROM g1.sql_console_history h
+             WHERE h.tenant_id = %s
+             ORDER BY h.executed_at DESC
+             LIMIT %s
             """,
-            tid, limit,
+            (tid, limit),
         )
-    return [dict(r) for r in rows]
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 @router.delete("/history/{history_id}", status_code=204, response_model=None)
 async def delete_history(request: Request, history_id: UUID):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, _ = await _require_operate(request)
     async with db_connection() as conn:
-        result = await conn.execute(
-            "DELETE FROM g1.sql_console_history WHERE id=$1 AND tenant_id=$2",
-            history_id, tid,
+        cur = await conn.execute(
+            "DELETE FROM g1.sql_console_history WHERE id = %s AND tenant_id = %s",
+            (history_id, tid),
         )
-    if result == "DELETE 0":
+        await conn.commit()
+    if cur.rowcount == 0:
         raise HTTPException(404, "histórico não encontrado")
 
 
@@ -158,37 +170,39 @@ async def delete_history(request: Request, history_id: UUID):
 
 @router.get("/tables")
 async def list_tables(request: Request, schema: str = "g1"):
-    _require_operate(request)
+    await _require_operate(request)
     if not re.match(r"^[a-z_][a-z0-9_]*$", schema):
         raise HTTPException(400, "schema inválido")
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT table_name, table_type
-            FROM information_schema.tables
-            WHERE table_schema = $1
-            ORDER BY table_name
+              FROM information_schema.tables
+             WHERE table_schema = %s
+             ORDER BY table_name
             """,
-            schema,
+            (schema,),
         )
-    return [dict(r) for r in rows]
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 @router.get("/tables/{schema}/{table}/columns")
 async def list_columns(request: Request, schema: str, table: str):
-    _require_operate(request)
+    await _require_operate(request)
     if not re.match(r"^[a-z_][a-z0-9_]*$", schema):
         raise HTTPException(400, "schema inválido")
     if not re.match(r"^[a-z_][a-z0-9_]*$", table):
         raise HTTPException(400, "table inválida")
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT column_name, data_type, is_nullable, column_default
-            FROM information_schema.columns
-            WHERE table_schema = $1 AND table_name = $2
-            ORDER BY ordinal_position
+              FROM information_schema.columns
+             WHERE table_schema = %s AND table_name = %s
+             ORDER BY ordinal_position
             """,
-            schema, table,
+            (schema, table),
         )
-    return [dict(r) for r in rows]
+        cols = [d[0] for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
