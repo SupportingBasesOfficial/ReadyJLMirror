@@ -853,6 +853,15 @@ class PgHostInventoryRepository:
                 result.credential_generation_ref,
             ),
         )
+        snapshot_already_existed = cur.rowcount == 0
+        if snapshot_already_existed:
+            logger.warning(
+                "idempotent retry detected: snapshot evidence already committed in prior run",
+                extra={
+                    "tenant_id": claim.tenant_id,
+                    "sync_operation_id": claim.monitoring_sync_operation_id,
+                },
+            )
 
         if result.succeeded:
             self._persist_snapshot(claim, result, snapshot_evidence_id)

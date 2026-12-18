@@ -137,8 +137,16 @@ async def update_template(request: Request, template_id: UUID, body: TemplateCre
             template_id, tid, body.name, body.entity_type,
             json.dumps(body.columns), json.dumps(body.filters), body.format,
         )
-    if not row:
-        raise HTTPException(404, "template não encontrado")
+        if not row:
+            raise HTTPException(404, "template não encontrado")
+        await record_audit_event(
+            conn, tid,
+            action="data_transfer.template.updated",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="export_template",
+            subject_id=str(template_id),
+        )
     return dict(row)
 
 
@@ -152,8 +160,16 @@ async def delete_template(request: Request, template_id: UUID):
             "DELETE FROM g1.export_template WHERE id=$1 AND tenant_id=$2",
             template_id, tid,
         )
-    if result == "DELETE 0":
-        raise HTTPException(404, "template não encontrado")
+        if result == "DELETE 0":
+            raise HTTPException(404, "template não encontrado")
+        await record_audit_event(
+            conn, tid,
+            action="data_transfer.template.deleted",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="export_template",
+            subject_id=str(template_id),
+        )
 
 
 # ── Export jobs ───────────────────────────────────────────────────────────────

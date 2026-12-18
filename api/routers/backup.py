@@ -357,6 +357,14 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
             f"UPDATE g1.backup_snapshot SET {', '.join(set_clauses)} WHERE snapshot_id=${len(vals)-1} AND tenant_id=${len(vals)}",
             *vals
         )
+        await record_audit_event(
+            conn, tid,
+            action="backup.snapshot.updated",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="snapshot",
+            subject_id=snapshot_id,
+        )
         return {"ok": True}
     finally:
         await conn.close()
