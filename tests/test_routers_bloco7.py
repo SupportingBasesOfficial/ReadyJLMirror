@@ -420,45 +420,45 @@ async def test_observability_audit_events_list(api_client):
 
 async def test_workflows_list(api_client):
     """GET /workflows/ → 200 lista."""
-    r = await api_client.get("/workflows/")
+    r = await api_client.get("/api/v1/workflows/")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_workflow_crud(api_client):
     """POST → GET → DELETE workflow."""
-    r = await api_client.post("/workflows/", json={"name": "wf-bloco7-test", "description": "teste"})
+    r = await api_client.post("/api/v1/workflows/", json={"name": "wf-bloco7-test", "description": "teste"})
     assert r.status_code == 201
     wf = r.json()
     wf_id = wf["workflow_id"]
 
-    r2 = await api_client.get(f"/workflows/{wf_id}")
+    r2 = await api_client.get(f"/api/v1/workflows/{wf_id}")
     assert r2.status_code == 200
     assert r2.json()["name"] == "wf-bloco7-test"
 
-    r3 = await api_client.delete(f"/workflows/{wf_id}")
+    r3 = await api_client.delete(f"/api/v1/workflows/{wf_id}")
     assert r3.status_code == 204
 
 
 async def test_workflow_runs_list(api_client):
     """GET /workflows/runs → 200 lista (pode estar vazia)."""
-    r = await api_client.get("/workflows/runs")
+    r = await api_client.get("/api/v1/workflows/runs")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_workflow_step_invalid_type(api_client):
     """Criar step com step_type inválido → 422."""
-    r_wf = await api_client.post("/workflows/", json={"name": "wf-step-invalid"})
+    r_wf = await api_client.post("/api/v1/workflows/", json={"name": "wf-step-invalid"})
     assert r_wf.status_code == 201
     wf_id = r_wf.json()["workflow_id"]
     r = await api_client.post(
-        f"/workflows/{wf_id}/steps",
+        f"/api/v1/workflows/{wf_id}/steps",
         json={"name": "bad-step", "step_type": "not_a_valid_type"},
     )
     assert r.status_code == 422
     # cleanup
-    await api_client.delete(f"/workflows/{wf_id}")
+    await api_client.delete(f"/api/v1/workflows/{wf_id}")
 
 
 # ===========================================================================
@@ -503,7 +503,7 @@ async def test_company_not_found(api_client):
 
 async def test_patches_scans_list(api_client):
     """GET /patches/scans → 200 lista."""
-    r = await api_client.get("/patches/scans")
+    r = await api_client.get("/api/v1/patches/scans")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
@@ -511,26 +511,26 @@ async def test_patches_scans_list(api_client):
 async def test_patches_scan_create_and_list(api_client):
     """POST /patches/scans → 201; scan aparece na lista."""
     r = await api_client.post(
-        "/patches/scans",
+        "/api/v1/patches/scans",
         json={"target_host": f"host-bloco7-{uuid.uuid4().hex[:6]}", "target_type": "host"},
     )
     assert r.status_code == 201
     scan_id = r.json()["patch_scan_id"]
 
-    r2 = await api_client.get("/patches/scans")
+    r2 = await api_client.get("/api/v1/patches/scans")
     assert any(s["patch_scan_id"] == scan_id for s in r2.json())
 
 
 async def test_patches_list(api_client):
     """GET /patches/ → 200 lista."""
-    r = await api_client.get("/patches/")
+    r = await api_client.get("/api/v1/patches/")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_patches_jobs_list(api_client):
     """GET /patches/jobs → 200 lista."""
-    r = await api_client.get("/patches/jobs")
+    r = await api_client.get("/api/v1/patches/jobs")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
@@ -541,14 +541,14 @@ async def test_patches_jobs_list(api_client):
 
 async def test_assets_list(api_client):
     """GET /assets/ → 200 lista."""
-    r = await api_client.get("/assets/")
+    r = await api_client.get("/api/v1/assets/")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_assets_stats(api_client):
     """GET /assets/stats → shape com totais."""
-    r = await api_client.get("/assets/stats")
+    r = await api_client.get("/api/v1/assets/stats")
     assert r.status_code == 200
     data = r.json()
     assert "total" in data
@@ -557,24 +557,24 @@ async def test_assets_stats(api_client):
 async def test_asset_crud(api_client):
     """POST → GET → DELETE ativo."""
     r = await api_client.post(
-        "/assets/",
+        "/api/v1/assets/",
         json={"name": f"ativo-bloco7-{uuid.uuid4().hex[:6]}", "asset_type": "hardware"},
     )
     assert r.status_code == 201
     asset_id = r.json()["asset_id"]
 
-    r2 = await api_client.get(f"/assets/{asset_id}")
+    r2 = await api_client.get(f"/api/v1/assets/{asset_id}")
     assert r2.status_code == 200
     assert r2.json()["asset_type"] == "hardware"
 
-    r3 = await api_client.delete(f"/assets/{asset_id}")
+    r3 = await api_client.delete(f"/api/v1/assets/{asset_id}")
     assert r3.status_code in (200, 204)
 
 
 async def test_asset_invalid_type(api_client):
     """asset_type inválido → 400."""
     r = await api_client.post(
-        "/assets/",
+        "/api/v1/assets/",
         json={"name": "ativo-ruim", "asset_type": "nao_existe"},
     )
     assert r.status_code in (400, 422)

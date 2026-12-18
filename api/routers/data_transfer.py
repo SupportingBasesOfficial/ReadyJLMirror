@@ -8,7 +8,7 @@ from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
 from shared.audit import record_audit_event
 
-router = APIRouter(prefix="/data-transfer", tags=["data-transfer"])
+router = APIRouter(prefix="/api/v1/data-transfer", tags=["data-transfer"])
 
 ENTITY_TYPES = [
     "devices", "users", "alerts", "monitors", "services",

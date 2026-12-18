@@ -9,7 +9,7 @@ from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
 from shared.audit import record_audit_event
 
-router = APIRouter(prefix="/assets", tags=["assets"])
+router = APIRouter(prefix="/api/v1/assets", tags=["assets"])
 
 ASSET_TYPES = ["hardware", "software", "license"]
 ASSET_STATUSES = ["active", "inactive", "retired", "disposed"]

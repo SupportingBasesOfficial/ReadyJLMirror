@@ -13,7 +13,7 @@ from shared import access
 from shared.auth import _require_ctx, _require_operate
 from shared.db import db_connection
 
-router = APIRouter(prefix="/workflows", tags=["workflows"])
+router = APIRouter(prefix="/api/v1/workflows", tags=["workflows"])
 
 _STEP_TYPES = {"manual", "noop", "webhook"}
 

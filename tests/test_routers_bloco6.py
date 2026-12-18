@@ -281,7 +281,7 @@ async def test_discovery_results_list_empty(api_client):
 # ── Data Transfer ─────────────────────────────────────────────────────────────
 
 async def test_data_transfer_templates_list_ok(api_client):
-    r = await api_client.get("/data-transfer/templates")
+    r = await api_client.get("/api/v1/data-transfer/templates")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
@@ -293,14 +293,14 @@ async def test_data_transfer_template_create_and_get(api_client):
         "entity_type": "devices",
         "field_mapping": {"hostname": "host"},
     }
-    r = await api_client.post("/data-transfer/templates", json=payload)
+    r = await api_client.post("/api/v1/data-transfer/templates", json=payload)
     assert r.status_code == 201
     data = r.json()
     assert data["name"] == payload["name"]
     assert data["format"] == "csv"
 
     tpl_id = str(data["id"])
-    r2 = await api_client.get(f"/data-transfer/templates/{tpl_id}")
+    r2 = await api_client.get(f"/api/v1/data-transfer/templates/{tpl_id}")
     assert r2.status_code == 200
     assert str(r2.json()["id"]) == tpl_id
 
@@ -308,33 +308,33 @@ async def test_data_transfer_template_create_and_get(api_client):
 # ── SQL Console ───────────────────────────────────────────────────────────────
 
 async def test_sql_console_history_list_ok(api_client):
-    r = await api_client.get("/sql-console/history")
+    r = await api_client.get("/api/v1/sql-console/history")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_sql_console_tables_list_ok(api_client):
-    r = await api_client.get("/sql-console/tables")
+    r = await api_client.get("/api/v1/sql-console/tables")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
 
 async def test_sql_console_execute_select(api_client):
-    r = await api_client.post("/sql-console/execute", json={"query": "SELECT 1 AS n"})
+    r = await api_client.post("/api/v1/sql-console/execute", json={"query": "SELECT 1 AS n"})
     assert r.status_code == 200
     data = r.json()
     assert "rows" in data or "columns" in data or "results" in data or isinstance(data, (list, dict))
 
 
 async def test_sql_console_rejects_non_select(api_client):
-    r = await api_client.post("/sql-console/execute", json={"query": "DROP TABLE g1.tenants"})
+    r = await api_client.post("/api/v1/sql-console/execute", json={"query": "DROP TABLE g1.tenants"})
     assert r.status_code in (400, 403, 422)
 
 
 # ── ChatOps ───────────────────────────────────────────────────────────────────
 
 async def test_chatops_workspaces_list_ok(api_client):
-    r = await api_client.get("/chatops/workspaces")
+    r = await api_client.get("/api/v1/chatops/workspaces")
     assert r.status_code == 200
     assert isinstance(r.json(), list)
 
@@ -345,14 +345,14 @@ async def test_chatops_workspace_create_and_get(api_client):
         "platform": "slack",
         "webhook_url": "https://hooks.slack.com/services/TEST/TEST/test",
     }
-    r = await api_client.post("/chatops/workspaces", json=payload)
+    r = await api_client.post("/api/v1/chatops/workspaces", json=payload)
     assert r.status_code == 201
     data = r.json()
     assert data["name"] == payload["name"]
     assert data["platform"] == "slack"
 
     ws_id = str(data["id"])
-    r2 = await api_client.get(f"/chatops/workspaces/{ws_id}")
+    r2 = await api_client.get(f"/api/v1/chatops/workspaces/{ws_id}")
     assert r2.status_code == 200
     assert str(r2.json()["id"]) == ws_id
 
@@ -363,7 +363,7 @@ async def test_chatops_workspace_invalid_platform_rejected(api_client):
         "platform": "discord_invalid",
         "webhook_url": "https://example.com",
     }
-    r = await api_client.post("/chatops/workspaces", json=payload)
+    r = await api_client.post("/api/v1/chatops/workspaces", json=payload)
     assert r.status_code in (400, 422)
 
 
@@ -374,5 +374,5 @@ async def test_chatops_workspace_ssrf_blocked(api_client):
         "platform": "slack",
         "webhook_url": "http://169.254.169.254/latest/meta-data",
     }
-    r = await api_client.post("/chatops/workspaces", json=payload)
+    r = await api_client.post("/api/v1/chatops/workspaces", json=payload)
     assert r.status_code == 422

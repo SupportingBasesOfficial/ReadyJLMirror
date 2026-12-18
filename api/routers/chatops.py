@@ -12,7 +12,7 @@ from shared.db import db_connection
 from shared.audit import record_audit_event
 from shared.ssrf import validate_outbound_url
 
-router = APIRouter(prefix="/chatops", tags=["chatops"])
+router = APIRouter(prefix="/api/v1/chatops", tags=["chatops"])
 
 PLATFORMS = ["slack", "teams"]
 ENTITY_TYPES = ["alert", "incident", "monitor", "device", "vulnerability", "deployment"]

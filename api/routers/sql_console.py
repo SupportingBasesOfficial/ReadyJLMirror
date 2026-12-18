@@ -11,7 +11,7 @@ from shared.audit import record_audit_event
 from shared.auth import _require_operate
 from shared.db import db_connection
 
-router = APIRouter(prefix="/sql-console", tags=["sql-console"])
+router = APIRouter(prefix="/api/v1/sql-console", tags=["sql-console"])
 
 _MAX_ROWS = 500
 _TIMEOUT_SECONDS = 10

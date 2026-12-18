@@ -491,8 +491,8 @@ async def test_backup_job_idor_404(client_a, client_b):
 
 async def test_patch_scans_no_cross_tenant_data(client_a, client_b):
     """Migration 085: patch_scan RLS — listing scoped to own tenant."""
-    ra = await client_a.get("/patches/scans")
-    rb = await client_b.get("/patches/scans")
+    ra = await client_a.get("/api/v1/patches/scans")
+    rb = await client_b.get("/api/v1/patches/scans")
     assert ra.status_code == 200
     assert rb.status_code == 200
     ids_a = {row.get("scan_id") for row in ra.json()}
@@ -555,8 +555,8 @@ async def test_webhooks_no_cross_tenant_data(client_a, client_b):
 
 async def test_data_transfer_exports_no_cross_tenant_data(client_a, client_b):
     """Migration 087: export_job RLS — listing scoped ao tenant."""
-    ra = await client_a.get("/data-transfer/exports")
-    rb = await client_b.get("/data-transfer/exports")
+    ra = await client_a.get("/api/v1/data-transfer/exports")
+    rb = await client_b.get("/api/v1/data-transfer/exports")
     assert ra.status_code == 200
     assert rb.status_code == 200
     ids_a = {row.get("job_id") for row in ra.json()}

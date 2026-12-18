@@ -8,7 +8,7 @@ from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
 from shared.audit import record_audit_event
 
-router = APIRouter(prefix="/patches", tags=["patches"])
+router = APIRouter(prefix="/api/v1/patches", tags=["patches"])
 
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 PATCH_STATUSES = ["available", "approved", "rejected", "installing", "installed", "failed", "skipped"]
