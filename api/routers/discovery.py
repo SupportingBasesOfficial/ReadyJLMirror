@@ -60,7 +60,7 @@ class SessionUpdate(BaseModel):
 
 @router.get("/sessions")
 async def list_sessions(request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -275,7 +275,7 @@ async def update_scan_log(log_id: str, body: ScanLogUpdate, request: Request):
 
 @router.get("/sessions/{session_id}/scan-logs")
 async def list_scan_logs(session_id: str, request: Request, limit: int = 20):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -398,7 +398,7 @@ async def list_results(
     search: Optional[str] = Query(None),
     limit: int = 100,
 ):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -467,7 +467,7 @@ async def mark_imported(session_id: str, result_id: str, request: Request):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(

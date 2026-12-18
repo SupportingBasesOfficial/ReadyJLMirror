@@ -69,7 +69,7 @@ class RuleUpdate(BaseModel):
 
 @router.get("/rules")
 async def list_rules(request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -201,7 +201,7 @@ async def list_alert_groups(
     severity: str | None = None,
     limit: int = 50,
 ):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     where = ["ag.tenant_id = %s"]
     vals: list = [tid]
@@ -264,7 +264,7 @@ async def create_alert_group(body: GroupCreate, request: Request):
 
 @router.get("/alert-groups/{group_id}")
 async def get_alert_group(group_id: str, request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -399,7 +399,7 @@ async def add_member(group_id: str, body: MemberAdd, request: Request):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -474,7 +474,7 @@ async def _sse_generator(tid: str) -> AsyncIterator[str]:
 
 @router.get("/stream")
 async def stream_alert_groups(request: Request):
-    ctx = await _require_ctx(request)
+    ctx = _require_ctx(request)
     tid = ctx["tenant_id"]
 
     async def _gen():
