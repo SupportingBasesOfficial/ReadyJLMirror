@@ -145,16 +145,17 @@ async def ingest_metric(request: Request, body: MetricSample) -> dict:
 async def ingest_batch(request: Request, body: MetricBatch) -> dict:
     tid, pid = await _require_operate(request)
     async with db_tenant_connection(tid) as conn:
-        await conn.executemany(
-            """
-            INSERT INTO g1.capacity_metric (tenant_id, resource_id, resource_name, metric_name, value, unit)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            [
-                (tid, s.resource_id, s.resource_name, s.metric_name, s.value, s.unit)
-                for s in body.samples
-            ],
-        )
+        async with conn.cursor() as cur:
+            await cur.executemany(
+                """
+                INSERT INTO g1.capacity_metric (tenant_id, resource_id, resource_name, metric_name, value, unit)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (tid, s.resource_id, s.resource_name, s.metric_name, s.value, s.unit)
+                    for s in body.samples
+                ],
+            )
         await conn.commit()
     return {"inserted": len(body.samples)}
 
@@ -296,9 +297,15 @@ async def upsert_threshold(request: Request, body: ThresholdUpsert) -> dict:
             (tid, body.resource_id, body.metric_name, body.warn_pct, body.crit_pct, body.enabled, pid),
         )
         row = await cur.fetchone()
-        await record_audit_event(conn, pid, tid, "capacity.threshold_upserted",
-                                 {"resource_id": body.resource_id, "metric_name": body.metric_name,
-                                  "warn_pct": body.warn_pct, "crit_pct": body.crit_pct})
+        await record_audit_event(
+            conn, tid,
+            action="capacity.threshold_upserted",
+            actor_kind="user",
+            actor_id=pid,
+            subject_type="capacity_threshold",
+            subject_id=body.resource_id,
+            detail={"metric_name": body.metric_name, "warn_pct": body.warn_pct, "crit_pct": body.crit_pct},
+        )
     return {"threshold_id": str(row[0])}
 
 
@@ -312,7 +319,14 @@ async def delete_threshold(request: Request, threshold_id: str) -> None:
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "capacity.threshold_deleted", {"threshold_id": threshold_id})
+        await record_audit_event(
+            conn, tid,
+            action="capacity.threshold_deleted",
+            actor_kind="user",
+            actor_id=pid,
+            subject_type="capacity_threshold",
+            subject_id=threshold_id,
+        )
 
 
 # ---------------------------------------------------------------------------

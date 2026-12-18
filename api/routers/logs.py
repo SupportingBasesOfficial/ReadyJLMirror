@@ -91,31 +91,22 @@ async def ingest_log(request: Request, body: LogEntry) -> dict:
         )
         row = await cur.fetchone()
         await conn.commit()
-    return {"entry_id": str(row[0]), "logged_at": row[1].isoformat()}
+    return {"log_id": str(row[0]), "logged_at": row[1].isoformat()}
 
 
 @router.post("/batch", status_code=201)
 async def ingest_batch(request: Request, body: LogBatch) -> dict:
     tenant_id = _require_tenant(request)
     async with db_tenant_connection(tenant_id) as conn:
-        await conn.executemany(
-            """
-            INSERT INTO g1.log_entry
-                (tenant_id, resource_id, level, message, source, metadata)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            [
-                (
-                    tenant_id,
-                    e.resource_id,
-                    e.level,
-                    e.message,
-                    e.source,
-                    e.metadata,
-                )
-                for e in body.entries
-            ],
-        )
+        for e in body.entries:
+            await conn.execute(
+                """
+                INSERT INTO g1.log_entry
+                    (tenant_id, resource_id, level, message, source, metadata)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (tenant_id, e.resource_id, e.level, e.message, e.source, e.metadata),
+            )
         await conn.commit()
     return {"inserted": len(body.entries)}
 

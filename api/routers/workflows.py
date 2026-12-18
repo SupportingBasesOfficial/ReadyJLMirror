@@ -62,13 +62,13 @@ class CloneBody(BaseModel):
 
 # ── Auth helpers ──────────────────────────────────────────────────────────────
 
-async def _require_admin_ctx(request: Request) -> dict:
-    ctx = _require_operate(request)
+async def _require_admin_ctx(request: Request) -> tuple:
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        perms = await access.effective_permissions(conn, ctx["principal_id"], ctx["tenant_id"])
+        perms = await access.effective_permissions(conn, pid, tid)
     if "tenant:admin" not in perms:
         raise HTTPException(status_code=403, detail="tenant:admin required")
-    return ctx
+    return tid, pid
 
 
 async def _require_platform_admin(request: Request) -> str:
@@ -86,49 +86,51 @@ async def _require_platform_admin(request: Request) -> str:
 
 @router.get("/")
 async def list_workflows(request: Request) -> list:
-    ctx = _require_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT w.id, w.name, w.description, w.status, w.cloned_from,
                    w.created_at, w.updated_at,
                    COUNT(ws.id)::int AS step_count,
                    (SELECT status FROM g1.workflow_run wr
-                     WHERE wr.workflow_id = w.id AND wr.tenant_id = $1
+                     WHERE wr.workflow_id = w.id AND wr.tenant_id = %s
                      ORDER BY wr.created_at DESC LIMIT 1) AS last_run_status
               FROM g1.workflow w
               LEFT JOIN g1.workflow_step ws ON ws.workflow_id = w.id
-             WHERE w.tenant_id = $1
+             WHERE w.tenant_id = %s
              GROUP BY w.id
              ORDER BY w.created_at DESC
             """,
-            tenant_id,
+            (tid, tid),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+    return rows
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
 async def create_workflow(request: Request, body: WorkflowCreate) -> dict:
-    ctx = _require_operate(request)
+    tid, pid = await _require_operate(request)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
     async with db_connection() as conn:
-        row = await conn.fetchrow(
-            "INSERT INTO g1.workflow (tenant_id, name, description) VALUES ($1, $2, $3) "
+        cur = await conn.execute(
+            "INSERT INTO g1.workflow (tenant_id, name, description) VALUES (%s, %s, %s) "
             "RETURNING id, name, description, status, created_at",
-            ctx["tenant_id"], name, body.description,
+            (tid, name, body.description),
         )
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+    return row
 
 
 @router.get("/runs")
 async def list_all_runs(request: Request) -> list:
-    ctx = _require_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT wr.id, wr.workflow_id, w.name AS workflow_name, wr.status,
                    wr.current_step_position, wr.started_at, wr.finished_at,
@@ -137,79 +139,82 @@ async def list_all_runs(request: Request) -> list:
               FROM g1.workflow_run wr
               JOIN g1.workflow w ON w.id = wr.workflow_id
               LEFT JOIN g1.workflow_step_run sr ON sr.run_id = wr.id
-             WHERE wr.tenant_id = $1
+             WHERE wr.tenant_id = %s
              GROUP BY wr.id, w.name
              ORDER BY wr.created_at DESC
              LIMIT 100
             """,
-            tenant_id,
+            (tid,),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+    return rows
 
 
 @router.get("/{workflow_id}")
 async def get_workflow(request: Request, workflow_id: UUID) -> dict:
-    ctx = _require_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        wf = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id, name, description, status, cloned_from, created_at, updated_at "
-            "FROM g1.workflow WHERE id = $1 AND tenant_id = $2",
-            workflow_id, tenant_id,
+            "FROM g1.workflow WHERE id = %s AND tenant_id = %s",
+            (workflow_id, tid),
         )
-        if wf is None:
+        cols = [d.name for d in cur.description]
+        wf_raw = await cur.fetchone()
+        if wf_raw is None:
             raise HTTPException(status_code=404, detail="workflow not found")
-        steps = await conn.fetch(
+        wf = dict(zip(cols, wf_raw))
+        cur = await conn.execute(
             "SELECT id, position, name, description, step_type, config, approval_required "
-            "FROM g1.workflow_step WHERE workflow_id = $1 ORDER BY position",
-            workflow_id,
+            "FROM g1.workflow_step WHERE workflow_id = %s ORDER BY position",
+            (workflow_id,),
         )
-    result = dict(wf)
-    result["steps"] = [dict(s) for s in steps]
-    return result
+        cols2 = [d.name for d in cur.description]
+        steps = [dict(zip(cols2, r)) for r in await cur.fetchall()]
+    wf["steps"] = steps
+    return wf
 
 
 @router.put("/{workflow_id}")
 async def update_workflow(request: Request, workflow_id: UUID, body: WorkflowUpdate) -> dict:
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if body.status and body.status not in ("active", "archived"):
         raise HTTPException(status_code=422, detail="status must be active or archived")
     async with db_connection() as conn:
-        existing = await conn.fetchrow(
-            "SELECT id FROM g1.workflow WHERE id = $1 AND tenant_id = $2",
-            workflow_id, tenant_id,
+        cur = await conn.execute(
+            "SELECT id FROM g1.workflow WHERE id = %s AND tenant_id = %s",
+            (workflow_id, tid),
         )
-        if existing is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found")
-        sets, vals, i = [], [], 1
+        sets, vals = [], []
         for field in ("name", "description", "status"):
             v = getattr(body, field)
             if v is not None:
-                sets.append(f"{field} = ${i}")
+                sets.append(f"{field} = %s")
                 vals.append(v)
-                i += 1
         if not sets:
             return {"id": str(workflow_id), "updated": False}
         sets.append("updated_at = now()")
-        vals.extend([workflow_id, tenant_id])
+        vals.extend([workflow_id, tid])
         await conn.execute(
-            f"UPDATE g1.workflow SET {', '.join(sets)} WHERE id = ${i} AND tenant_id = ${i+1}",
-            *vals,
+            f"UPDATE g1.workflow SET {', '.join(sets)} WHERE id = %s AND tenant_id = %s",
+            tuple(vals),
         )
     return {"id": str(workflow_id), "updated": True}
 
 
 @router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def archive_workflow(request: Request, workflow_id: UUID):
-    ctx = _require_operate(request)
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             "UPDATE g1.workflow SET status='archived', updated_at=now() "
-            "WHERE id=$1 AND tenant_id=$2 RETURNING id",
-            workflow_id, ctx["tenant_id"],
+            "WHERE id=%s AND tenant_id=%s RETURNING id",
+            (workflow_id, tid),
         )
-        if row is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found")
 
 
@@ -217,86 +222,87 @@ async def archive_workflow(request: Request, workflow_id: UUID):
 
 @router.post("/{workflow_id}/steps", status_code=status.HTTP_201_CREATED)
 async def add_step(request: Request, workflow_id: UUID, body: StepCreate) -> dict:
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if body.step_type not in _STEP_TYPES:
         raise HTTPException(status_code=422, detail=f"step_type must be one of {sorted(_STEP_TYPES)}")
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
     async with db_connection() as conn:
-        wf = await conn.fetchrow(
-            "SELECT id FROM g1.workflow WHERE id=$1 AND tenant_id=$2",
-            workflow_id, tenant_id,
+        cur = await conn.execute(
+            "SELECT id FROM g1.workflow WHERE id=%s AND tenant_id=%s",
+            (workflow_id, tid),
         )
-        if wf is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found")
-        pos_row = await conn.fetchrow(
-            "SELECT COALESCE(MAX(position), 0) + 1 AS next_pos FROM g1.workflow_step WHERE workflow_id=$1",
-            workflow_id,
+        cur = await conn.execute(
+            "SELECT COALESCE(MAX(position), 0) + 1 AS next_pos FROM g1.workflow_step WHERE workflow_id=%s",
+            (workflow_id,),
         )
-        row = await conn.fetchrow(
+        pos_raw = await cur.fetchone()
+        next_pos = pos_raw[0]
+        cur = await conn.execute(
             """
             INSERT INTO g1.workflow_step
                 (workflow_id, tenant_id, position, name, description, step_type, config, approval_required)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s)
             RETURNING id, position, name, description, step_type, config, approval_required
             """,
-            workflow_id, tenant_id, pos_row["next_pos"],
-            name, body.description, body.step_type, json.dumps(body.config), body.approval_required,
+            (workflow_id, tid, next_pos,
+             name, body.description, body.step_type, json.dumps(body.config), body.approval_required),
         )
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+    return row
 
 
 @router.put("/{workflow_id}/steps/{step_id}")
 async def update_step(request: Request, workflow_id: UUID, step_id: UUID, body: StepUpdate) -> dict:
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if body.step_type and body.step_type not in _STEP_TYPES:
         raise HTTPException(status_code=422, detail=f"step_type must be one of {sorted(_STEP_TYPES)}")
     async with db_connection() as conn:
-        existing = await conn.fetchrow(
-            "SELECT id FROM g1.workflow_step WHERE id=$1 AND workflow_id=$2 AND tenant_id=$3",
-            step_id, workflow_id, tenant_id,
+        cur = await conn.execute(
+            "SELECT id FROM g1.workflow_step WHERE id=%s AND workflow_id=%s AND tenant_id=%s",
+            (step_id, workflow_id, tid),
         )
-        if existing is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="step not found")
-        sets, vals, i = [], [], 1
+        sets, vals = [], []
         for field in ("name", "description", "step_type", "approval_required"):
             v = getattr(body, field)
             if v is not None:
-                sets.append(f"{field} = ${i}")
+                sets.append(f"{field} = %s")
                 vals.append(v)
-                i += 1
         if body.config is not None:
-            sets.append(f"config = ${i}")
+            sets.append("config = %s::jsonb")
             vals.append(json.dumps(body.config))
-            i += 1
         if not sets:
             return {"id": str(step_id), "updated": False}
-        vals.extend([step_id, workflow_id, tenant_id])
+        vals.extend([step_id, workflow_id, tid])
         await conn.execute(
             f"UPDATE g1.workflow_step SET {', '.join(sets)} "
-            f"WHERE id = ${i} AND workflow_id = ${i+1} AND tenant_id = ${i+2}",
-            *vals,
+            f"WHERE id = %s AND workflow_id = %s AND tenant_id = %s",
+            tuple(vals),
         )
     return {"id": str(step_id), "updated": True}
 
 
 @router.delete("/{workflow_id}/steps/{step_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_step(request: Request, workflow_id: UUID, step_id: UUID):
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
-            "DELETE FROM g1.workflow_step WHERE id=$1 AND workflow_id=$2 AND tenant_id=$3 RETURNING position",
-            step_id, workflow_id, tenant_id,
+        cur = await conn.execute(
+            "DELETE FROM g1.workflow_step WHERE id=%s AND workflow_id=%s AND tenant_id=%s RETURNING position",
+            (step_id, workflow_id, tid),
         )
-        if row is None:
+        raw = await cur.fetchone()
+        if raw is None:
             raise HTTPException(status_code=404, detail="step not found")
+        position = raw[0]
         await conn.execute(
-            "UPDATE g1.workflow_step SET position = position - 1 WHERE workflow_id=$1 AND position > $2",
-            workflow_id, row["position"],
+            "UPDATE g1.workflow_step SET position = position - 1 WHERE workflow_id=%s AND position > %s",
+            (workflow_id, position),
         )
 
 
@@ -304,51 +310,52 @@ async def delete_step(request: Request, workflow_id: UUID, step_id: UUID):
 
 @router.post("/{workflow_id}/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(request: Request, workflow_id: UUID) -> dict:
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
-    principal_id = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        wf = await conn.fetchrow(
-            "SELECT id FROM g1.workflow WHERE id=$1 AND tenant_id=$2 AND status='active'",
-            workflow_id, tenant_id,
+        cur = await conn.execute(
+            "SELECT id FROM g1.workflow WHERE id=%s AND tenant_id=%s AND status='active'",
+            (workflow_id, tid),
         )
-        if wf is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found or archived")
-        steps = await conn.fetch(
-            "SELECT id, position FROM g1.workflow_step WHERE workflow_id=$1 ORDER BY position",
-            workflow_id,
+        cur = await conn.execute(
+            "SELECT id, position FROM g1.workflow_step WHERE workflow_id=%s ORDER BY position",
+            (workflow_id,),
         )
+        step_cols = [d.name for d in cur.description]
+        steps = [dict(zip(step_cols, r)) for r in await cur.fetchall()]
         if not steps:
             raise HTTPException(status_code=409, detail="workflow has no steps")
-        run = await conn.fetchrow(
+        cur = await conn.execute(
             "INSERT INTO g1.workflow_run (workflow_id, tenant_id, current_step_position, triggered_by) "
-            "VALUES ($1, $2, $3, $4) RETURNING id, status, current_step_position, started_at",
-            workflow_id, tenant_id, steps[0]["position"], principal_id,
+            "VALUES (%s, %s, %s, %s) RETURNING id, status, current_step_position, started_at",
+            (workflow_id, tid, steps[0]["position"], pid),
         )
+        rcols = [d.name for d in cur.description]
+        run = dict(zip(rcols, await cur.fetchone()))
         run_id = run["id"]
         for s in steps:
             st = "running" if s["position"] == steps[0]["position"] else "pending"
             await conn.execute(
                 "INSERT INTO g1.workflow_step_run (run_id, step_id, tenant_id, position, status, started_at) "
-                "VALUES ($1, $2, $3, $4, $5, $6)",
-                run_id, s["id"], tenant_id, s["position"],
-                st, (run["started_at"] if st == "running" else None),
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (run_id, s["id"], tid, s["position"],
+                 st, (run["started_at"] if st == "running" else None)),
             )
-    return dict(run)
+    return run
 
 
 @router.get("/{workflow_id}/runs")
 async def list_runs(request: Request, workflow_id: UUID) -> list:
-    ctx = _require_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        wf = await conn.fetchrow(
-            "SELECT id FROM g1.workflow WHERE id=$1 AND tenant_id=$2",
-            workflow_id, tenant_id,
+        cur = await conn.execute(
+            "SELECT id FROM g1.workflow WHERE id=%s AND tenant_id=%s",
+            (workflow_id, tid),
         )
-        if wf is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found")
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT wr.id, wr.workflow_id, wr.status, wr.current_step_position,
                    wr.started_at, wr.finished_at,
@@ -356,30 +363,34 @@ async def list_runs(request: Request, workflow_id: UUID) -> list:
                    SUM(CASE WHEN sr.status IN ('completed','approved') THEN 1 ELSE 0 END)::int AS done_steps
               FROM g1.workflow_run wr
               LEFT JOIN g1.workflow_step_run sr ON sr.run_id = wr.id
-             WHERE wr.workflow_id = $1 AND wr.tenant_id = $2
+             WHERE wr.workflow_id = %s AND wr.tenant_id = %s
              GROUP BY wr.id
              ORDER BY wr.created_at DESC
              LIMIT 50
             """,
-            workflow_id, tenant_id,
+            (workflow_id, tid),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+    return rows
 
 
 @router.get("/runs/{run_id}")
 async def get_run(request: Request, run_id: UUID) -> dict:
-    ctx = _require_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        run = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id, workflow_id, status, current_step_position, triggered_by, "
             "       started_at, finished_at, created_at "
-            "FROM g1.workflow_run WHERE id=$1 AND tenant_id=$2",
-            run_id, tenant_id,
+            "FROM g1.workflow_run WHERE id=%s AND tenant_id=%s",
+            (run_id, tid),
         )
-        if run is None:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if raw is None:
             raise HTTPException(status_code=404, detail="run not found")
-        step_runs = await conn.fetch(
+        run = dict(zip(cols, raw))
+        cur = await conn.execute(
             """
             SELECT sr.id, sr.step_id, sr.position, sr.status,
                    ws.name AS step_name, ws.description AS step_description,
@@ -388,139 +399,146 @@ async def get_run(request: Request, run_id: UUID) -> dict:
                    sr.output, sr.started_at, sr.finished_at
               FROM g1.workflow_step_run sr
               JOIN g1.workflow_step ws ON ws.id = sr.step_id
-             WHERE sr.run_id = $1
+             WHERE sr.run_id = %s
              ORDER BY sr.position
             """,
-            run_id,
+            (run_id,),
         )
-    result = dict(run)
-    result["step_runs"] = [dict(sr) for sr in step_runs]
-    return result
+        cols2 = [d.name for d in cur.description]
+        step_runs = [dict(zip(cols2, r)) for r in await cur.fetchall()]
+    run["step_runs"] = step_runs
+    return run
 
 
 @router.post("/runs/{run_id}/steps/{step_run_id}/complete")
 async def complete_step(request: Request, run_id: UUID, step_run_id: UUID, body: CompleteStepBody) -> dict:
-    ctx = _require_operate(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        sr = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT sr.id, sr.position, sr.status, ws.approval_required
               FROM g1.workflow_step_run sr
               JOIN g1.workflow_step ws ON ws.id = sr.step_id
-             WHERE sr.id=$1 AND sr.run_id=$2 AND sr.tenant_id=$3
+             WHERE sr.id=%s AND sr.run_id=%s AND sr.tenant_id=%s
             """,
-            step_run_id, run_id, tenant_id,
+            (step_run_id, run_id, tid),
         )
-        if sr is None:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if raw is None:
             raise HTTPException(status_code=404, detail="step run not found")
+        sr = dict(zip(cols, raw))
         if sr["status"] not in ("running", "pending"):
             raise HTTPException(status_code=409, detail=f"step is {sr['status']}, cannot complete")
         new_status = "waiting_approval" if sr["approval_required"] else "completed"
         await conn.execute(
-            "UPDATE g1.workflow_step_run SET status=$1, output=$2, finished_at=now() WHERE id=$3",
-            new_status, body.output, step_run_id,
+            "UPDATE g1.workflow_step_run SET status=%s, output=%s, finished_at=now() WHERE id=%s",
+            (new_status, body.output, step_run_id),
         )
         if new_status == "waiting_approval":
             await conn.execute(
-                "UPDATE g1.workflow_run SET status='waiting_approval' WHERE id=$1 AND tenant_id=$2",
-                run_id, tenant_id,
+                "UPDATE g1.workflow_run SET status='waiting_approval' WHERE id=%s AND tenant_id=%s",
+                (run_id, tid),
             )
             return {"step_run_id": str(step_run_id), "status": new_status}
-        next_sr = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id, position FROM g1.workflow_step_run "
-            "WHERE run_id=$1 AND status='pending' ORDER BY position LIMIT 1",
-            run_id,
+            "WHERE run_id=%s AND status='pending' ORDER BY position LIMIT 1",
+            (run_id,),
         )
-        if next_sr:
+        cols2 = [d.name for d in cur.description]
+        next_raw = await cur.fetchone()
+        if next_raw:
+            next_sr = dict(zip(cols2, next_raw))
             await conn.execute(
-                "UPDATE g1.workflow_step_run SET status='running', started_at=now() WHERE id=$1",
-                next_sr["id"],
+                "UPDATE g1.workflow_step_run SET status='running', started_at=now() WHERE id=%s",
+                (next_sr["id"],),
             )
             await conn.execute(
-                "UPDATE g1.workflow_run SET status='running', current_step_position=$1 WHERE id=$2",
-                next_sr["position"], run_id,
+                "UPDATE g1.workflow_run SET status='running', current_step_position=%s WHERE id=%s",
+                (next_sr["position"], run_id),
             )
         else:
             await conn.execute(
-                "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=$1",
-                run_id,
+                "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=%s",
+                (run_id,),
             )
     return {"step_run_id": str(step_run_id), "status": new_status}
 
 
 @router.post("/runs/{run_id}/steps/{step_run_id}/approve")
 async def approve_step(request: Request, run_id: UUID, step_run_id: UUID) -> dict:
-    ctx = await _require_admin_ctx(request)
-    tenant_id = ctx["tenant_id"]
-    principal_id = ctx["principal_id"]
+    tid, pid = await _require_admin_ctx(request)
     async with db_connection() as conn:
-        sr = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id, position FROM g1.workflow_step_run "
-            "WHERE id=$1 AND run_id=$2 AND tenant_id=$3 AND status='waiting_approval'",
-            step_run_id, run_id, tenant_id,
+            "WHERE id=%s AND run_id=%s AND tenant_id=%s AND status='waiting_approval'",
+            (step_run_id, run_id, tid),
         )
-        if sr is None:
+        raw = await cur.fetchone()
+        if raw is None:
             raise HTTPException(status_code=409, detail="step not found or not waiting for approval")
         await conn.execute(
-            "UPDATE g1.workflow_step_run SET status='approved', approved_by=$1, approved_at=now() WHERE id=$2",
-            principal_id, step_run_id,
+            "UPDATE g1.workflow_step_run SET status='approved', approved_by=%s, approved_at=now() WHERE id=%s",
+            (pid, step_run_id),
         )
-        next_sr = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id, position FROM g1.workflow_step_run "
-            "WHERE run_id=$1 AND status='pending' ORDER BY position LIMIT 1",
-            run_id,
+            "WHERE run_id=%s AND status='pending' ORDER BY position LIMIT 1",
+            (run_id,),
         )
-        if next_sr:
+        cols2 = [d.name for d in cur.description]
+        next_raw = await cur.fetchone()
+        if next_raw:
+            next_sr = dict(zip(cols2, next_raw))
             await conn.execute(
-                "UPDATE g1.workflow_step_run SET status='running', started_at=now() WHERE id=$1",
-                next_sr["id"],
+                "UPDATE g1.workflow_step_run SET status='running', started_at=now() WHERE id=%s",
+                (next_sr["id"],),
             )
             await conn.execute(
-                "UPDATE g1.workflow_run SET status='running', current_step_position=$1 WHERE id=$2",
-                next_sr["position"], run_id,
+                "UPDATE g1.workflow_run SET status='running', current_step_position=%s WHERE id=%s",
+                (next_sr["position"], run_id),
             )
         else:
             await conn.execute(
-                "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=$1",
-                run_id,
+                "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=%s",
+                (run_id,),
             )
     return {"step_run_id": str(step_run_id), "status": "approved"}
 
 
 @router.post("/runs/{run_id}/steps/{step_run_id}/reject")
 async def reject_step(request: Request, run_id: UUID, step_run_id: UUID, body: RejectStepBody) -> dict:
-    ctx = await _require_admin_ctx(request)
-    tenant_id = ctx["tenant_id"]
+    tid, pid = await _require_admin_ctx(request)
     async with db_connection() as conn:
-        sr = await conn.fetchrow(
+        cur = await conn.execute(
             "SELECT id FROM g1.workflow_step_run "
-            "WHERE id=$1 AND run_id=$2 AND tenant_id=$3 AND status='waiting_approval'",
-            step_run_id, run_id, tenant_id,
+            "WHERE id=%s AND run_id=%s AND tenant_id=%s AND status='waiting_approval'",
+            (step_run_id, run_id, tid),
         )
-        if sr is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="step not found or not waiting for approval")
         await conn.execute(
-            "UPDATE g1.workflow_step_run SET status='rejected', rejection_reason=$1, finished_at=now() WHERE id=$2",
-            body.reason or None, step_run_id,
+            "UPDATE g1.workflow_step_run SET status='rejected', rejection_reason=%s, finished_at=now() WHERE id=%s",
+            (body.reason or None, step_run_id),
         )
         await conn.execute(
-            "UPDATE g1.workflow_run SET status='failed', finished_at=now() WHERE id=$1",
-            run_id,
+            "UPDATE g1.workflow_run SET status='failed', finished_at=now() WHERE id=%s",
+            (run_id,),
         )
     return {"step_run_id": str(step_run_id), "status": "rejected"}
 
 
 @router.post("/runs/{run_id}/cancel")
 async def cancel_run(request: Request, run_id: UUID) -> dict:
-    ctx = _require_operate(request)
+    tid, pid = await _require_operate(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             "UPDATE g1.workflow_run SET status='cancelled', finished_at=now() "
-            "WHERE id=$1 AND tenant_id=$2 AND status IN ('running','waiting_approval') RETURNING id",
-            run_id, ctx["tenant_id"],
+            "WHERE id=%s AND tenant_id=%s AND status IN ('running','waiting_approval') RETURNING id",
+            (run_id, tid),
         )
-        if row is None:
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="run not found or already finished")
     return {"run_id": str(run_id), "cancelled": True}
 
@@ -533,34 +551,42 @@ async def clone_workflow(request: Request, workflow_id: UUID, body: CloneBody) -
     await _require_platform_admin(request)
     target_tenant_id = body.target_tenant_id
     async with db_connection() as conn:
-        wf = await conn.fetchrow(
-            "SELECT id, name, description FROM g1.workflow WHERE id=$1 AND status='active'",
-            workflow_id,
+        cur = await conn.execute(
+            "SELECT id, name, description FROM g1.workflow WHERE id=%s AND status='active'",
+            (workflow_id,),
         )
-        if wf is None:
+        cols = [d.name for d in cur.description]
+        wf_raw = await cur.fetchone()
+        if wf_raw is None:
             raise HTTPException(status_code=404, detail="workflow not found or archived")
-        tenant = await conn.fetchrow("SELECT id FROM g1.tenant WHERE id=$1", target_tenant_id)
-        if tenant is None:
+        wf = dict(zip(cols, wf_raw))
+        cur = await conn.execute("SELECT id FROM g1.tenant WHERE id=%s", (target_tenant_id,))
+        if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="target tenant not found")
         new_name = (body.new_name or wf["name"]).strip()
-        new_wf = await conn.fetchrow(
+        cur = await conn.execute(
             "INSERT INTO g1.workflow (tenant_id, name, description, cloned_from) "
-            "VALUES ($1, $2, $3, $4) RETURNING id, name",
-            target_tenant_id, new_name, wf["description"], workflow_id,
+            "VALUES (%s, %s, %s, %s) RETURNING id, name",
+            (target_tenant_id, new_name, wf["description"], workflow_id),
         )
-        steps = await conn.fetch(
+        new_cols = [d.name for d in cur.description]
+        new_wf = dict(zip(new_cols, await cur.fetchone()))
+        cur = await conn.execute(
             "SELECT position, name, description, step_type, config, approval_required "
-            "FROM g1.workflow_step WHERE workflow_id=$1 ORDER BY position",
-            workflow_id,
+            "FROM g1.workflow_step WHERE workflow_id=%s ORDER BY position",
+            (workflow_id,),
         )
+        step_cols = [d.name for d in cur.description]
+        steps = [dict(zip(step_cols, r)) for r in await cur.fetchall()]
         for s in steps:
             await conn.execute(
                 """
                 INSERT INTO g1.workflow_step
                     (workflow_id, tenant_id, position, name, description, step_type, config, approval_required)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s)
                 """,
-                new_wf["id"], target_tenant_id, s["position"],
-                s["name"], s["description"], s["step_type"], json.dumps(dict(s["config"])), s["approval_required"],
+                (new_wf["id"], target_tenant_id, s["position"],
+                 s["name"], s["description"], s["step_type"],
+                 json.dumps(dict(s["config"] or {})), s["approval_required"]),
             )
     return {"id": str(new_wf["id"]), "name": new_wf["name"], "target_tenant_id": str(target_tenant_id)}

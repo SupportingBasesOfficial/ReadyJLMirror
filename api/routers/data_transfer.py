@@ -66,79 +66,92 @@ class ImportWorkerUpdate(BaseModel):
 
 @router.get("/templates")
 async def list_templates(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             """
             SELECT t.*, u.full_name AS created_by_name
             FROM g1.export_template t
             LEFT JOIN g1.user_account u ON u.id = t.created_by
-            WHERE t.tenant_id = $1
+            WHERE t.tenant_id = %s
             ORDER BY t.name
             """,
-            tid,
+            (tid,),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 @router.post("/templates", status_code=201)
 async def create_template(request: Request, body: TemplateCreate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.entity_type not in ENTITY_TYPES:
         raise HTTPException(400, f"entity_type inválido: {body.entity_type}")
     if body.format not in FORMATS:
         raise HTTPException(400, f"format inválido: {body.format}")
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             INSERT INTO g1.export_template
                 (tenant_id, name, entity_type, columns, filters, format, created_by)
-            VALUES ($1,$2,$3,$4,$5,$6,$7)
+            VALUES (%s,%s,%s,%s::jsonb,%s::jsonb,%s,%s)
             RETURNING *
             """,
-            tid, body.name, body.entity_type,
-            json.dumps(body.columns), json.dumps(body.filters),
-            body.format, actor,
+            (tid, body.name, body.entity_type,
+             json.dumps(body.columns), json.dumps(body.filters),
+             body.format, actor),
         )
-        await record_audit_event(conn, tid, actor, "export_template.create", row["id"], {"name": body.name})
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="export_template.create",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="export_template",
+            subject_id=str(row["id"]),
+            detail={"name": body.name},
+        )
+    return row
 
 
 @router.get("/templates/{template_id}")
 async def get_template(request: Request, template_id: UUID):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
-            "SELECT * FROM g1.export_template WHERE id=$1 AND tenant_id=$2",
-            template_id, tid,
+        cur = await conn.execute(
+            "SELECT * FROM g1.export_template WHERE id=%s AND tenant_id=%s",
+            (template_id, tid),
         )
-    if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+    if not raw:
         raise HTTPException(404, "template não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 @router.put("/templates/{template_id}")
 async def update_template(request: Request, template_id: UUID, body: TemplateCreate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.export_template
-            SET name=$3, entity_type=$4, columns=$5, filters=$6, format=$7, updated_at=NOW()
-            WHERE id=$1 AND tenant_id=$2
+            SET name=%s, entity_type=%s, columns=%s::jsonb, filters=%s::jsonb, format=%s, updated_at=NOW()
+            WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            template_id, tid, body.name, body.entity_type,
-            json.dumps(body.columns), json.dumps(body.filters), body.format,
+            (body.name, body.entity_type,
+             json.dumps(body.columns), json.dumps(body.filters), body.format,
+             template_id, tid),
         )
-        if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "template não encontrado")
+        row = dict(zip(cols, raw))
         await record_audit_event(
             conn, tid,
             action="data_transfer.template.updated",
@@ -147,20 +160,19 @@ async def update_template(request: Request, template_id: UUID, body: TemplateCre
             subject_type="export_template",
             subject_id=str(template_id),
         )
-    return dict(row)
+    return row
 
 
 @router.delete("/templates/{template_id}", status_code=204, response_model=None)
 async def delete_template(request: Request, template_id: UUID):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
-        result = await conn.execute(
-            "DELETE FROM g1.export_template WHERE id=$1 AND tenant_id=$2",
-            template_id, tid,
+        cur = await conn.execute(
+            "DELETE FROM g1.export_template WHERE id=%s AND tenant_id=%s",
+            (template_id, tid),
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "template não encontrado")
         await record_audit_event(
             conn, tid,
@@ -181,22 +193,18 @@ async def list_exports(
     entity_type: Optional[str] = None,
     limit: int = 50,
 ):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
-    where = ["j.tenant_id=$1"]
+    tid, pid = _require_ctx(request)
+    where = ["j.tenant_id=%s"]
     vals: list = [tid]
-    n = 2
     if status:
-        where.append(f"j.status=${ n}")
+        where.append("j.status=%s")
         vals.append(status)
-        n += 1
     if entity_type:
-        where.append(f"j.entity_type=${n}")
+        where.append("j.entity_type=%s")
         vals.append(entity_type)
-        n += 1
     vals.append(limit)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             f"""
             SELECT j.*, t.name AS template_name, u.full_name AS created_by_name
             FROM g1.export_job j
@@ -204,18 +212,18 @@ async def list_exports(
             LEFT JOIN g1.user_account u ON u.id = j.created_by
             WHERE {' AND '.join(where)}
             ORDER BY j.created_at DESC
-            LIMIT ${n}
+            LIMIT %s
             """,
-            *vals,
+            tuple(vals),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 @router.post("/exports", status_code=201)
 async def create_export(request: Request, body: ExportCreate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.entity_type not in ENTITY_TYPES:
         raise HTTPException(400, f"entity_type inválido: {body.entity_type}")
     if body.format not in FORMATS:
@@ -227,12 +235,15 @@ async def create_export(request: Request, body: ExportCreate):
 
     if body.template_id:
         async with db_connection() as conn:
-            tmpl = await conn.fetchrow(
-                "SELECT * FROM g1.export_template WHERE id=$1 AND tenant_id=$2",
-                body.template_id, tid,
+            cur = await conn.execute(
+                "SELECT * FROM g1.export_template WHERE id=%s AND tenant_id=%s",
+                (body.template_id, tid),
             )
-            if not tmpl:
+            cols_t = [d.name for d in cur.description]
+            raw_t = await cur.fetchone()
+            if not raw_t:
                 raise HTTPException(404, "template não encontrado")
+            tmpl = dict(zip(cols_t, raw_t))
             template_id = tmpl["id"]
             if not columns:
                 columns = tmpl["columns"]
@@ -240,69 +251,82 @@ async def create_export(request: Request, body: ExportCreate):
                 filters = tmpl["filters"]
 
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             INSERT INTO g1.export_job
                 (tenant_id, template_id, entity_type, format, filters, columns, status, created_by)
-            VALUES ($1,$2,$3,$4,$5,$6,'pending',$7)
+            VALUES (%s,%s,%s,%s,%s::jsonb,%s::jsonb,'pending',%s)
             RETURNING *
             """,
-            tid, template_id, body.entity_type, body.format,
-            json.dumps(filters), json.dumps(columns), actor,
+            (tid, template_id, body.entity_type, body.format,
+             json.dumps(filters), json.dumps(columns), actor),
         )
-        await record_audit_event(conn, tid, actor, "export_job.create", row["id"],
-                                 {"entity_type": body.entity_type, "format": body.format})
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="export_job.create",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="export_job",
+            subject_id=str(row["id"]),
+            detail={"entity_type": body.entity_type, "format": body.format},
+        )
+    return row
 
 
 @router.get("/exports/{job_id}")
 async def get_export(request: Request, job_id: UUID):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT j.*, t.name AS template_name, u.full_name AS created_by_name
             FROM g1.export_job j
             LEFT JOIN g1.export_template t ON t.id = j.template_id
             LEFT JOIN g1.user_account u ON u.id = j.created_by
-            WHERE j.id=$1 AND j.tenant_id=$2
+            WHERE j.id=%s AND j.tenant_id=%s
             """,
-            job_id, tid,
+            (job_id, tid),
         )
-    if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+    if not raw:
         raise HTTPException(404, "export não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 @router.put("/exports/{job_id}")
 async def update_export(request: Request, job_id: UUID, body: ExportWorkerUpdate):
     """Worker: atualiza status do export job."""
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     valid = {"running", "completed", "failed"}
     if body.status not in valid:
         raise HTTPException(400, f"status inválido: {body.status}")
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.export_job SET
-                status=$3,
-                row_count=COALESCE($4, row_count),
-                file_size_bytes=COALESCE($5, file_size_bytes),
-                file_key=COALESCE($6, file_key),
-                error_message=COALESCE($7, error_message),
-                started_at=CASE WHEN $3='running' AND started_at IS NULL THEN NOW() ELSE started_at END,
-                completed_at=CASE WHEN $3 IN ('completed','failed') THEN NOW() ELSE completed_at END
-            WHERE id=$1 AND tenant_id=$2
+                status=%s,
+                row_count=COALESCE(%s, row_count),
+                file_size_bytes=COALESCE(%s, file_size_bytes),
+                file_key=COALESCE(%s, file_key),
+                error_message=COALESCE(%s, error_message),
+                started_at=CASE WHEN %s='running' AND started_at IS NULL THEN NOW() ELSE started_at END,
+                completed_at=CASE WHEN %s IN ('completed','failed') THEN NOW() ELSE completed_at END
+            WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            job_id, tid, body.status,
-            body.row_count, body.file_size_bytes, body.file_key, body.error_message,
+            (body.status,
+             body.row_count, body.file_size_bytes, body.file_key, body.error_message,
+             body.status, body.status,
+             job_id, tid),
         )
-    if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+    if not raw:
         raise HTTPException(404, "export não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 # ── Import jobs ───────────────────────────────────────────────────────────────
@@ -314,172 +338,199 @@ async def list_imports(
     entity_type: Optional[str] = None,
     limit: int = 50,
 ):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
-    where = ["j.tenant_id=$1"]
+    tid, pid = _require_ctx(request)
+    where = ["j.tenant_id=%s"]
     vals: list = [tid]
-    n = 2
     if status:
-        where.append(f"j.status=${n}")
+        where.append("j.status=%s")
         vals.append(status)
-        n += 1
     if entity_type:
-        where.append(f"j.entity_type=${n}")
+        where.append("j.entity_type=%s")
         vals.append(entity_type)
-        n += 1
     vals.append(limit)
     async with db_connection() as conn:
-        rows = await conn.fetch(
+        cur = await conn.execute(
             f"""
             SELECT j.*, u.full_name AS created_by_name
             FROM g1.import_job j
             LEFT JOIN g1.user_account u ON u.id = j.created_by
             WHERE {' AND '.join(where)}
             ORDER BY j.created_at DESC
-            LIMIT ${n}
+            LIMIT %s
             """,
-            *vals,
+            tuple(vals),
         )
-    return [dict(r) for r in rows]
+        cols = [d.name for d in cur.description]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 @router.post("/imports", status_code=201)
 async def create_import(request: Request, body: ImportCreate):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.entity_type not in ENTITY_TYPES:
         raise HTTPException(400, f"entity_type inválido: {body.entity_type}")
     if body.format not in FORMATS:
         raise HTTPException(400, f"format inválido: {body.format}")
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             INSERT INTO g1.import_job
                 (tenant_id, entity_type, format, file_name, file_size_bytes,
                  file_key, mapping, status, created_by)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8)
+            VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,'pending',%s)
             RETURNING *
             """,
-            tid, body.entity_type, body.format, body.file_name,
-            body.file_size_bytes, body.file_key,
-            json.dumps(body.mapping), actor,
+            (tid, body.entity_type, body.format, body.file_name,
+             body.file_size_bytes, body.file_key,
+             json.dumps(body.mapping), actor),
         )
-        await record_audit_event(conn, tid, actor, "import_job.create", row["id"],
-                                 {"entity_type": body.entity_type, "file_name": body.file_name})
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="import_job.create",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="import_job",
+            subject_id=str(row["id"]),
+            detail={"entity_type": body.entity_type, "file_name": body.file_name},
+        )
+    return row
 
 
 @router.get("/imports/{job_id}")
 async def get_import(request: Request, job_id: UUID):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT j.*, u.full_name AS created_by_name
             FROM g1.import_job j
             LEFT JOIN g1.user_account u ON u.id = j.created_by
-            WHERE j.id=$1 AND j.tenant_id=$2
+            WHERE j.id=%s AND j.tenant_id=%s
             """,
-            job_id, tid,
+            (job_id, tid),
         )
-    if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+    if not raw:
         raise HTTPException(404, "import não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 @router.put("/imports/{job_id}")
 async def update_import(request: Request, job_id: UUID, body: ImportWorkerUpdate):
     """Worker: atualiza status do import job."""
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     valid = {"validating", "importing", "completed", "failed", "cancelled"}
     if body.status not in valid:
         raise HTTPException(400, f"status inválido: {body.status}")
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.import_job SET
-                status=$3,
-                row_count=COALESCE($4, row_count),
-                imported_count=COALESCE($5, imported_count),
-                error_count=COALESCE($6, error_count),
-                errors=COALESCE($7::jsonb, errors),
-                error_message=COALESCE($8, error_message),
-                started_at=CASE WHEN $3='validating' AND started_at IS NULL THEN NOW() ELSE started_at END,
-                completed_at=CASE WHEN $3 IN ('completed','failed','cancelled') THEN NOW() ELSE completed_at END
-            WHERE id=$1 AND tenant_id=$2
+                status=%s,
+                row_count=COALESCE(%s, row_count),
+                imported_count=COALESCE(%s, imported_count),
+                error_count=COALESCE(%s, error_count),
+                errors=COALESCE(%s::jsonb, errors),
+                error_message=COALESCE(%s, error_message),
+                started_at=CASE WHEN %s='validating' AND started_at IS NULL THEN NOW() ELSE started_at END,
+                completed_at=CASE WHEN %s IN ('completed','failed','cancelled') THEN NOW() ELSE completed_at END
+            WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            job_id, tid, body.status,
-            body.row_count, body.imported_count, body.error_count,
-            json.dumps(body.errors) if body.errors else None,
-            body.error_message,
+            (body.status,
+             body.row_count, body.imported_count, body.error_count,
+             json.dumps(body.errors) if body.errors else None,
+             body.error_message,
+             body.status, body.status,
+             job_id, tid),
         )
-    if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+    if not raw:
         raise HTTPException(404, "import não encontrado")
-    return dict(row)
+    return dict(zip(cols, raw))
 
 
 @router.post("/imports/{job_id}/confirm", status_code=200)
 async def confirm_import(request: Request, job_id: UUID):
     """Move import de 'validating' → 'importing'."""
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.import_job SET status='importing'
-            WHERE id=$1 AND tenant_id=$2 AND status='validating'
+            WHERE id=%s AND tenant_id=%s AND status='validating'
             RETURNING *
             """,
-            job_id, tid,
+            (job_id, tid),
         )
-        if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(409, "import não está no estado 'validating'")
-        await record_audit_event(conn, tid, actor, "import_job.confirm", job_id, {})
-    return dict(row)
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="import_job.confirm",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="import_job",
+            subject_id=str(job_id),
+        )
+    return row
 
 
 @router.post("/imports/{job_id}/cancel", status_code=200)
 async def cancel_import(request: Request, job_id: UUID):
-    ctx = _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["user_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             UPDATE g1.import_job SET status='cancelled', completed_at=NOW()
-            WHERE id=$1 AND tenant_id=$2 AND status IN ('pending','validating')
+            WHERE id=%s AND tenant_id=%s AND status IN ('pending','validating')
             RETURNING *
             """,
-            job_id, tid,
+            (job_id, tid),
         )
-        if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(409, "import não pode ser cancelado neste estado")
-        await record_audit_event(conn, tid, actor, "import_job.cancel", job_id, {})
-    return dict(row)
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="import_job.cancel",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="import_job",
+            subject_id=str(job_id),
+        )
+    return row
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
-        row = await conn.fetchrow(
+        cur = await conn.execute(
             """
             SELECT
-                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=$1 AND status='pending') AS pending_exports,
-                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=$1 AND status='running') AS running_exports,
-                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=$1 AND status='completed') AS completed_exports,
-                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=$1 AND status='failed') AS failed_exports,
-                (SELECT COUNT(*) FROM g1.import_job WHERE tenant_id=$1 AND status IN ('pending','validating','importing')) AS active_imports,
-                (SELECT COUNT(*) FROM g1.export_template WHERE tenant_id=$1) AS total_templates
+                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=%s AND status='pending') AS pending_exports,
+                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=%s AND status='running') AS running_exports,
+                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=%s AND status='completed') AS completed_exports,
+                (SELECT COUNT(*) FROM g1.export_job WHERE tenant_id=%s AND status='failed') AS failed_exports,
+                (SELECT COUNT(*) FROM g1.import_job WHERE tenant_id=%s AND status IN ('pending','validating','importing')) AS active_imports,
+                (SELECT COUNT(*) FROM g1.export_template WHERE tenant_id=%s) AS total_templates
             """,
-            tid,
+            (tid, tid, tid, tid, tid, tid),
         )
-    return dict(row)
+        cols = [d.name for d in cur.description]
+        return dict(zip(cols, await cur.fetchone()))
