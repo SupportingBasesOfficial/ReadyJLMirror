@@ -23,7 +23,7 @@ def _ser(v):
     return v
 
 
-def _rule_to_dict(r) -> dict:
+def _rule_to_dict(r: dict) -> dict:
     return {
         "rule_id": str(r["rule_id"]),
         "ruleset_id": str(r["ruleset_id"]),
@@ -161,9 +161,8 @@ class DeploymentUpdate(BaseModel):
 async def list_rulesets(request: Request):
     access = await _require_ctx(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rows = await conn.fetch("""
+    async with db_connection() as conn:
+        cur = await conn.execute("""
             SELECT
                 rs.ruleset_id, rs.name, rs.description, rs.device_id,
                 rs.target_host, rs.target_port, rs.target_user, rs.backend,
@@ -180,9 +179,11 @@ async def list_rulesets(request: Request):
                 WHERE ruleset_id = rs.ruleset_id
                 ORDER BY created_at DESC LIMIT 1
             ) d ON TRUE
-            WHERE rs.tenant_id = $1
+            WHERE rs.tenant_id = %s
             ORDER BY rs.name
-        """, tid)
+        """, (tid,))
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
         return [
             {
                 "ruleset_id": str(r["ruleset_id"]),
@@ -206,8 +207,6 @@ async def list_rulesets(request: Request):
             }
             for r in rows
         ]
-    finally:
-        await conn.close()
 
 
 @router.post("/firewall/rulesets", status_code=201)
@@ -215,50 +214,56 @@ async def create_ruleset(request: Request, body: RulesetCreate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        row = await conn.fetchrow("""
+    async with db_connection() as conn:
+        cur = await conn.execute("""
             INSERT INTO g1.firewall_ruleset
                 (tenant_id, name, description, device_id, target_host, target_port,
                  target_user, backend, credential_ref, enabled, created_by)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             RETURNING ruleset_id, name, description, target_host, target_port,
                       target_user, backend, enabled, created_at
-        """, tid, body.name, body.description, body.device_id,
-            body.target_host, body.target_port, body.target_user,
-            body.backend, body.credential_ref, body.enabled, actor)
-        await record_audit_event(conn, tid, actor, "firewall_ruleset.create", str(row["ruleset_id"]), {})
-        d = dict(row)
-        d["ruleset_id"] = str(d["ruleset_id"])
-        d["created_at"] = _ser(d["created_at"])
-        return d
-    finally:
-        await conn.close()
+        """, (tid, body.name, body.description, body.device_id,
+              body.target_host, body.target_port, body.target_user,
+              body.backend, body.credential_ref, body.enabled, actor))
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="firewall_ruleset.create",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_ruleset",
+            subject_id=str(row["ruleset_id"]),
+        )
+        row["ruleset_id"] = str(row["ruleset_id"])
+        row["created_at"] = _ser(row["created_at"])
+        return row
 
 
 @router.get("/firewall/rulesets/{ruleset_id}")
 async def get_ruleset(request: Request, ruleset_id: str):
     access = await _require_ctx(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT * FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT * FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        cols_rs = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "ruleset not found")
-        rules = await conn.fetch(
-            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=$1 ORDER BY position, created_at",
-            uuid.UUID(ruleset_id)
+        rs = dict(zip(cols_rs, raw))
+        cur = await conn.execute(
+            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=%s ORDER BY position, created_at",
+            (uuid.UUID(ruleset_id),)
         )
-        d = dict(rs)
-        d["ruleset_id"] = str(d["ruleset_id"])
-        d["created_at"] = _ser(d["created_at"])
-        d["rules"] = [_rule_to_dict(r) for r in rules]
-        return d
-    finally:
-        await conn.close()
+        cols_r = [d.name for d in cur.description]
+        rules = [dict(zip(cols_r, r)) for r in await cur.fetchall()]
+        rs["ruleset_id"] = str(rs["ruleset_id"])
+        rs["created_at"] = _ser(rs["created_at"])
+        rs["rules"] = [_rule_to_dict(r) for r in rules]
+        return rs
 
 
 @router.put("/firewall/rulesets/{ruleset_id}")
@@ -266,31 +271,36 @@ async def update_ruleset(request: Request, ruleset_id: str, body: RulesetUpdate)
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        existing = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not existing:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
         updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
         if not updates:
             raise HTTPException(400, "no fields to update")
         set_clauses = []
         vals = []
-        for i, (k, v) in enumerate(updates.items(), start=1):
-            set_clauses.append(f"{k} = ${i}")
+        for k, v in updates.items():
+            set_clauses.append(f"{k} = %s")
             vals.append(v)
         vals.extend([uuid.UUID(ruleset_id), tid])
         await conn.execute(
-            f"UPDATE g1.firewall_ruleset SET {', '.join(set_clauses)} WHERE ruleset_id=${len(vals)-1} AND tenant_id=${len(vals)}",
-            *vals
+            f"UPDATE g1.firewall_ruleset SET {', '.join(set_clauses)} WHERE ruleset_id=%s AND tenant_id=%s",
+            tuple(vals)
         )
-        await record_audit_event(conn, tid, actor, "firewall_ruleset.update", ruleset_id, updates)
+        await record_audit_event(
+            conn, tid,
+            action="firewall_ruleset.update",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_ruleset",
+            subject_id=ruleset_id,
+            detail=updates,
+        )
         return {"ok": True}
-    finally:
-        await conn.close()
 
 
 @router.delete("/firewall/rulesets/{ruleset_id}", status_code=204, response_model=None)
@@ -298,17 +308,21 @@ async def delete_ruleset(request: Request, ruleset_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        result = await conn.execute(
-            "DELETE FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "DELETE FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "ruleset not found")
-        await record_audit_event(conn, tid, actor, "firewall_ruleset.delete", ruleset_id, {})
-    finally:
-        await conn.close()
+        await record_audit_event(
+            conn, tid,
+            action="firewall_ruleset.delete",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_ruleset",
+            subject_id=ruleset_id,
+        )
 
 
 # ── Rules ─────────────────────────────────────────────────────────────────────
@@ -317,21 +331,20 @@ async def delete_ruleset(request: Request, ruleset_id: str):
 async def list_rules(request: Request, ruleset_id: str):
     access = await _require_ctx(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
-        rules = await conn.fetch(
-            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=$1 ORDER BY position, created_at",
-            uuid.UUID(ruleset_id)
+        cur = await conn.execute(
+            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=%s ORDER BY position, created_at",
+            (uuid.UUID(ruleset_id),)
         )
+        cols = [d.name for d in cur.description]
+        rules = [dict(zip(cols, r)) for r in await cur.fetchall()]
         return [_rule_to_dict(r) for r in rules]
-    finally:
-        await conn.close()
 
 
 @router.post("/firewall/rulesets/{ruleset_id}/rules", status_code=201)
@@ -339,27 +352,34 @@ async def add_rule(request: Request, ruleset_id: str, body: RuleCreate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
-        row = await conn.fetchrow("""
+        cur = await conn.execute("""
             INSERT INTO g1.firewall_rule
                 (ruleset_id, tenant_id, position, action, direction, protocol,
                  src_ip, dst_ip, src_port, dst_port, comment, enabled)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             RETURNING *
-        """, uuid.UUID(ruleset_id), tid, body.position, body.action, body.direction,
-            body.protocol, body.src_ip, body.dst_ip, body.src_port, body.dst_port,
-            body.comment, body.enabled)
-        await record_audit_event(conn, tid, actor, "firewall_rule.create", str(row["rule_id"]), {"ruleset_id": ruleset_id})
+        """, (uuid.UUID(ruleset_id), tid, body.position, body.action, body.direction,
+              body.protocol, body.src_ip, body.dst_ip, body.src_port, body.dst_port,
+              body.comment, body.enabled))
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="firewall_rule.create",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_rule",
+            subject_id=str(row["rule_id"]),
+            detail={"ruleset_id": ruleset_id},
+        )
         return _rule_to_dict(row)
-    finally:
-        await conn.close()
 
 
 @router.put("/firewall/rules/{rule_id}")
@@ -367,31 +387,36 @@ async def update_rule(request: Request, rule_id: str, body: RuleUpdate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        existing = await conn.fetchrow(
-            "SELECT rule_id FROM g1.firewall_rule WHERE rule_id=$1 AND tenant_id=$2",
-            uuid.UUID(rule_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT rule_id FROM g1.firewall_rule WHERE rule_id=%s AND tenant_id=%s",
+            (uuid.UUID(rule_id), tid)
         )
-        if not existing:
+        if not await cur.fetchone():
             raise HTTPException(404, "rule not found")
         updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
         if not updates:
             raise HTTPException(400, "no fields to update")
         set_clauses = []
         vals = []
-        for i, (k, v) in enumerate(updates.items(), start=1):
-            set_clauses.append(f"{k} = ${i}")
+        for k, v in updates.items():
+            set_clauses.append(f"{k} = %s")
             vals.append(v)
         vals.extend([uuid.UUID(rule_id), tid])
         await conn.execute(
-            f"UPDATE g1.firewall_rule SET {', '.join(set_clauses)} WHERE rule_id=${len(vals)-1} AND tenant_id=${len(vals)}",
-            *vals
+            f"UPDATE g1.firewall_rule SET {', '.join(set_clauses)} WHERE rule_id=%s AND tenant_id=%s",
+            tuple(vals)
         )
-        await record_audit_event(conn, tid, actor, "firewall_rule.update", rule_id, updates)
+        await record_audit_event(
+            conn, tid,
+            action="firewall_rule.update",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_rule",
+            subject_id=rule_id,
+            detail=updates,
+        )
         return {"ok": True}
-    finally:
-        await conn.close()
 
 
 @router.delete("/firewall/rules/{rule_id}", status_code=204, response_model=None)
@@ -399,17 +424,21 @@ async def delete_rule(request: Request, rule_id: str):
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        result = await conn.execute(
-            "DELETE FROM g1.firewall_rule WHERE rule_id=$1 AND tenant_id=$2",
-            uuid.UUID(rule_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "DELETE FROM g1.firewall_rule WHERE rule_id=%s AND tenant_id=%s",
+            (uuid.UUID(rule_id), tid)
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "rule not found")
-        await record_audit_event(conn, tid, actor, "firewall_rule.delete", rule_id, {})
-    finally:
-        await conn.close()
+        await record_audit_event(
+            conn, tid,
+            action="firewall_rule.delete",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_rule",
+            subject_id=rule_id,
+        )
 
 
 # ── Deploy ────────────────────────────────────────────────────────────────────
@@ -419,60 +448,71 @@ async def trigger_deploy(request: Request, ruleset_id: str, comment: Optional[st
     access = await _require_operate(request)
     tid = access["tenant_id"]
     actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
-        # snapshot das regras atuais
-        rules = await conn.fetch(
-            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=$1 ORDER BY position, created_at",
-            uuid.UUID(ruleset_id)
+        cur = await conn.execute(
+            "SELECT * FROM g1.firewall_rule WHERE ruleset_id=%s ORDER BY position, created_at",
+            (uuid.UUID(ruleset_id),)
         )
-        snapshot = [_rule_to_dict(r) for r in rules]
-        ver = await conn.fetchrow("""
+        cols = [d.name for d in cur.description]
+        rules_rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+        snapshot = [_rule_to_dict(r) for r in rules_rows]
+        cur = await conn.execute("""
             INSERT INTO g1.firewall_rule_version (ruleset_id, tenant_id, rules_snapshot, comment, created_by)
-            VALUES ($1,$2,$3,$4,$5)
+            VALUES (%s,%s,%s::jsonb,%s,%s)
             RETURNING version_id, created_at
-        """, uuid.UUID(ruleset_id), tid, json.dumps(snapshot), comment, actor)
-        deploy = await conn.fetchrow("""
+        """, (uuid.UUID(ruleset_id), tid, json.dumps(snapshot), comment, actor))
+        ver_cols = [d.name for d in cur.description]
+        ver = dict(zip(ver_cols, await cur.fetchone()))
+        cur = await conn.execute("""
             INSERT INTO g1.firewall_deployment (ruleset_id, tenant_id, version_id, status, triggered_by)
-            VALUES ($1,$2,$3,'pending',$4)
+            VALUES (%s,%s,%s,'pending',%s)
             RETURNING deployment_id, status, created_at
-        """, uuid.UUID(ruleset_id), tid, ver["version_id"], actor)
-        await record_audit_event(conn, tid, actor, "firewall_deployment.trigger", str(deploy["deployment_id"]), {"ruleset_id": ruleset_id, "version_id": str(ver["version_id"])})
+        """, (uuid.UUID(ruleset_id), tid, ver["version_id"], actor))
+        dep_cols = [d.name for d in cur.description]
+        deploy = dict(zip(dep_cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="firewall_deployment.trigger",
+            actor_kind="user",
+            actor_id=actor,
+            subject_type="firewall_deployment",
+            subject_id=str(deploy["deployment_id"]),
+            detail={"ruleset_id": ruleset_id, "version_id": str(ver["version_id"])},
+        )
         return {
             "deployment_id": str(deploy["deployment_id"]),
             "version_id": str(ver["version_id"]),
             "status": deploy["status"],
             "created_at": _ser(deploy["created_at"]),
         }
-    finally:
-        await conn.close()
 
 
 @router.get("/firewall/rulesets/{ruleset_id}/deployments")
 async def list_deployments(request: Request, ruleset_id: str, limit: int = 50):
     access = await _require_ctx(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
-        rows = await conn.fetch("""
+        cur = await conn.execute("""
             SELECT deployment_id, ruleset_id, version_id, status, triggered_by,
                    output, error_message, started_at, finished_at, created_at
             FROM g1.firewall_deployment
-            WHERE ruleset_id=$1 AND tenant_id=$2
-            ORDER BY created_at DESC LIMIT $3
-        """, uuid.UUID(ruleset_id), tid, limit)
+            WHERE ruleset_id=%s AND tenant_id=%s
+            ORDER BY created_at DESC LIMIT %s
+        """, (uuid.UUID(ruleset_id), tid, limit))
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
         return [
             {
                 "deployment_id": str(r["deployment_id"]),
@@ -489,58 +529,54 @@ async def list_deployments(request: Request, ruleset_id: str, limit: int = 50):
             }
             for r in rows
         ]
-    finally:
-        await conn.close()
 
 
 @router.put("/firewall/deployments/{deployment_id}")
 async def update_deployment(request: Request, deployment_id: str, body: DeploymentUpdate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        existing = await conn.fetchrow(
-            "SELECT deployment_id FROM g1.firewall_deployment WHERE deployment_id=$1 AND tenant_id=$2",
-            uuid.UUID(deployment_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT deployment_id FROM g1.firewall_deployment WHERE deployment_id=%s AND tenant_id=%s",
+            (uuid.UUID(deployment_id), tid)
         )
-        if not existing:
+        if not await cur.fetchone():
             raise HTTPException(404, "deployment not found")
         updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
         set_clauses = []
         vals = []
-        for i, (k, v) in enumerate(updates.items(), start=1):
-            set_clauses.append(f"{k} = ${i}")
+        for k, v in updates.items():
+            set_clauses.append(f"{k} = %s")
             vals.append(v)
         vals.extend([uuid.UUID(deployment_id), tid])
         await conn.execute(
-            f"UPDATE g1.firewall_deployment SET {', '.join(set_clauses)} WHERE deployment_id=${len(vals)-1} AND tenant_id=${len(vals)}",
-            *vals
+            f"UPDATE g1.firewall_deployment SET {', '.join(set_clauses)} WHERE deployment_id=%s AND tenant_id=%s",
+            tuple(vals)
         )
         return {"ok": True}
-    finally:
-        await conn.close()
 
 
 @router.get("/firewall/rulesets/{ruleset_id}/versions")
 async def list_versions(request: Request, ruleset_id: str, limit: int = 20):
     access = await _require_ctx(request)
     tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rs = await conn.fetchrow(
-            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=$1 AND tenant_id=$2",
-            uuid.UUID(ruleset_id), tid
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT ruleset_id FROM g1.firewall_ruleset WHERE ruleset_id=%s AND tenant_id=%s",
+            (uuid.UUID(ruleset_id), tid)
         )
-        if not rs:
+        if not await cur.fetchone():
             raise HTTPException(404, "ruleset not found")
-        rows = await conn.fetch("""
+        cur = await conn.execute("""
             SELECT version_id, ruleset_id,
                    jsonb_array_length(rules_snapshot) AS rule_count,
                    comment, created_at, created_by
             FROM g1.firewall_rule_version
-            WHERE ruleset_id=$1 AND tenant_id=$2
-            ORDER BY created_at DESC LIMIT $3
-        """, uuid.UUID(ruleset_id), tid, limit)
+            WHERE ruleset_id=%s AND tenant_id=%s
+            ORDER BY created_at DESC LIMIT %s
+        """, (uuid.UUID(ruleset_id), tid, limit))
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
         return [
             {
                 "version_id": str(r["version_id"]),
@@ -551,5 +587,3 @@ async def list_versions(request: Request, ruleset_id: str, limit: int = 20):
             }
             for r in rows
         ]
-    finally:
-        await conn.close()
