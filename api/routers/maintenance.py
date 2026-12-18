@@ -138,4 +138,5 @@ async def cancel_window(
                     detail=f"window {window_id!r} not found or already cancelled",
                 )
             raise
+        await conn.commit()
     return row[0] if row else {}

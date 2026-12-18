@@ -451,6 +451,7 @@ async def add_destination(request: Request,
                 raise HTTPException(status_code=422,
                                     detail="label required")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -518,4 +519,5 @@ async def delete_destination(dest_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="destination not found")
             raise
+        await conn.commit()
     return row[0] if row else {}

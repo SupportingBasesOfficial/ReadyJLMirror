@@ -427,6 +427,7 @@ async def snooze_alert(
                 raise HTTPException(status_code=422,
                                     detail="duration_minutes max is 10080 (7 days)")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -452,6 +453,7 @@ async def unsnooze_alert(
                 raise HTTPException(status_code=404,
                                     detail="no active snooze for this alert")
             raise
+        await conn.commit()
     return row[0] if row else {}
 
 
