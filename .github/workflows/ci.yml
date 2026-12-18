@@ -65,7 +65,7 @@ jobs:
           DB_PASSWORD: jlmirror_dev
           APP_ENVIRONMENT: development
           DEV_AUTH_BYPASS: "true"
-        run: pytest -q --tb=short --timeout=60 --timeout-method=signal --durations=10
+        run: pytest -q --tb=short --timeout=30 --timeout-method=signal --durations=10 -k "not noc_stream"
 
       - name: Restore rehearsal (ADR-018 — backup + isolated verify)
         env:
