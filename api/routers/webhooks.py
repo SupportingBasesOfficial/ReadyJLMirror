@@ -20,8 +20,10 @@ from shared.ssrf import validate_outbound_url
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
 VALID_EVENT_TYPES = {
+    "alert.created",
     "alert.triggered",
     "alert.resolved",
+    "alert.closed",
     "incident.opened",
     "incident.closed",
     "automation.run.succeeded",

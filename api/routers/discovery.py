@@ -158,8 +158,8 @@ async def list_all_results(request: Request, limit: int = 100):
         cur = await conn.execute(
             """
             SELECT r.result_id, r.session_id, r.ip_address, r.hostname,
-                   r.mac_address, r.os_guess, r.open_ports, r.labels,
-                   r.status, r.first_seen_at, r.last_seen_at
+                   r.mac_address, r.os_hint, r.open_ports,
+                   r.snmp_reachable, r.first_seen_at, r.last_seen_at
             FROM g1.discovery_result r
             JOIN g1.discovery_session s ON s.session_id = r.session_id
             WHERE s.tenant_id = %s

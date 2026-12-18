@@ -13,7 +13,8 @@ from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/capacity", tags=["capacity"])
 
-VALID_METRICS = {"cpu", "memory", "disk", "swap", "iops", "bandwidth", "connections", "load"}
+VALID_METRICS = {"cpu", "cpu_percent", "memory", "memory_percent", "disk", "disk_percent",
+                 "swap", "iops", "bandwidth", "connections", "load"}
 MAX_BATCH = 500
 FORECAST_POINTS = 100  # data points used for linear regression
 

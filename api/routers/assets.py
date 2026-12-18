@@ -178,6 +178,7 @@ async def create_asset(request: Request, body: AssetCreate):
             subject_id=str(row["id"]),
             detail={"name": body.name, "type": body.asset_type},
         )
+    row["asset_id"] = str(row["id"])
     return row
 
 

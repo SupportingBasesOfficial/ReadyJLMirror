@@ -46,8 +46,8 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
         raise HTTPException(status_code=422, detail="tenant_name too long (max 120 chars)")
 
     async with db_connection() as conn:
-        await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
         try:
+            await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
             cur = await conn.execute(
                 "SELECT tenant_id, membership_id FROM g1.g25_register_tenant(%s, %s)",
                 (principal_id, name),
@@ -59,7 +59,7 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
                 raise HTTPException(status_code=403, detail="principal not active")
             if "too long" in msg:
                 raise HTTPException(status_code=422, detail="tenant_name too long")
-            raise HTTPException(status_code=500, detail="registration failed")
+            raise HTTPException(status_code=500, detail=f"registration failed: {msg}")
         await conn.commit()
 
     return {

@@ -20,10 +20,14 @@ router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
 _VALID_TYPES = {
     "alert_summary",
-    "sla_summary",
+    "capacity_report",
+    "compliance_report",
     "incident_summary",
     "inventory_report",
+    "patch_report",
+    "performance_report",
     "security_report",
+    "sla_summary",
     "synthetic_report",
     "uptime_report",
 }
@@ -279,7 +283,7 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
              body.interval_secs, body.cron_expression, body.timezone),
         )
         await conn.commit()
-    return {"report_schedule_id": schedule_id, "template_id": body.template_id}
+    return {"report_schedule_id": schedule_id, "schedule_id": schedule_id, "template_id": body.template_id}
 
 
 class PatchSchedule(BaseModel):

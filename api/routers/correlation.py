@@ -17,7 +17,7 @@ from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/correlation", tags=["correlation"])
 
-_SEVERITIES = ("unknown", "informational", "warning", "degraded", "critical")
+_SEVERITIES = ("unknown", "informational", "warning", "low", "medium", "high", "degraded", "critical")
 _STATUSES = ("firing", "acknowledged", "resolved")
 _SEV_ORDER = {s: i for i, s in enumerate(_SEVERITIES)}
 

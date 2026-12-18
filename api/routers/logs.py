@@ -165,23 +165,18 @@ async def search_logs(
         )
         total_row = await count_cur.fetchone()
 
-    return {
-        "total": total_row[0] if total_row else 0,
-        "limit": limit,
-        "offset": offset,
-        "entries": [
-            {
-                "entry_id": str(r[0]),
-                "resource_id": r[1],
-                "level": r[2],
-                "message": r[3],
-                "source": r[4],
-                "metadata": r[5],
-                "logged_at": r[6].isoformat(),
-            }
-            for r in rows
-        ],
-    }
+    return [
+        {
+            "entry_id": str(r[0]),
+            "resource_id": r[1],
+            "level": r[2],
+            "message": r[3],
+            "source": r[4],
+            "metadata": r[5],
+            "logged_at": r[6].isoformat(),
+        }
+        for r in rows
+    ]
 
 
 @router.get("/stats")

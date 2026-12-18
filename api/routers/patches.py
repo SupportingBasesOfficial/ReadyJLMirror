@@ -1,4 +1,5 @@
-﻿from typing import Optional
+﻿import datetime
+from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
@@ -9,6 +10,21 @@ from shared.db import db_connection
 from shared.audit import record_audit_event
 
 router = APIRouter(prefix="/api/v1/patches", tags=["patches"])
+
+
+def _jsonify(row: dict) -> dict:
+    """Convert UUID/datetime fields to JSON-safe types."""
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, UUID):
+            out[k] = str(v)
+        elif isinstance(v, (datetime.datetime, datetime.date)):
+            out[k] = v.isoformat()
+        elif isinstance(v, list):
+            out[k] = [str(i) if isinstance(i, UUID) else i for i in v]
+        else:
+            out[k] = v
+    return out
 
 SEVERITIES = ["critical", "high", "medium", "low", "info"]
 PATCH_STATUSES = ["available", "approved", "rejected", "installing", "installed", "failed", "skipped"]
@@ -84,7 +100,7 @@ async def list_scans(request: Request, limit: int = 100):
             (tid, limit),
         )
         cols = [d.name for d in cur.description]
-        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+        rows = [_jsonify({**dict(zip(cols, r)), "patch_scan_id": str(r[cols.index("id")])}) for r in await cur.fetchall()]
     return rows
 
 
@@ -116,7 +132,9 @@ async def create_scan(request: Request, body: ScanCreate):
             subject_id=str(row["id"]),
             detail={"host": body.target_host},
         )
-    return row
+    result = _jsonify(row)
+    result["patch_scan_id"] = result["id"]
+    return result
 
 
 @router.get("/scans/{scan_id}")
@@ -381,7 +399,7 @@ async def list_jobs(request: Request, limit: int = 100):
             (tid, limit),
         )
         cols = [d.name for d in cur.description]
-        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
+        rows = [_jsonify(dict(zip(cols, r))) for r in await cur.fetchall()]
     return rows
 
 

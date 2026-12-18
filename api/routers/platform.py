@@ -1431,6 +1431,7 @@ async def list_plans(request: Request) -> list[dict]:
         return [
             {
                 "plan_id": r[0],
+                "name": r[1],
                 "display_name": r[1],
                 "description": r[2],
                 "visible": r[3],
