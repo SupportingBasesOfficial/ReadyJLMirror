@@ -7,7 +7,6 @@ from fastapi import APIRouter, HTTPException, Request, Header
 from pydantic import BaseModel
 
 from shared.auth import _require_operate, _require_ctx
-from shared.config import settings
 from shared.db import db_connection
 from shared.audit import record_audit_event
 from shared.ssrf import validate_outbound_url
