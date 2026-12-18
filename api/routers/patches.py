@@ -69,7 +69,7 @@ class JobWorkerUpdate(BaseModel):
 
 @router.get("/scans")
 async def list_scans(request: Request, limit: int = 100):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -91,7 +91,7 @@ async def list_scans(request: Request, limit: int = 100):
 @router.post("/scans", status_code=201)
 async def create_scan(request: Request, body: ScanCreate):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     if body.target_type not in ("host", "device_group", "all"):
         raise HTTPException(400, "target_type inválido")
     async with db_connection() as conn:
@@ -104,12 +104,13 @@ async def create_scan(request: Request, body: ScanCreate):
             """,
             (tid, body.target_host, body.target_type, actor),
         )
+        raw = await cur.fetchone()
         cols = [d.name for d in cur.description]
-        row = dict(zip(cols, await cur.fetchone()))
+        row = dict(zip(cols, raw))
         await record_audit_event(
             conn, tid,
             action="patch_scan.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch_scan",
             subject_id=str(row["id"]),
@@ -120,14 +121,14 @@ async def create_scan(request: Request, body: ScanCreate):
 
 @router.get("/scans/{scan_id}")
 async def get_scan(request: Request, scan_id: UUID):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.patch_scan WHERE id=%s AND tenant_id=%s",
             (scan_id, tid),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
     if not raw:
         raise HTTPException(404, "scan não encontrado")
     return dict(zip(cols, raw))
@@ -135,7 +136,7 @@ async def get_scan(request: Request, scan_id: UUID):
 
 @router.put("/scans/{scan_id}")
 async def update_scan_worker(request: Request, scan_id: UUID, body: ScanWorkerUpdate):
-    tid, pid = await _require_operate(request)
+    tid, _pid = await _require_operate(request)
     if body.status not in ("running", "completed", "failed"):
         raise HTTPException(400, "status inválido")
     async with db_connection() as conn:
@@ -151,13 +152,14 @@ async def update_scan_worker(request: Request, scan_id: UUID, body: ScanWorkerUp
             WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            (body.status, body.patch_count,
-             body.critical_count, body.error_message,
-             body.status, body.status,
-             scan_id, tid),
+            (
+                body.status, body.patch_count, body.critical_count, body.error_message,
+                body.status, body.status,
+                scan_id, tid,
+            ),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
     if not raw:
         raise HTTPException(404, "scan não encontrado")
     return dict(zip(cols, raw))
@@ -174,7 +176,7 @@ async def list_patches(
     requires_reboot: Optional[bool] = None,
     limit: int = 200,
 ):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     where = ["p.tenant_id=%s"]
     vals: list = [tid]
     if host:
@@ -216,7 +218,7 @@ async def list_patches(
 @router.post("/bulk-ingest", status_code=201)
 async def bulk_ingest(request: Request, body: BulkIngest):
     """Worker ingests patches found during a scan."""
-    tid, pid = await _require_operate(request)
+    tid, _pid = await _require_operate(request)
     inserted = 0
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -237,9 +239,11 @@ async def bulk_ingest(request: Request, body: BulkIngest):
                 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                 ON CONFLICT DO NOTHING
                 """,
-                (tid, body.scan_id, body.target_host, p.package_name,
-                 p.current_version, p.available_version, p.severity, p.category,
-                 p.cve_ids, p.description, p.requires_reboot),
+                (
+                    tid, body.scan_id, body.target_host, p.package_name,
+                    p.current_version, p.available_version, p.severity, p.category,
+                    p.cve_ids, p.description, p.requires_reboot,
+                ),
             )
             inserted += 1
     return {"inserted": inserted}
@@ -247,14 +251,14 @@ async def bulk_ingest(request: Request, body: BulkIngest):
 
 @router.get("/{patch_id}")
 async def get_patch(request: Request, patch_id: UUID):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.patch WHERE id=%s AND tenant_id=%s",
             (patch_id, tid),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
     if not raw:
         raise HTTPException(404, "patch não encontrado")
     return dict(zip(cols, raw))
@@ -263,7 +267,7 @@ async def get_patch(request: Request, patch_id: UUID):
 @router.post("/{patch_id}/approve")
 async def approve_patch(request: Request, patch_id: UUID):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -277,18 +281,19 @@ async def approve_patch(request: Request, patch_id: UUID):
             """,
             (actor, patch_id, tid),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
         if not raw:
             raise HTTPException(404, "patch não encontrado ou não está disponível")
+        cols = [d.name for d in cur.description]
         row = dict(zip(cols, raw))
         await record_audit_event(
             conn, tid,
             action="patch.approve",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch",
             subject_id=str(patch_id),
+            detail={},
         )
     return row
 
@@ -296,7 +301,7 @@ async def approve_patch(request: Request, patch_id: UUID):
 @router.post("/{patch_id}/reject")
 async def reject_patch(request: Request, patch_id: UUID):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -308,18 +313,19 @@ async def reject_patch(request: Request, patch_id: UUID):
             """,
             (patch_id, tid),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
         if not raw:
             raise HTTPException(404, "patch não encontrado")
+        cols = [d.name for d in cur.description]
         row = dict(zip(cols, raw))
         await record_audit_event(
             conn, tid,
             action="patch.reject",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch",
             subject_id=str(patch_id),
+            detail={},
         )
     return row
 
@@ -327,7 +333,7 @@ async def reject_patch(request: Request, patch_id: UUID):
 @router.post("/bulk-approve")
 async def bulk_approve(request: Request, body: BulkApprove):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     if not body.patch_ids:
         raise HTTPException(400, "patch_ids obrigatório")
     ids = [UUID(p) for p in body.patch_ids]
@@ -347,7 +353,7 @@ async def bulk_approve(request: Request, body: BulkApprove):
         await record_audit_event(
             conn, tid,
             action="patch.bulk_approve",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch",
             subject_id="bulk",
@@ -360,7 +366,7 @@ async def bulk_approve(request: Request, body: BulkApprove):
 
 @router.get("/jobs")
 async def list_jobs(request: Request, limit: int = 100):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -382,7 +388,7 @@ async def list_jobs(request: Request, limit: int = 100):
 @router.post("/jobs", status_code=201)
 async def create_job(request: Request, body: JobCreate):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     if not body.patch_ids:
         raise HTTPException(400, "patch_ids obrigatório")
     ids = [UUID(p) for p in body.patch_ids]
@@ -391,7 +397,8 @@ async def create_job(request: Request, body: JobCreate):
             "SELECT COUNT(*) FROM g1.patch WHERE tenant_id=%s AND id=ANY(%s) AND status='approved'",
             (tid, ids),
         )
-        approved = (await cur.fetchone())[0]
+        raw = await cur.fetchone()
+        approved = raw[0] if raw else 0
         if approved != len(ids):
             raise HTTPException(400, "todos os patches precisam estar com status approved")
         cur = await conn.execute(
@@ -401,11 +408,11 @@ async def create_job(request: Request, body: JobCreate):
             VALUES (%s,%s,%s,%s,%s::timestamptz,%s)
             RETURNING *
             """,
-            (tid, body.target_host, ids, body.allow_reboot,
-             body.scheduled_at, actor),
+            (tid, body.target_host, ids, body.allow_reboot, body.scheduled_at, actor),
         )
+        raw = await cur.fetchone()
         cols = [d.name for d in cur.description]
-        row = dict(zip(cols, await cur.fetchone()))
+        row = dict(zip(cols, raw))
         await conn.execute(
             "UPDATE g1.patch SET status='installing', updated_at=NOW() WHERE tenant_id=%s AND id=ANY(%s)",
             (tid, ids),
@@ -413,7 +420,7 @@ async def create_job(request: Request, body: JobCreate):
         await record_audit_event(
             conn, tid,
             action="patch_job.create",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch_job",
             subject_id=str(row["id"]),
@@ -424,14 +431,14 @@ async def create_job(request: Request, body: JobCreate):
 
 @router.get("/jobs/{job_id}")
 async def get_job(request: Request, job_id: UUID):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT * FROM g1.patch_job WHERE id=%s AND tenant_id=%s",
             (job_id, tid),
         )
-        cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
     if not raw:
         raise HTTPException(404, "job não encontrado")
     return dict(zip(cols, raw))
@@ -439,7 +446,7 @@ async def get_job(request: Request, job_id: UUID):
 
 @router.put("/jobs/{job_id}")
 async def update_job_worker(request: Request, job_id: UUID, body: JobWorkerUpdate):
-    tid, pid = await _require_operate(request)
+    tid, _pid = await _require_operate(request)
     if body.status not in JOB_STATUSES:
         raise HTTPException(400, "status inválido")
     async with db_connection() as conn:
@@ -447,10 +454,11 @@ async def update_job_worker(request: Request, job_id: UUID, body: JobWorkerUpdat
             "SELECT patch_ids FROM g1.patch_job WHERE id=%s AND tenant_id=%s",
             (job_id, tid),
         )
-        job_raw = await cur.fetchone()
-        if not job_raw:
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "job não encontrado")
-        patch_ids = job_raw[0]
+        job_cols = [d.name for d in cur.description]
+        job = dict(zip(job_cols, raw))
         cur = await conn.execute(
             """
             UPDATE g1.patch_job SET
@@ -464,22 +472,25 @@ async def update_job_worker(request: Request, job_id: UUID, body: JobWorkerUpdat
             WHERE id=%s AND tenant_id=%s
             RETURNING *
             """,
-            (body.status, body.output, body.error_message,
-             body.installed_count, body.failed_count,
-             body.status, body.status,
-             job_id, tid),
+            (
+                body.status, body.output, body.error_message,
+                body.installed_count, body.failed_count,
+                body.status, body.status,
+                job_id, tid,
+            ),
         )
-        rcols = [d.name for d in cur.description]
-        row = dict(zip(rcols, await cur.fetchone()))
+        raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, raw))
         if body.status == "completed":
             await conn.execute(
                 "UPDATE g1.patch SET status='installed', updated_at=NOW() WHERE tenant_id=%s AND id=ANY(%s)",
-                (tid, patch_ids),
+                (tid, job["patch_ids"]),
             )
         elif body.status == "failed":
             await conn.execute(
                 "UPDATE g1.patch SET status='failed', updated_at=NOW() WHERE tenant_id=%s AND id=ANY(%s)",
-                (tid, patch_ids),
+                (tid, job["patch_ids"]),
             )
     return row
 
@@ -487,31 +498,33 @@ async def update_job_worker(request: Request, job_id: UUID, body: JobWorkerUpdat
 @router.post("/jobs/{job_id}/cancel", status_code=204, response_model=None)
 async def cancel_job(request: Request, job_id: UUID):
     tid, pid = await _require_operate(request)
-    actor = pid
+    actor = pid or "system"
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT patch_ids FROM g1.patch_job WHERE id=%s AND tenant_id=%s AND status IN ('pending','running')",
             (job_id, tid),
         )
-        job_raw = await cur.fetchone()
-        if not job_raw:
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "job não encontrado ou não pode ser cancelado")
-        patch_ids = job_raw[0]
+        job_cols = [d.name for d in cur.description]
+        job = dict(zip(job_cols, raw))
         await conn.execute(
             "UPDATE g1.patch_job SET status='cancelled', completed_at=NOW() WHERE id=%s",
             (job_id,),
         )
         await conn.execute(
             "UPDATE g1.patch SET status='approved', updated_at=NOW() WHERE tenant_id=%s AND id=ANY(%s) AND status='installing'",
-            (tid, patch_ids),
+            (tid, job["patch_ids"]),
         )
         await record_audit_event(
             conn, tid,
             action="patch_job.cancel",
-            actor_kind="user",
+            actor_kind="principal",
             actor_id=actor,
             subject_type="patch_job",
             subject_id=str(job_id),
+            detail={},
         )
 
 
@@ -519,7 +532,7 @@ async def cancel_job(request: Request, job_id: UUID):
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    tid, pid = _require_ctx(request)
+    tid, _pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -533,6 +546,6 @@ async def get_stats(request: Request):
             """,
             (tid, tid, tid, tid, tid, tid),
         )
+        raw = await cur.fetchone()
         cols = [d.name for d in cur.description]
-        row = await cur.fetchone()
-    return dict(zip(cols, row))
+    return dict(zip(cols, raw))
