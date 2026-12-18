@@ -337,7 +337,7 @@ async def list_snapshots(request: Request, job_id: str, limit: int = 50):
 async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpdate):
     access = await _require_operate(request)
     tid = access["tenant_id"]
-    access.get("user_id", "system")
+    actor = access.get("user_id", "system")
     conn = await db_connection()
     try:
         existing = await conn.fetchrow(
