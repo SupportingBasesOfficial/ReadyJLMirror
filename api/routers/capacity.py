@@ -137,6 +137,7 @@ async def ingest_metric(request: Request, body: MetricSample) -> dict:
             (tid, body.resource_id, body.resource_name, body.metric_name, body.value, body.unit),
         )
         row = await cur.fetchone()
+        await conn.commit()
     return {"metric_id": str(row[0]), "sampled_at": row[1].isoformat()}
 
 
@@ -154,6 +155,7 @@ async def ingest_batch(request: Request, body: MetricBatch) -> dict:
                 for s in body.samples
             ],
         )
+        await conn.commit()
     return {"inserted": len(body.samples)}
 
 

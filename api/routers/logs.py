@@ -90,6 +90,7 @@ async def ingest_log(request: Request, body: LogEntry) -> dict:
             ),
         )
         row = await cur.fetchone()
+        await conn.commit()
     return {"entry_id": str(row[0]), "logged_at": row[1].isoformat()}
 
 
@@ -115,6 +116,7 @@ async def ingest_batch(request: Request, body: LogBatch) -> dict:
                 for e in body.entries
             ],
         )
+        await conn.commit()
     return {"inserted": len(body.entries)}
 
 
@@ -270,3 +272,4 @@ async def clear_old_logs(
             "DELETE FROM g1.log_entry WHERE logged_at < now() - (%s::text || ' days')::interval",
             (str(days),),
         )
+        await conn.commit()
