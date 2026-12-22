@@ -152,7 +152,7 @@ async def get_usage(request: Request) -> dict:
         runs_30d = (await cur.fetchone())[0]
 
         cur = await conn.execute(
-            "SELECT COUNT(*) FROM g1.client_companies WHERE msp_tenant_id = %s",
+            "SELECT COUNT(*) FROM g1.client_companies WHERE tenant_id = %s",
             (tenant,),
         )
         companies = (await cur.fetchone())[0]
