@@ -253,7 +253,7 @@ def make_dev_server(api_token: str = "dev-token") -> FakeZabbixServer:
          "interfaces": [{"interfaceid": "1", "type": "1", "main": "1",
                          "useip": "1", "ip": "10.0.0.11", "dns": "",
                          "port": "10050"}],
-         "groups": [{"groupid": "5", "name": "Linux servers"}],
+         "groups": [{"groupid": "5"}],
          "parentTemplates": [],
          "tags": [{"tag": "env", "value": "dev"}],
          "inventory": {
@@ -283,7 +283,7 @@ def make_dev_server(api_token: str = "dev-token") -> FakeZabbixServer:
          "interfaces": [{"interfaceid": "2", "type": "1", "main": "1",
                          "useip": "1", "ip": "10.0.0.12", "dns": "",
                          "port": "10050"}],
-         "groups": [{"groupid": "5", "name": "Linux servers"}],
+         "groups": [{"groupid": "5"}],
          "parentTemplates": [], "tags": [], "inventory": {}},
     ]
     srv.items = [
