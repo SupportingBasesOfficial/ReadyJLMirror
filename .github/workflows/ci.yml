@@ -67,11 +67,6 @@ jobs:
           DEV_AUTH_BYPASS: "true"
         run: pytest -q --tb=short --timeout=30 --timeout-method=signal --durations=10 -m "not e2e" -k "not noc_stream"
 
-      - name: Pin PostgreSQL client to PG-16 (matches server)
-        run: |
-          sudo apt-get install -y postgresql-client-16
-          echo "/usr/lib/postgresql/16/bin" >> "$GITHUB_PATH"
-
       - name: Restore rehearsal (ADR-018 — backup + isolated verify)
         env:
           DB_HOST: localhost

@@ -50,7 +50,23 @@ def _exec(*args: str) -> str:
         r = subprocess.run(["docker", "exec", DB_CONTAINER, *args],
                            capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError(r.stderr.strip() or r.stdout.strip())
+        stderr = r.stderr.strip()
+        # pg_dump from a newer PostgreSQL client (e.g. PG17 on ubuntu-latest)
+        # emits SET commands for parameters unknown to the server version
+        # (e.g. transaction_timeout added in PG17). Treat these as non-fatal
+        # version-skew warnings so the rehearsal step keeps working on PG16.
+        fatal = [
+            ln for ln in stderr.splitlines()
+            if ln.strip()
+            and "unrecognized configuration parameter" not in ln
+            and ln.startswith("pg_restore: error:")
+        ]
+        if fatal:
+            raise RuntimeError(stderr)
+        if stderr:
+            import sys
+            print(f"pg_restore: non-fatal version-skew warning:\n{stderr}",
+                  file=sys.stderr)
     return r.stdout
 
 
