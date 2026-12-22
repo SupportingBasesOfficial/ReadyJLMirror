@@ -159,11 +159,6 @@ async def search_logs(
             [*params, limit, offset],
         )
         rows = await cur.fetchall()
-        count_cur = await conn.execute(
-            f"SELECT count(*) FROM g1.log_entry WHERE {where}",
-            params,
-        )
-        total_row = await count_cur.fetchone()
 
     return [
         {
