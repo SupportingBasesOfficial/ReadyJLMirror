@@ -463,8 +463,13 @@ def test_platform_plans_list(api_client):
     assert "name" in plan
 
 
-def test_platform_teia_no_tenant_ctx_forbidden(db_available):
-    """Request without platform-admin context is rejected."""
+def test_platform_teia_no_tenant_ctx_forbidden(api_client):
+    """Request without platform-admin context is rejected.
+
+    Uses the module-scoped api_client to avoid creating a second TestClient
+    (which causes asyncio loop conflicts with the psycopg3 pool).  Temporarily
+    re-patches _verify_bff_context to inject a non-admin context.
+    """
     import api.main
 
     non_admin_ctx = {
@@ -474,13 +479,6 @@ def test_platform_teia_no_tenant_ctx_forbidden(db_available):
         "tenant_id": "tenant:dev",
         "correlation_id": None,
     }
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch("api.main._verify_bff_context", return_value=non_admin_ctx)
-        )
-        stack.enter_context(
-            patch("api.main._session_current", new=AsyncMock(return_value=True))
-        )
-        with TestClient(api.main.app) as client:
-            r = client.get("/api/v1/platform/teia")
+    with patch("api.main._verify_bff_context", return_value=non_admin_ctx):
+        r = api_client.get("/api/v1/platform/teia")
     assert r.status_code == 403

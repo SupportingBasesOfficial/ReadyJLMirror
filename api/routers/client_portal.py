@@ -211,12 +211,12 @@ async def list_alerts(request: Request, state: str = "active") -> list:
                 title,
                 severity,
                 lifecycle_state,
-                fired_at,
+                opened_at AS fired_at,
                 resolved_at
             FROM alerting.alert
             WHERE tenant_id = %s
               AND lifecycle_state = %s
-            ORDER BY fired_at DESC
+            ORDER BY opened_at DESC
             LIMIT 100
             """,
             (tenant_id, state),

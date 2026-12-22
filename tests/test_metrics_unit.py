@@ -172,7 +172,9 @@ class _FakeReader:
 
     def hostgroup_get(self, endpoint, credential, refs):
         from jlmirror_monitoring.validation_worker import ZabbixHostGroup
-        return [ZabbixHostGroup(groupid=g) for g in self._groups]
+        # groupid is a numeric Zabbix ID; name is the ref used for scope-anchor check.
+        return [ZabbixHostGroup(groupid=str(100 + i), name=g)
+                for i, g in enumerate(self._groups, start=1)]
 
     def item_get(self, endpoint, credential, refs, *, max_items):
         return self._snapshot
