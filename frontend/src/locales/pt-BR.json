@@ -700,7 +700,9 @@
     "confirmReactivate": "Reativar usuário",
     "msgDelete": "Isso vai remover {{name}} do workspace e revogar o acesso. O registro de auditoria é preservado.",
     "msgDeactivate": "{{name}} não conseguirá fazer login até ser reativado.",
-    "msgReactivate": "{{name}} voltará a ter acesso ao workspace."
+    "msgReactivate": "{{name}} voltará a ter acesso ao workspace.",
+    "search": "Buscar usuário…",
+    "colLastLogin": "Último login"
   },
   "companies": {
     "title": "Empresas Clientes",
