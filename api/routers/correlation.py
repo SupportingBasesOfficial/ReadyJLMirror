@@ -116,7 +116,7 @@ async def create_rule(body: RuleCreate, request: Request):
         rule_id = str(row[0])
         await record_audit_event(conn, tid, action="correlation_rule.created", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id), detail={"name": body.name})
         await conn.commit()
-    return {"rule_id": rule_id}
+    return {"rule_id": rule_id, "name": body.name}
 
 
 @router.put("/rules/{rule_id}")

@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
 _VALID_TYPES = {
     "alert_summary",
+    "audit_summary",
     "capacity_report",
     "compliance_report",
     "incident_summary",

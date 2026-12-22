@@ -267,87 +267,6 @@ async def bulk_ingest(request: Request, body: BulkIngest):
     return {"inserted": inserted}
 
 
-@router.get("/{patch_id}")
-async def get_patch(request: Request, patch_id: UUID):
-    tid, _pid = _require_ctx(request)
-    async with db_connection() as conn:
-        cur = await conn.execute(
-            "SELECT * FROM g1.patch WHERE id=%s AND tenant_id=%s",
-            (patch_id, tid),
-        )
-        raw = await cur.fetchone()
-        cols = [d.name for d in cur.description]
-    if not raw:
-        raise HTTPException(404, "patch não encontrado")
-    return dict(zip(cols, raw))
-
-
-@router.post("/{patch_id}/approve")
-async def approve_patch(request: Request, patch_id: UUID):
-    tid, pid = await _require_operate(request)
-    actor = pid or "system"
-    async with db_connection() as conn:
-        cur = await conn.execute(
-            """
-            UPDATE g1.patch SET
-                status      = 'approved',
-                approved_by = %s,
-                approved_at = NOW(),
-                updated_at  = NOW()
-            WHERE id=%s AND tenant_id=%s AND status='available'
-            RETURNING *
-            """,
-            (actor, patch_id, tid),
-        )
-        raw = await cur.fetchone()
-        if not raw:
-            raise HTTPException(404, "patch não encontrado ou não está disponível")
-        cols = [d.name for d in cur.description]
-        row = dict(zip(cols, raw))
-        await record_audit_event(
-            conn, tid,
-            action="patch.approve",
-            actor_kind="principal",
-            actor_id=actor,
-            subject_type="patch",
-            subject_id=str(patch_id),
-            detail={},
-        )
-    return row
-
-
-@router.post("/{patch_id}/reject")
-async def reject_patch(request: Request, patch_id: UUID):
-    tid, pid = await _require_operate(request)
-    actor = pid or "system"
-    async with db_connection() as conn:
-        cur = await conn.execute(
-            """
-            UPDATE g1.patch SET
-                status     = 'rejected',
-                updated_at = NOW()
-            WHERE id=%s AND tenant_id=%s AND status IN ('available', 'approved')
-            RETURNING *
-            """,
-            (patch_id, tid),
-        )
-        raw = await cur.fetchone()
-        if not raw:
-            raise HTTPException(404, "patch não encontrado")
-        cols = [d.name for d in cur.description]
-        row = dict(zip(cols, raw))
-        await record_audit_event(
-            conn, tid,
-            action="patch.reject",
-            actor_kind="principal",
-            actor_id=actor,
-            subject_type="patch",
-            subject_id=str(patch_id),
-            detail={},
-        )
-    return row
-
-
 @router.post("/bulk-approve")
 async def bulk_approve(request: Request, body: BulkApprove):
     tid, pid = await _require_operate(request)
@@ -567,3 +486,86 @@ async def get_stats(request: Request):
         raw = await cur.fetchone()
         cols = [d.name for d in cur.description]
     return dict(zip(cols, raw))
+
+
+# ── Individual patch access (must come after /jobs, /stats, /bulk-* fixed paths) ──
+
+@router.get("/{patch_id}")
+async def get_patch(request: Request, patch_id: UUID):
+    tid, _pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT * FROM g1.patch WHERE id=%s AND tenant_id=%s",
+            (patch_id, tid),
+        )
+        raw = await cur.fetchone()
+        cols = [d.name for d in cur.description]
+    if not raw:
+        raise HTTPException(404, "patch não encontrado")
+    return dict(zip(cols, raw))
+
+
+@router.post("/{patch_id}/approve")
+async def approve_patch(request: Request, patch_id: UUID):
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            UPDATE g1.patch SET
+                status      = 'approved',
+                approved_by = %s,
+                approved_at = NOW(),
+                updated_at  = NOW()
+            WHERE id=%s AND tenant_id=%s AND status='available'
+            RETURNING *
+            """,
+            (actor, patch_id, tid),
+        )
+        raw = await cur.fetchone()
+        if not raw:
+            raise HTTPException(404, "patch não encontrado ou não está disponível")
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="patch.approve",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="patch",
+            subject_id=str(patch_id),
+            detail={},
+        )
+    return row
+
+
+@router.post("/{patch_id}/reject")
+async def reject_patch(request: Request, patch_id: UUID):
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            UPDATE g1.patch SET
+                status     = 'rejected',
+                updated_at = NOW()
+            WHERE id=%s AND tenant_id=%s AND status IN ('available', 'approved')
+            RETURNING *
+            """,
+            (patch_id, tid),
+        )
+        raw = await cur.fetchone()
+        if not raw:
+            raise HTTPException(404, "patch não encontrado")
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, raw))
+        await record_audit_event(
+            conn, tid,
+            action="patch.reject",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="patch",
+            subject_id=str(patch_id),
+            detail={},
+        )
+    return row

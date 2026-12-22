@@ -134,7 +134,7 @@ async def _dispatch(conn, endpoint_id: str, tenant_id: str, event_type: str, pay
 class WebhookEndpointCreate(BaseModel):
     name: str
     url: str
-    secret: str
+    secret: str = ""
     event_types: list[str] = list(VALID_EVENT_TYPES)
     enabled: bool = True
 
@@ -159,7 +159,7 @@ class WebhookEndpointCreate(BaseModel):
     @field_validator("secret")
     @classmethod
     def validate_secret(cls, v: str) -> str:
-        if len(v) < 16:
+        if v and len(v) < 16:
             raise ValueError("secret must be at least 16 characters")
         return v
 

@@ -120,7 +120,7 @@ async def search_logs(
     hours: int = Query(24, ge=1, le=720),
     limit: int = Query(100, ge=1, le=MAX_RESULTS),
     offset: int = Query(0, ge=0),
-) -> dict:
+) -> list:
     tenant_id = _require_tenant(request)
 
     if level and level.upper() not in VALID_LEVELS:

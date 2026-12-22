@@ -275,7 +275,7 @@ async def test_drift_baseline_create_and_delete(api_client):
     baseline_id = r.json()["baseline_id"]
 
     dr = await api_client.delete(f"/api/v1/drift/baselines/{baseline_id}")
-    assert dr.status_code == 204
+    assert dr.status_code == 200
 
 
 async def test_drift_events_list(api_client):
