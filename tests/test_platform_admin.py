@@ -470,8 +470,6 @@ def test_platform_teia_no_tenant_ctx_forbidden(api_client):
     (which causes asyncio loop conflicts with the psycopg3 pool).  Temporarily
     re-patches _verify_bff_context to inject a non-admin context.
     """
-    import api.main
-
     non_admin_ctx = {
         "principal_id": "principal.e2e-dev-admin",
         "session_digest": "test",
