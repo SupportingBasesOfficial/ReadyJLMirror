@@ -242,7 +242,7 @@ def make_dev_server(api_token: str = "dev-token") -> FakeZabbixServer:
     srv = FakeZabbixServer(api_token)
     now = int(time.time())
 
-    srv.host_groups = [{"groupid": "5", "name": "Linux servers"}]
+    srv.host_groups = [{"groupid": "5", "name": "5"}]
     srv.hosts = [
         {"hostid": "10101", "host": "web-01", "name": "Web Server 01",
          # availability: 0=unknown 1=available 2=unavailable
