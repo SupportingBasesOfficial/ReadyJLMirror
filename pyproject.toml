@@ -48,6 +48,7 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 markers = [
     "integration: requires a live PostgreSQL (skipped when unreachable)",
+    "e2e: requires live external services (Keycloak, staging server) — excluded from CI",
 ]
 
 [tool.ruff]
