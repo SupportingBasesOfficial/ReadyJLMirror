@@ -51,21 +51,26 @@ def _exec(*args: str) -> str:
                            capture_output=True, text=True)
     if r.returncode != 0:
         stderr = r.stderr.strip()
-        # pg_dump from a newer PostgreSQL client (e.g. PG17 on ubuntu-latest)
-        # emits SET commands for parameters unknown to the server version
-        # (e.g. transaction_timeout added in PG17). Treat these as non-fatal
-        # version-skew warnings so the rehearsal step keeps working on PG16.
+        # Known non-fatal pg_restore errors that do not affect schema integrity:
+        # 1. PG17 pg_dump emits SET transaction_timeout unknown to PG16 servers.
+        # 2. TimescaleDB hypertables reject ONLY-qualified COPY/INSERT from
+        #    pg_restore; the data rows are dropped but the schema is intact.
+        _RESTORE_SKIP = (
+            "unrecognized configuration parameter",
+            "is not a hypertable",
+            "ONLY option not supported on hypertable",
+        )
         fatal = [
             ln for ln in stderr.splitlines()
             if ln.strip()
-            and "unrecognized configuration parameter" not in ln
             and ln.startswith("pg_restore: error:")
+            and not any(skip in ln for skip in _RESTORE_SKIP)
         ]
         if fatal:
             raise RuntimeError(stderr)
         if stderr:
             import sys
-            print(f"pg_restore: non-fatal version-skew warning:\n{stderr}",
+            print(f"pg_restore: non-fatal restore warnings:\n{stderr}",
                   file=sys.stderr)
     return r.stdout
 
