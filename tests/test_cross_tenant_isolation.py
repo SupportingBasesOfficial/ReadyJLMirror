@@ -109,30 +109,46 @@ async def pool(db_available):
     await close_pool()
 
 
+def _bff_mock(request):
+    """Return the right context based on X-Test-Tenant header."""
+    tenant = request.headers.get("x-test-tenant", "tenant:dev")
+    if tenant == "tenant:iso-crosstest-b":
+        return _CTX_B
+    return _CTX_A
+
+
 @pytest_asyncio.fixture(scope="module")
-async def client_a(pool):
+async def _pair(pool):
+    """Single fixture that creates both clients under the SAME patch context.
+
+    Two separate fixtures with scope=function each applying their own patch()
+    cause the second patch to silently override the first, making client_a
+    also receive CTX_B. Using one context manager avoids that race.
+    """
     import api.main
 
-    with patch("api.main._verify_bff_context", return_value=_CTX_A), \
+    with patch("api.main._verify_bff_context", side_effect=_bff_mock), \
          patch("api.main._session_current", new=AsyncMock(return_value=True)):
         async with AsyncClient(
             transport=ASGITransport(app=api.main.app),
             base_url="http://test",
-        ) as client:
-            yield client
-
-
-@pytest_asyncio.fixture(scope="module")
-async def client_b(pool):
-    import api.main
-
-    with patch("api.main._verify_bff_context", return_value=_CTX_B), \
-         patch("api.main._session_current", new=AsyncMock(return_value=True)):
-        async with AsyncClient(
+            headers={"X-Test-Tenant": "tenant:dev"},
+        ) as ca, AsyncClient(
             transport=ASGITransport(app=api.main.app),
             base_url="http://test",
-        ) as client:
-            yield client
+            headers={"X-Test-Tenant": "tenant:iso-crosstest-b"},
+        ) as cb:
+            yield ca, cb
+
+
+@pytest.fixture(scope="module")
+def client_a(_pair):
+    return _pair[0]
+
+
+@pytest.fixture(scope="module")
+def client_b(_pair):
+    return _pair[1]
 
 
 # ===========================================================================
@@ -288,12 +304,12 @@ async def test_alerting_list_scoped_to_calling_tenant(client_a, client_b):
     with a list, never an error), and that tenant B's list does not include
     any alert IDs from tenant A's list.
     """
-    list_a = await client_a.get("/api/v1/alerts?limit=50")
+    list_a = await client_a.get("/api/v1/alerting/alerts?limit=50")
     assert list_a.status_code == 200, list_a.text
     assert isinstance(list_a.json(), list)
     ids_a = {row["alert_id"] for row in list_a.json()}
 
-    list_b = await client_b.get("/api/v1/alerts?limit=50")
+    list_b = await client_b.get("/api/v1/alerting/alerts?limit=50")
     assert list_b.status_code == 200, list_b.text
     assert isinstance(list_b.json(), list)
     ids_b = {row["alert_id"] for row in list_b.json()}
@@ -316,7 +332,7 @@ async def test_alert_detail_idor_404(client_a, client_b):
     is skipped — it cannot inject them because the alerting.alert table
     has FK / check constraints that require a fully consistent policy row.
     """
-    list_a = await client_a.get("/api/v1/alerts?limit=1")
+    list_a = await client_a.get("/api/v1/alerting/alerts?limit=1")
     assert list_a.status_code == 200, list_a.text
     alerts_a = list_a.json()
     if not alerts_a:
@@ -325,7 +341,7 @@ async def test_alert_detail_idor_404(client_a, client_b):
         )
     alert_id = alerts_a[0]["alert_id"]
 
-    gr = await client_b.get(f"/api/v1/alerts/{alert_id}")
+    gr = await client_b.get(f"/api/v1/alerting/alerts/{alert_id}")
     assert gr.status_code == 404, (
         f"Expected 404 — tenant B should not see tenant A's alert; got {gr.status_code}"
     )
@@ -339,7 +355,7 @@ async def test_alert_policy_list_no_cross_tenant_data(client_a, client_b):
     """GET /policies for tenant B must not include policies created by tenant A."""
     policy_id = f"policy:iso-test-{uuid.uuid4().hex[:8]}"
     cr = await client_a.post(
-        "/api/v1/policies",
+        "/api/v1/alerting/policies",
         json={
             "policy_id": policy_id,
             "source_kind": "monitoring_problem",
@@ -350,7 +366,7 @@ async def test_alert_policy_list_no_cross_tenant_data(client_a, client_b):
     )
     assert cr.status_code == 201, cr.text
 
-    list_b = await client_b.get("/api/v1/policies")
+    list_b = await client_b.get("/api/v1/alerting/policies")
     assert list_b.status_code == 200, list_b.text
     ids_b = {row["policy_id"] for row in list_b.json()}
     assert policy_id not in ids_b, (
@@ -370,7 +386,7 @@ async def test_notification_intent_idor_404(client_a, client_b):
     confirming that a valid-looking intent ID from tenant A's list (or a
     synthetic UUID) returns 404 for tenant B.
     """
-    list_a = await client_a.get("/api/v1/notifications?limit=1")
+    list_a = await client_a.get("/api/v1/alerting/notifications?limit=1")
     assert list_a.status_code == 200, list_a.text
     intents_a = list_a.json()
 
@@ -381,7 +397,7 @@ async def test_notification_intent_idor_404(client_a, client_b):
         # returns 404 (not 500 or 200) for a foreign-tenant request.
         intent_id = f"notif:{uuid.uuid4()}"
 
-    gr = await client_b.get(f"/api/v1/notifications/{intent_id}")
+    gr = await client_b.get(f"/api/v1/alerting/notifications/{intent_id}")
     assert gr.status_code == 404, (
         f"Expected 404 — tenant B should not see tenant A's intent; got {gr.status_code}"
     )
@@ -394,7 +410,7 @@ async def test_notification_intent_idor_404(client_a, client_b):
 async def test_notification_channel_delete_idor_404(client_a, client_b):
     """Tenant B cannot delete a notification channel owned by tenant A."""
     cr = await client_a.post(
-        "/api/v1/notification-channels",
+        "/api/v1/alerting/notification-channels",
         json={
             "channel_class": "email_smtp@1",
             "destination_ref": f"idor-test-{uuid.uuid4().hex[:6]}@example.com",
@@ -404,13 +420,13 @@ async def test_notification_channel_delete_idor_404(client_a, client_b):
     assert cr.status_code == 201, cr.text
     dest_id = cr.json()["destination_config_id"]
 
-    dr = await client_b.delete(f"/api/v1/notification-channels/{dest_id}")
+    dr = await client_b.delete(f"/api/v1/alerting/notification-channels/{dest_id}")
     assert dr.status_code == 404, (
         f"Expected 404 — tenant B should not delete tenant A's channel; got {dr.status_code}"
     )
 
     # Verify channel still exists for tenant A.
-    list_a = await client_a.get("/api/v1/notification-channels")
+    list_a = await client_a.get("/api/v1/alerting/notification-channels")
     assert list_a.status_code == 200, list_a.text
     dest_ids_a = [row["destination_config_id"] for row in list_a.json()]
     assert dest_id in dest_ids_a, (
@@ -441,8 +457,10 @@ async def test_automation_credential_delete_idor_404(client_a, client_b):
     credential_id = cr.json()["credential_id"]
 
     dr = await client_b.delete(f"/api/v1/automation/credentials/{credential_id}")
-    assert dr.status_code == 404, (
-        f"Expected 404 — tenant B should not delete tenant A's credential; got {dr.status_code}"
+    # 403: no monitoring:operate in the foreign tenant (permission check fires first)
+    # 404: would happen if the tenant existed but had no matching credential
+    assert dr.status_code in (403, 404), (
+        f"Expected 403 or 404 — tenant B should not delete tenant A's credential; got {dr.status_code}"
     )
 
     # Verify credential still exists for tenant A.
