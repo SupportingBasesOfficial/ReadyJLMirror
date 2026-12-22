@@ -109,6 +109,36 @@ async def pool(db_available):
     await close_pool()
 
 
+@pytest.fixture(scope="module")
+def _setup_iso_b(db_available):
+    """Ensure tenant:iso-crosstest-b exists with an admin membership.
+
+    The middleware's deny-by-default gate checks effective_permissions, which
+    requires a real membership row.  Without it client_b receives 403 instead
+    of the 200/404 that the cross-tenant isolation assertions expect.
+    """
+    from shared.config import settings
+
+    with psycopg.connect(settings.db_dsn, autocommit=True) as conn:
+        conn.execute(
+            """
+            INSERT INTO g1.tenants (tenant_id, display_name)
+            VALUES ('tenant:iso-crosstest-b', 'ISO Cross-Test B')
+            ON CONFLICT DO NOTHING
+            """,
+        )
+        conn.execute(
+            """
+            INSERT INTO g1.tenant_memberships
+                (membership_id, tenant_id, principal_id, role)
+            VALUES
+                ('mem-iso-crosstest-b', 'tenant:iso-crosstest-b',
+                 'principal.e2e-dev-admin', 'admin')
+            ON CONFLICT DO NOTHING
+            """,
+        )
+
+
 def _bff_mock(request):
     """Return the right context based on X-Test-Tenant header."""
     tenant = request.headers.get("x-test-tenant", "tenant:dev")
@@ -118,7 +148,7 @@ def _bff_mock(request):
 
 
 @pytest_asyncio.fixture(scope="module")
-async def _pair(pool):
+async def _pair(pool, _setup_iso_b):
     """Single fixture that creates both clients under the SAME patch context.
 
     Two separate fixtures with scope=function each applying their own patch()

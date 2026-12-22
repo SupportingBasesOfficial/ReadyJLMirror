@@ -52,6 +52,15 @@ def _rpc_response(result):
     return resp
 
 
+def _multi_rpc_post(responses_by_method):
+    """Return a mock post() that dispatches by JSON-RPC method name."""
+    def _post(url, **kwargs):
+        method = (kwargs.get("json") or {}).get("method", "")
+        result = responses_by_method.get(method, [])
+        return _rpc_response(result)
+    return _post
+
+
 _HOST_ROW = {
     "hostid": "10101",
     "host": "web-01",
@@ -81,11 +90,17 @@ _HOST_ROW = {
 }
 
 
+_GROUP_ROW = {"groupid": "11", "name": "Linux servers"}
+
+
 def test_host_get_translates_evidence():
     client = ZabbixClient()
     with patch("providers.zabbix.httpx.Client") as mock_client_cls:
         mock_client = mock_client_cls.return_value.__enter__.return_value
-        mock_client.post.return_value = _rpc_response([_HOST_ROW])
+        mock_client.post.side_effect = _multi_rpc_post({
+            "hostgroup.get": [_GROUP_ROW],
+            "host.get": [_HOST_ROW],
+        })
         snap = client.host_get(_endpoint(), _credential(), ["11"], max_hosts=100)
 
     assert snap.complete is True
@@ -108,7 +123,10 @@ def test_host_get_truncation_detected():
     rows = [dict(_HOST_ROW, hostid=str(i)) for i in range(3)]
     with patch("providers.zabbix.httpx.Client") as mock_client_cls:
         mock_client = mock_client_cls.return_value.__enter__.return_value
-        mock_client.post.return_value = _rpc_response(rows)
+        mock_client.post.side_effect = _multi_rpc_post({
+            "hostgroup.get": [_GROUP_ROW],
+            "host.get": rows,
+        })
         snap = client.host_get(_endpoint(), _credential(), ["11"], max_hosts=2)
 
     assert snap.complete is False
