@@ -635,7 +635,7 @@ async def test_webhook_crud(api_client):
         },
     )
     assert r.status_code == 201
-    wh_id = r.json()["webhook_endpoint_id"]
+    wh_id = r.json()["endpoint_id"]
 
     r2 = await api_client.get(f"/api/v1/webhooks/{wh_id}")
     assert r2.status_code == 200

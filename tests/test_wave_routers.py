@@ -142,9 +142,13 @@ async def api_client(pool):
             yield client
 
 
-@pytest_asyncio.fixture(scope="module")
+@pytest_asyncio.fixture(scope="function")
 async def admin_client(pool):
-    """Platform-admin context for executive endpoints."""
+    """Platform-admin context for executive endpoints.
+
+    scope=function so that its patches do not outlive the test and
+    interfere with the module-scoped api_client patches.
+    """
     import api.main
 
     with patch("api.main._verify_bff_context", return_value=_PLATFORM_CTX), \
@@ -466,7 +470,7 @@ async def test_mfa_status(api_client):
     """GET /api/v1/account/mfa/status returns totp_enabled bool."""
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"credentials": []}
+    mock_response.json.return_value = []
 
     with patch("api.routers.account_security._admin_token", new=AsyncMock(return_value="test-token")), \
          patch("httpx.AsyncClient") as mock_cls:
