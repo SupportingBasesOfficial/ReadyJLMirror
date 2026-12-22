@@ -76,7 +76,7 @@ _HOST_ROW = {
             "port": "10050",
         }
     ],
-    "groups": [{"groupid": "11", "name": "Linux servers"}],
+    "groups": [{"groupid": "11"}],
     "parentTemplates": [{"templateid": "10001", "name": "Linux by agent"}],
     "tags": [{"tag": "env", "value": "prod"}],
     "inventory": {
