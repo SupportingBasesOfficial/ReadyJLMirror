@@ -5,6 +5,7 @@ import { StatusPublicPage } from "@/pages/StatusPublicPage";
 import { TVModePage } from "@/pages/TVModePage";
 import { useSession } from "@/hooks/useSession";
 import { FullPageSpinner } from "@/components/ui/spinner";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 function AppRouter() {
   const { data: session, isLoading } = useSession();
@@ -15,13 +16,25 @@ function AppRouter() {
   // exceto quando uma impersonation está ativa — aí exibem o Shell
   // normal do tenant impersonado (com banner de aviso).
   if (session?.is_platform_admin && !session.impersonation) {
-    return <PlatformAdminShell />;
+    return (
+      <ErrorBoundary>
+        <PlatformAdminShell />
+      </ErrorBoundary>
+    );
   }
 
   return (
     <Routes>
-      <Route path="/status/:slug" element={<StatusPublicPage />} />
-      <Route path="/tv" element={<TVModePage />} />
+      <Route path="/status/:slug" element={
+        <ErrorBoundary compact>
+          <StatusPublicPage />
+        </ErrorBoundary>
+      } />
+      <Route path="/tv" element={
+        <ErrorBoundary compact>
+          <TVModePage />
+        </ErrorBoundary>
+      } />
       <Route path="/*" element={<Shell />} />
     </Routes>
   );

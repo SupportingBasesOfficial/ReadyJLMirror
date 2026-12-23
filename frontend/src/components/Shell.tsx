@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useSession } from "@/hooks/useSession";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -1070,6 +1071,8 @@ export function Shell() {
           <div className="flex-1 p-5">
           <div className="max-w-[1440px] mx-auto w-full min-h-full">
           {/* key=tenant_id forces full remount on tenant switch — prevents stale data flash */}
+          {/* ErrorBoundary key includes view so switching tabs resets any error state */}
+          <ErrorBoundary key={`${s.tenant_id}:${view}`} compact>
           <div key={s.tenant_id} className="contents">
           {view === "noc" && <NOCDashboard tenantId={s.tenant_id!} />}
           {view === "alerts" && <AlertsPage tenantId={s.tenant_id!} />}
@@ -1131,6 +1134,7 @@ export function Shell() {
           {view === "marketplace" && <MarketplacePage tenantId={s.tenant_id!} />}
           {view === "client-portal" && <ClientPortalPage />}
           </div>
+          </ErrorBoundary>
           </div>
           </div>
         </main>

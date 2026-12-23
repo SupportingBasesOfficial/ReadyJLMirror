@@ -50,6 +50,20 @@ def extract_correlation_id(headers) -> str:
     return cid.strip() if cid and cid.strip() else new_correlation_id()
 
 
+def to_traceparent(corr_id: str) -> str:
+    """Convert our correlation id to a W3C traceparent header value.
+
+    Traceparent format: 00-<32-hex trace-id>-<16-hex parent-id>-01
+    Our corr_... ids are URL-safe base64; we derive a stable 32-hex
+    trace-id from them so OTel-aware proxies (Caddy, Envoy, Jaeger) can
+    stitch spans together across BFF→API→worker hops.
+    """
+    import hashlib
+    trace_id = hashlib.sha256(corr_id.encode()).hexdigest()[:32]
+    parent_id = secrets.token_hex(8)
+    return f"00-{trace_id}-{parent_id}-01"
+
+
 @contextmanager
 def bind(**fields):
     """Bind telemetry context fields for the current logical unit.

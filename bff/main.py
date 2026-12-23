@@ -1033,6 +1033,9 @@ async def proxy_to_api(request: Request, path: str) -> Response:
         "X-JLMirror-Tenant-Id": effective_tenant or "",
         "X-JLMirror-Context-Ts": str(ts),
         "X-JLMirror-Correlation-Id": corr,
+        # W3C traceparent so OTel-aware middleware (Caddy, Envoy, Jaeger)
+        # can stitch BFF→API spans using the same trace-id.
+        "traceparent": telemetry.to_traceparent(corr),
         "X-JLMirror-Context-Sig": signature,
     }
     if imp_principal:
