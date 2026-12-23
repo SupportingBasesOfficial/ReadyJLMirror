@@ -78,12 +78,33 @@ class SessionRetireRequest(BaseModel):
 
 @router.post("/auth/session/retire", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def retire_session(body: SessionRetireRequest) -> None:
-    """Retire a browser session by handle."""
+    """Retire a browser session by handle.
+
+    Operates directly on g1.browser_sessions so retirement is durable
+    and cross-replica regardless of the in-memory session_store state.
+    """
     try:
         handle = BrowserSessionHandle(value=body.session_handle)
-        retire_browser_session(authority=session_store, handle=handle, now=utcnow())
-    except (AdmissionDenied, ValueError) as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    from shared.db import db_connection
+    try:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                "UPDATE g1.browser_sessions SET retired = TRUE "
+                "WHERE handle_digest = %s AND retired = FALSE",
+                (handle.digest,),
+            )
+            await conn.commit()
+            if cur.rowcount == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="session not found or already retired",
+                )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------

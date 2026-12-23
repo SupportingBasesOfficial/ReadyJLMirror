@@ -123,11 +123,23 @@ class DevFenceStore:
 
 
 # ---------------------------------------------------------------------------
-# Singleton instances (per-process, development only)
+# Singleton instances — development (in-memory) or production (PostgreSQL)
 # ---------------------------------------------------------------------------
 
+def _make_fence_store():
+    """Return PgFenceStore in production, DevFenceStore in development."""
+    try:
+        from shared.config import settings  # noqa: PLC0415
+        if settings.is_production:
+            from shared.pg_auth import PgFenceStore  # noqa: PLC0415
+            return PgFenceStore()
+    except Exception:
+        pass
+    return DevFenceStore()
+
+
 session_store = DevSessionStore()
-fence_store = DevFenceStore()
+fence_store = _make_fence_store()
 
 
 def make_dev_principal(principal_id: str, credential_generation: str) -> Principal:
