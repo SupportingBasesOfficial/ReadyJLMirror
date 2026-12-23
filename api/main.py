@@ -106,25 +106,42 @@ _CONTEXT_MAX_SKEW_SECONDS = 60
 # ---------------------------------------------------------------------------
 # SEC-08: IP-based rate limiter for unauthenticated external endpoints
 # (alertmanager/ingest, alerting/notifications/callback)
-# In-memory sliding window — per-process, fail-open on exception.
+# PostgreSQL-backed sliding window — cross-replica, same table as G27.
+# IP keys are prefixed "ext:" so they never collide with API key digests.
+# Fail-open: a DB blip allows the request rather than blocking legitimate traffic.
 # ---------------------------------------------------------------------------
 
 _EXT_RATE_LIMIT_RPM = 120  # per IP per minute
-_ext_rate_lock = asyncio.Lock()
-_ext_rate_counters: dict[str, list[float]] = {}
 
 
 async def _ext_rate_ok(ip: str) -> bool:
-    now = time.time()
-    cutoff = now - 60.0
-    async with _ext_rate_lock:
-        hits = _ext_rate_counters.get(ip, [])
-        hits = [t for t in hits if t > cutoff]
-        if len(hits) >= _EXT_RATE_LIMIT_RPM:
-            _ext_rate_counters[ip] = hits
-            return False
-        hits.append(now)
-        _ext_rate_counters[ip] = hits
+    window = int(time.time() // 60)
+    key = f"ext:{ip}"
+    try:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                """
+                INSERT INTO g1.api_rate_limit (key_digest, window_min, req_count)
+                VALUES (%s, %s, 1)
+                ON CONFLICT (key_digest, window_min)
+                DO UPDATE SET req_count = g1.api_rate_limit.req_count + 1
+                RETURNING req_count
+                """,
+                (key, window),
+            )
+            row = await cur.fetchone()
+            count = row[0] if row else 1
+            try:
+                await conn.execute(
+                    "DELETE FROM g1.api_rate_limit WHERE window_min < %s",
+                    (window - 5,),
+                )
+            except Exception:
+                pass
+            await conn.commit()
+        return count <= _EXT_RATE_LIMIT_RPM
+    except Exception:
+        logger.warning("ext rate limiter DB unavailable; allowing request (fail-open)")
         return True
 
 # ---------------------------------------------------------------------------

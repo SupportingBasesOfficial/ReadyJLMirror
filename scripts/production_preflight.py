@@ -126,6 +126,11 @@ def main() -> None:
                           "credential fallback to env vars is not acceptable "
                           "in production"))
 
+    enc_key = os.environ.get("AUTOMATION_CRED_ENC_KEY", "")
+    results.append(_check("AUTOMATION_CRED_ENC_KEY set (SSH keys encrypted at rest)",
+                          bool(enc_key),
+                          "SSH private keys will be stored plaintext in DB without this"))
+
     # ------------------------------------------------------------------
     # Data plane
     # ------------------------------------------------------------------
