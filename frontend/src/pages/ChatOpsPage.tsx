@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import {
@@ -247,19 +248,17 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
 
   const { data: bindings = [] } = useQuery<Binding[]>({
     queryKey: ["chatops-bindings", ws.id],
-    queryFn: () => fetch(`${API}/workspaces/${ws.id}/bindings`).then(r => r.json()),
+    queryFn: () => api.get<Binding[]>(`${API}/workspaces/${ws.id}/bindings`),
     enabled: expanded,
   });
 
   const deleteBinding = useMutation({
-    mutationFn: (bindingId: string) => fetch(`${API}/workspaces/${ws.id}/bindings/${bindingId}`, { method: "DELETE" }),
+    mutationFn: (bindingId: string) => api.delete(`${API}/workspaces/${ws.id}/bindings/${bindingId}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["chatops-bindings", ws.id] }),
   });
 
   const createBinding = useMutation({
-    mutationFn: (body: object) => fetch(`${API}/workspaces/${ws.id}/bindings`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then(r => r.json()),
+    mutationFn: (body: object) => api.post(`${API}/workspaces/${ws.id}/bindings`, body),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["chatops-bindings", ws.id] }); setBindingModal(false); },
   });
 
@@ -357,46 +356,44 @@ export function ChatOpsPage({ tenantId }: Props) {
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["chatops-stats", tenantId],
-    queryFn: () => fetch(`${API}/stats`).then(r => r.json()),
+    queryFn: () => api.get<Stats>(`${API}/stats`),
     refetchInterval: 15_000,
   });
 
   const { data: workspaces = [] } = useQuery<Workspace[]>({
     queryKey: ["chatops-workspaces", tenantId],
-    queryFn: () => fetch(`${API}/workspaces`).then(r => r.json()),
+    queryFn: () => api.get<Workspace[]>(`${API}/workspaces`),
   });
 
   const { data: messages = [] } = useQuery<OutboundMessage[]>({
     queryKey: ["chatops-messages", tenantId],
-    queryFn: () => fetch(`${API}/messages?limit=100`).then(r => r.json()),
+    queryFn: () => api.get<OutboundMessage[]>(`${API}/messages?limit=100`),
     enabled: tab === "messages",
   });
 
   const { data: commands = [] } = useQuery<CommandLog[]>({
     queryKey: ["chatops-commands", tenantId],
-    queryFn: () => fetch(`${API}/commands?limit=100`).then(r => r.json()),
+    queryFn: () => api.get<CommandLog[]>(`${API}/commands?limit=100`),
     enabled: tab === "commands",
   });
 
   const saveWorkspace = useMutation({
     mutationFn: (body: { id?: string } & object) => {
       const { id, ...data } = body as { id?: string } & Record<string, unknown>;
-      return fetch(id ? `${API}/workspaces/${id}` : `${API}/workspaces`, {
-        method: id ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      }).then(r => r.json());
+      return id
+        ? api.put(`${API}/workspaces/${id}`, data)
+        : api.post(`${API}/workspaces`, data);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["chatops-workspaces"] }); setModal(null); },
   });
 
   const deleteWorkspace = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/workspaces/${id}`, { method: "DELETE" }),
+    mutationFn: (id: string) => api.delete(`${API}/workspaces/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["chatops-workspaces"] }),
   });
 
   const pingWorkspace = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/workspaces/${id}/ping`, { method: "POST" }).then(r => r.json()),
+    mutationFn: (id: string) => api.post(`${API}/workspaces/${id}/ping`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["chatops-workspaces"] }),
   });
 

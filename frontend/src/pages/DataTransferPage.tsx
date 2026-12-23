@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import { useTranslation } from "react-i18next";
 import {
@@ -344,67 +345,61 @@ export function DataTransferPage({ tenantId }: Props) {
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["data-transfer-stats", tenantId],
-    queryFn: () => fetch(`${API}/stats`).then(r => r.json()),
+    queryFn: () => api.get<Stats>(`${API}/stats`),
     refetchInterval: 10_000,
   });
 
   const { data: exports = [], refetch: refetchExports } = useQuery<ExportJob[]>({
     queryKey: ["export-jobs", tenantId],
-    queryFn: () => fetch(`${API}/exports?limit=100`).then(r => r.json()),
+    queryFn: () => api.get<ExportJob[]>(`${API}/exports?limit=100`),
     refetchInterval: (data) =>
       data?.some((j: ExportJob) => j.status === "running" || j.status === "pending") ? 5_000 : 30_000,
   });
 
   const { data: imports = [], refetch: refetchImports } = useQuery<ImportJob[]>({
     queryKey: ["import-jobs", tenantId],
-    queryFn: () => fetch(`${API}/imports?limit=100`).then(r => r.json()),
+    queryFn: () => api.get<ImportJob[]>(`${API}/imports?limit=100`),
     refetchInterval: (data) =>
       data?.some((j: ImportJob) => ["pending", "validating", "importing"].includes(j.status)) ? 5_000 : 30_000,
   });
 
   const { data: templates = [], refetch: refetchTemplates } = useQuery<ExportTemplate[]>({
     queryKey: ["export-templates", tenantId],
-    queryFn: () => fetch(`${API}/templates`).then(r => r.json()),
+    queryFn: () => api.get<ExportTemplate[]>(`${API}/templates`),
   });
 
   const createExport = useMutation({
-    mutationFn: (body: object) => fetch(`${API}/exports`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then(r => r.json()),
+    mutationFn: (body: object) => api.post(`${API}/exports`, body),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["export-jobs"] }); setShowExportModal(false); },
   });
 
   const createImport = useMutation({
-    mutationFn: (body: object) => fetch(`${API}/imports`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    }).then(r => r.json()),
+    mutationFn: (body: object) => api.post(`${API}/imports`, body),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["import-jobs"] }); setShowImportModal(false); },
   });
 
   const confirmImport = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/imports/${id}/confirm`, { method: "POST" }).then(r => r.json()),
+    mutationFn: (id: string) => api.post(`${API}/imports/${id}/confirm`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["import-jobs"] }),
   });
 
   const cancelImport = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/imports/${id}/cancel`, { method: "POST" }).then(r => r.json()),
+    mutationFn: (id: string) => api.post(`${API}/imports/${id}/cancel`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["import-jobs"] }),
   });
 
   const saveTemplate = useMutation({
     mutationFn: (body: { id?: string; name: string; entity_type: string; format: string }) => {
       const { id, ...data } = body;
-      return fetch(id ? `${API}/templates/${id}` : `${API}/templates`, {
-        method: id ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      }).then(r => r.json());
+      return id
+        ? api.put(`${API}/templates/${id}`, data)
+        : api.post(`${API}/templates`, data);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["export-templates"] }); setTemplateModal(null); },
   });
 
   const deleteTemplate = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/templates/${id}`, { method: "DELETE" }),
+    mutationFn: (id: string) => api.delete(`${API}/templates/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["export-templates"] }),
   });
 

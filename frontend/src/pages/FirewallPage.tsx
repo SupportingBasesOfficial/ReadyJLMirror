@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
   ShieldCheck, Plus, Rocket, Trash2, ChevronDown, ChevronRight,
@@ -184,15 +185,11 @@ function RuleModal({
         dst_port: form.dst_port || null,
         comment: form.comment || null,
       };
-      const url = rule
-        ? `/api/v1/firewall/rules/${rule.rule_id}`
-        : `/api/v1/firewall/rulesets/${rulesetId}/rules`;
-      const r = await fetch(url, {
-        method: rule ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!r.ok) throw new Error(await r.text());
+      if (rule) {
+        await api.put(`/api/v1/firewall/rules/${rule.rule_id}`, payload);
+      } else {
+        await api.post(`/api/v1/firewall/rulesets/${rulesetId}/rules`, payload);
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["firewall-rules", rulesetId] });
@@ -317,13 +314,11 @@ function RulesetModal({
         description: form.description || null,
         credential_ref: form.credential_ref || null,
       };
-      const url = ruleset ? `/api/v1/firewall/rulesets/${ruleset.ruleset_id}` : "/api/v1/firewall/rulesets";
-      const r = await fetch(url, {
-        method: ruleset ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!r.ok) throw new Error(await r.text());
+      if (ruleset) {
+        await api.put(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}`, payload);
+      } else {
+        await api.post("/api/v1/firewall/rulesets", payload);
+      }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["firewall-rulesets", tenantId] }); onClose(); },
   });
@@ -395,39 +390,25 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
 
   const { data: rules = [] } = useQuery<FirewallRule[]>({
     queryKey: ["firewall-rules", ruleset.ruleset_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/rules`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<FirewallRule[]>(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/rules`),
     enabled: panel === "rules",
   });
 
   const { data: deployments = [] } = useQuery<Deployment[]>({
     queryKey: ["firewall-deployments", ruleset.ruleset_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/deployments`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Deployment[]>(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/deployments`),
     enabled: panel === "deployments",
     refetchInterval: panel === "deployments" ? 10000 : false,
   });
 
   const { data: versions = [] } = useQuery<Version[]>({
     queryKey: ["firewall-versions", ruleset.ruleset_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/versions`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Version[]>(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/versions`),
     enabled: panel === "versions",
   });
 
   const deleteRule = useMutation({
-    mutationFn: async (ruleId: string) => {
-      await fetch(`/api/v1/firewall/rules/${ruleId}`, { method: "DELETE" });
-    },
+    mutationFn: (ruleId: string) => api.delete(`/api/v1/firewall/rules/${ruleId}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["firewall-rules", ruleset.ruleset_id] }); },
   });
 
@@ -440,26 +421,15 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
       const newPos = target.position;
       const targetPos = rules[idx].position;
       await Promise.all([
-        fetch(`/api/v1/firewall/rules/${ruleId}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ position: newPos }),
-        }),
-        fetch(`/api/v1/firewall/rules/${target.rule_id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ position: targetPos }),
-        }),
+        api.put(`/api/v1/firewall/rules/${ruleId}`, { position: newPos }),
+        api.put(`/api/v1/firewall/rules/${target.rule_id}`, { position: targetPos }),
       ]);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["firewall-rules", ruleset.ruleset_id] }); },
   });
 
   const deploy = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/deploy`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: () => api.post(`/api/v1/firewall/rulesets/${ruleset.ruleset_id}/deploy`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["firewall-rulesets", tenantId] });
       qc.invalidateQueries({ queryKey: ["firewall-deployments", ruleset.ruleset_id] });
@@ -629,18 +599,12 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
 
   const { data: rulesets = [], isLoading } = useQuery<Ruleset[]>({
     queryKey: ["firewall-rulesets", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/firewall/rulesets");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Ruleset[]>("/api/v1/firewall/rulesets"),
     refetchInterval: 20000,
   });
 
   const deleteRuleset = useMutation({
-    mutationFn: async (id: string) => {
-      await fetch(`/api/v1/firewall/rulesets/${id}`, { method: "DELETE" });
-    },
+    mutationFn: (id: string) => api.delete(`/api/v1/firewall/rulesets/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["firewall-rulesets", tenantId] }); },
   });
 

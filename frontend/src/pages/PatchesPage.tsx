@@ -53,7 +53,7 @@ function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: strin
   const [host, setHost] = useState("");
   const [type, setType] = useState("host");
   const mut = useMutation({
-    mutationFn: () => api.post("/patches/scans", { target_host: host, target_type: type }),
+    mutationFn: () => api.post("/api/v1/patches/scans", { target_host: host, target_type: type }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches-scans", tenantId] }); onClose(); },
   });
   return (
@@ -87,7 +87,7 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
   const qc = useQueryClient();
   const [allowReboot, setAllowReboot] = useState(false);
   const mut = useMutation({
-    mutationFn: () => api.post("/patches/jobs", { target_host: host, patch_ids: patchIds, allow_reboot: allowReboot }),
+    mutationFn: () => api.post("/api/v1/patches/jobs", { target_host: host, patch_ids: patchIds, allow_reboot: allowReboot }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["patches", tenantId] });
       qc.invalidateQueries({ queryKey: ["patches-jobs", tenantId] });
@@ -127,7 +127,7 @@ export function PatchesPage({ tenantId }: Props) {
 
   const { data: stats } = useQuery({
     queryKey: ["patches-stats", tenantId],
-    queryFn: () => api.get("/patches/stats").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/stats"),
     refetchInterval: 10000,
   });
 
@@ -138,39 +138,39 @@ export function PatchesPage({ tenantId }: Props) {
       if (filterSev) params.set("severity", filterSev);
       if (filterStatus) params.set("status", filterStatus);
       params.set("limit", "300");
-      return api.get(`/patches/?${params}`).then(r => r.data);
+      return api.get(`/api/v1/patches/?${params}`);
     },
     enabled: tab === "patches",
   });
 
   const { data: scans = [] } = useQuery({
     queryKey: ["patches-scans", tenantId],
-    queryFn: () => api.get("/patches/scans").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/scans"),
     enabled: tab === "scans",
     refetchInterval: 5000,
   });
 
   const { data: jobs = [] } = useQuery({
     queryKey: ["patches-jobs", tenantId],
-    queryFn: () => api.get("/patches/jobs").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/jobs"),
     enabled: tab === "jobs",
     refetchInterval: 5000,
   });
 
   const approveMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/${id}/approve`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/${id}/approve`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const rejectMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/${id}/reject`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/${id}/reject`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const bulkApproveMut = useMutation({
-    mutationFn: () => api.post("/patches/bulk-approve", { patch_ids: selected }),
+    mutationFn: () => api.post("/api/v1/patches/bulk-approve", { patch_ids: selected }),
     onSuccess: () => { setSelected([]); qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const cancelJobMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/jobs/${id}/cancel`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/jobs/${id}/cancel`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches-jobs", tenantId] }); },
   });
 

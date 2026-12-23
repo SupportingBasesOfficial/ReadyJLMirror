@@ -137,18 +137,18 @@ function StepEditorModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const addMut = useMutation({
-    mutationFn: (data: typeof form) => api.post(`/workflows/${workflowId}/steps`, data).then(r => r.data),
+    mutationFn: (data: typeof form) => api.post(`/api/v1/workflows/${workflowId}/steps`, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["workflow", workflowId] }); setForm({ name: "", description: "", step_type: "manual", approval_required: false }); },
   });
 
   const updateMut = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<typeof form> }) =>
-      api.put(`/workflows/${workflowId}/steps/${id}`, data).then(r => r.data),
+      api.put(`/api/v1/workflows/${workflowId}/steps/${id}`, data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["workflow", workflowId] }); setEditingId(null); },
   });
 
   const deleteMut = useMutation({
-    mutationFn: (id: string) => api.delete(`/workflows/${workflowId}/steps/${id}`),
+    mutationFn: (id: string) => api.delete(`/api/v1/workflows/${workflowId}/steps/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["workflow", workflowId] }); setConfirmDeleteId(null); },
   });
 
@@ -294,7 +294,7 @@ function RunDetailPanel({
   const qc = useQueryClient();
   const { data: run, isLoading } = useQuery<RunDetail>({
     queryKey: ["workflow-run", runId],
-    queryFn: () => api.get(`/workflows/runs/${runId}`).then(r => r.data),
+    queryFn: () => api.get(`/api/v1/workflows/runs/${runId}`),
     refetchInterval: 5000,
   });
   const [rejectId, setRejectId] = useState<string | null>(null);
@@ -303,21 +303,21 @@ function RunDetailPanel({
 
   const completeMut = useMutation({
     mutationFn: ({ stepRunId, output }: { stepRunId: string; output?: string }) =>
-      api.post(`/workflows/runs/${runId}/steps/${stepRunId}/complete`, { output }).then(r => r.data),
+      api.post(`/api/v1/workflows/runs/${runId}/steps/${stepRunId}/complete`, { output }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["workflow-run", runId] }),
   });
   const approveMut = useMutation({
     mutationFn: (stepRunId: string) =>
-      api.post(`/workflows/runs/${runId}/steps/${stepRunId}/approve`, {}).then(r => r.data),
+      api.post(`/api/v1/workflows/runs/${runId}/steps/${stepRunId}/approve`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["workflow-run", runId] }),
   });
   const rejectMut = useMutation({
     mutationFn: ({ stepRunId, reason }: { stepRunId: string; reason: string }) =>
-      api.post(`/workflows/runs/${runId}/steps/${stepRunId}/reject`, { reason }).then(r => r.data),
+      api.post(`/api/v1/workflows/runs/${runId}/steps/${stepRunId}/reject`, { reason }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["workflow-run", runId] }); setRejectId(null); setRejectReason(""); },
   });
   const cancelMut = useMutation({
-    mutationFn: () => api.post(`/workflows/runs/${runId}/cancel`, {}).then(r => r.data),
+    mutationFn: () => api.post(`/api/v1/workflows/runs/${runId}/cancel`, {}),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["workflow-run", runId] }),
   });
 
@@ -444,10 +444,10 @@ function CloneModal({ workflow, onClose }: { workflow: Workflow; onClose: () => 
   const [targetTenantId, setTargetTenantId] = useState("");
   const [newName, setNewName] = useState("");
   const cloneMut = useMutation({
-    mutationFn: () => api.post(`/workflows/${workflow.id}/clone`, {
+    mutationFn: () => api.post(`/api/v1/workflows/${workflow.id}/clone`, {
       target_tenant_id: targetTenantId,
       new_name: newName || undefined,
-    }).then(r => r.data),
+    }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["workflows"] }); onClose(); },
   });
 
@@ -521,25 +521,25 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
 
   const { data: workflows = [], isLoading } = useQuery<Workflow[]>({
     queryKey: ["workflows", tenantId],
-    queryFn: () => api.get("/workflows/").then(r => r.data),
+    queryFn: () => api.get("/api/v1/workflows/"),
   });
 
   const { data: stepEditorWf } = useQuery<WorkflowDetail>({
     queryKey: ["workflow", stepEditorId],
-    queryFn: () => api.get(`/workflows/${stepEditorId}`).then(r => r.data),
+    queryFn: () => api.get(`/api/v1/workflows/${stepEditorId}`),
     enabled: !!stepEditorId,
   });
 
   const { data: runs = [] } = useQuery<WorkflowRun[]>({
     queryKey: ["workflow-runs-all", tenantId],
-    queryFn: () => api.get("/workflows/runs").then(r => r.data),
+    queryFn: () => api.get("/api/v1/workflows/runs"),
     enabled: tab === "runs",
     refetchInterval: 10000,
   });
 
   const createMut = useMutation({
     mutationFn: (data: { name: string; description: string }) =>
-      api.post("/workflows/", data).then(r => r.data),
+      api.post("/api/v1/workflows/", data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workflows", tenantId] });
       setShowNew(false); setNewName(""); setNewDesc("");
@@ -548,7 +548,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
 
   const startRunMut = useMutation({
     mutationFn: (workflowId: string) =>
-      api.post(`/workflows/${workflowId}/runs`, {}).then(r => r.data),
+      api.post(`/api/v1/workflows/${workflowId}/runs`, {}),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["workflow-runs-all", tenantId] });
       setViewingRunId(data.id);
@@ -557,7 +557,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
   });
 
   const archiveMut = useMutation({
-    mutationFn: (id: string) => api.delete(`/workflows/${id}`),
+    mutationFn: (id: string) => api.delete(`/api/v1/workflows/${id}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["workflows", tenantId] });
       setConfirmArchiveId(null);

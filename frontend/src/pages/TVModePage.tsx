@@ -4,7 +4,7 @@
  * Access via /auth/tv?token=<TV_TOKEN> which sets the session and
  * redirects here.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useSession } from "@/hooks/useSession";
@@ -131,12 +131,10 @@ export function TVModePage() {
   const [connected, setConnected] = useState(false);
   const [reconnectKey, setReconnectKey] = useState(0);
   const [template, setTemplate] = useState<WidgetConfig | null>(null);
-  const esRef = useRef<EventSource | null>(null);
 
   const tenantId = session?.tenant_id;
 
   const handleReconnect = useCallback(() => {
-    esRef.current?.close();
     setConnected(false);
     setReconnectKey(k => k + 1);
   }, []);
@@ -158,36 +156,17 @@ export function TVModePage() {
       .catch(() => setTemplate(loadTemplate(tenantId)));
   }, [tenantId]);
 
-  // SSE + REST bootstrap — re-runs on manual reconnect
+  // Poll for alerts/sources every 15s — replaces SSE which cannot carry mTLS client certs
   useEffect(() => {
-    void api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=100")
-      .then(setAlerts).catch(() => null);
-    void api.get<RawSource[]>("/api/v1/monitoring/sources")
-      .then(setSources).catch(() => null);
-
-    let cancelled = false;
-    function connect() {
-      if (cancelled) return;
-      const es = new EventSource("/api/v1/noc/stream");
-      esRef.current = es;
-      es.onopen = () => { if (!cancelled) setConnected(true); };
-      es.onmessage = (ev) => {
-        if (cancelled) return;
-        try {
-          const snap = JSON.parse(ev.data);
-          setAlerts(snap.alerts ?? []);
-          setSources(snap.sources ?? []);
-        } catch { /* */ }
-      };
-      es.onerror = () => {
-        if (cancelled) return;
-        es.close();
-        setConnected(false);
-        setTimeout(connect, 10_000);
-      };
-    }
-    connect();
-    return () => { cancelled = true; esRef.current?.close(); };
+    const poll = () => {
+      void api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=100")
+        .then(d => { setAlerts(d); setConnected(true); }).catch(() => setConnected(false));
+      void api.get<RawSource[]>("/api/v1/monitoring/sources")
+        .then(setSources).catch(() => null);
+    };
+    poll();
+    const timer = setInterval(poll, 15_000);
+    return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reconnectKey]);
 

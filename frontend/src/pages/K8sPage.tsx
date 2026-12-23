@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
   Container, Plus, RefreshCw, ChevronDown, ChevronRight,
@@ -191,29 +192,20 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
       if (activeKind === "SyncLogs") return [];
       const params = new URLSearchParams({ kind: activeKind });
       if (search) params.set("search", search);
-      const r = await fetch(`/api/v1/k8s/clusters/${cluster.cluster_id}/resources?${params}`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
+      return api.get<K8sResource[]>(`/api/v1/k8s/clusters/${cluster.cluster_id}/resources?${params}`);
     },
     enabled: activeKind !== "SyncLogs",
   });
 
   const { data: syncLogs = [] } = useQuery<SyncLog[]>({
     queryKey: ["k8s-sync-logs", cluster.cluster_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/k8s/clusters/${cluster.cluster_id}/sync-logs`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<SyncLog[]>(`/api/v1/k8s/clusters/${cluster.cluster_id}/sync-logs`),
     enabled: activeKind === "SyncLogs",
     refetchInterval: activeKind === "SyncLogs" ? 10000 : false,
   });
 
   const sync = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/v1/k8s/clusters/${cluster.cluster_id}/sync`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: () => api.post(`/api/v1/k8s/clusters/${cluster.cluster_id}/sync`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["k8s-clusters", tenantId] });
       qc.invalidateQueries({ queryKey: ["k8s-sync-logs", cluster.cluster_id] });
@@ -300,13 +292,11 @@ function ClusterModal({
         kubeconfig_ref: form.kubeconfig_ref || null,
         credential_ref: form.credential_ref || null,
       };
-      const url = cluster ? `/api/v1/k8s/clusters/${cluster.cluster_id}` : "/api/v1/k8s/clusters";
-      const r = await fetch(url, {
-        method: cluster ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!r.ok) throw new Error(await r.text());
+      if (cluster) {
+        await api.put(`/api/v1/k8s/clusters/${cluster.cluster_id}`, payload);
+      } else {
+        await api.post("/api/v1/k8s/clusters", payload);
+      }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["k8s-clusters", tenantId] }); onClose(); },
   });
@@ -375,18 +365,12 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
 
   const { data: clusters = [], isLoading } = useQuery<Cluster[]>({
     queryKey: ["k8s-clusters", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/k8s/clusters");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Cluster[]>("/api/v1/k8s/clusters"),
     refetchInterval: 20000,
   });
 
   const deleteCluster = useMutation({
-    mutationFn: async (id: string) => {
-      await fetch(`/api/v1/k8s/clusters/${id}`, { method: "DELETE" });
-    },
+    mutationFn: (id: string) => api.delete(`/api/v1/k8s/clusters/${id}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["k8s-clusters", tenantId] }); },
   });
 

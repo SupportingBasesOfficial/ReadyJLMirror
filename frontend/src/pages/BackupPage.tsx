@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
   HardDrive, Plus, Play, Trash2, ChevronDown, ChevronRight,
@@ -101,17 +102,11 @@ function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) 
   const fmt = useFmt();
   const { data: snaps = [], isLoading } = useQuery<Snapshot[]>({
     queryKey: ["backup-snapshots", tenantId, jobId],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/backup/jobs/${jobId}/snapshots`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Snapshot[]>(`/api/v1/backup/jobs/${jobId}/snapshots`),
   });
   const qc = useQueryClient();
   const del = useMutation({
-    mutationFn: async (sid: string) => {
-      await fetch(`/api/v1/backup/snapshots/${sid}`, { method: "DELETE" });
-    },
+    mutationFn: (sid: string) => api.delete(`/api/v1/backup/snapshots/${sid}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["backup-snapshots", tenantId, jobId] }); qc.invalidateQueries({ queryKey: ["backup-jobs", tenantId] }); },
   });
 
@@ -198,14 +193,11 @@ function JobModal({
         pre_commands: form.pre_commands.split("\n").map((s) => s.trim()).filter(Boolean),
         post_commands: form.post_commands.split("\n").map((s) => s.trim()).filter(Boolean),
       };
-      const url = job ? `/api/v1/backup/jobs/${job.job_id}` : "/api/v1/backup/jobs";
-      const method = job ? "PUT" : "POST";
-      const r = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!r.ok) throw new Error(await r.text());
+      if (job) {
+        await api.put(`/api/v1/backup/jobs/${job.job_id}`, payload);
+      } else {
+        await api.post("/api/v1/backup/jobs", payload);
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["backup-jobs", tenantId] });
@@ -312,36 +304,23 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
 
   const { data: jobs = [], isLoading } = useQuery<BackupJob[]>({
     queryKey: ["backup-jobs", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/backup/jobs");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<BackupJob[]>("/api/v1/backup/jobs"),
     refetchInterval: 15000,
   });
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["backup-stats", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/backup/stats");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Stats>("/api/v1/backup/stats"),
     refetchInterval: 15000,
   });
 
   const trigger = useMutation({
-    mutationFn: async (jobId: string) => {
-      const r = await fetch(`/api/v1/backup/jobs/${jobId}/trigger`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: (jobId: string) => api.post(`/api/v1/backup/jobs/${jobId}/trigger`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["backup-jobs", tenantId] }); },
   });
 
   const deleteJob = useMutation({
-    mutationFn: async (jobId: string) => {
-      await fetch(`/api/v1/backup/jobs/${jobId}`, { method: "DELETE" });
-    },
+    mutationFn: (jobId: string) => api.delete(`/api/v1/backup/jobs/${jobId}`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["backup-jobs", tenantId] }); },
   });
 

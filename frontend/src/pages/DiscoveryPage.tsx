@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
   Radar, Plus, Play, RefreshCw, CheckCircle, XCircle,
@@ -143,9 +144,11 @@ function SessionModal({ session, onClose, tenantId }: { session?: DiscoverySessi
         probe_ports: form.probe_ports ? form.probe_ports.split(",").map(s => parseInt(s.trim())).filter(n => !isNaN(n)) : [],
         enabled: form.enabled,
       };
-      const url = session ? `/api/v1/discovery/sessions/${session.session_id}` : "/api/v1/discovery/sessions";
-      const r = await fetch(url, { method: session ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (!r.ok) throw new Error(await r.text());
+      if (session) {
+        await api.put(`/api/v1/discovery/sessions/${session.session_id}`, payload);
+      } else {
+        await api.post("/api/v1/discovery/sessions", payload);
+      }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["disc-sessions", tenantId] }); onClose(); },
   });
@@ -247,9 +250,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
       const params = new URLSearchParams({ limit: "200" });
       if (search) params.set("search", search);
       if (snmpOnly) params.set("snmp_only", "true");
-      const r = await fetch(`/api/v1/discovery/sessions/${session.session_id}/results?${params}`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
+      return api.get<DiscoveryResult[]>(`/api/v1/discovery/sessions/${session.session_id}/results?${params}`);
     },
     enabled: panel === "results",
     refetchInterval: session.status === "running" ? 5000 : false,
@@ -257,20 +258,13 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
 
   const { data: logs = [] } = useQuery<ScanLog[]>({
     queryKey: ["disc-logs", session.session_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/discovery/sessions/${session.session_id}/scan-logs`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<ScanLog[]>(`/api/v1/discovery/sessions/${session.session_id}/scan-logs`),
     enabled: panel === "logs",
     refetchInterval: session.status === "running" ? 5000 : false,
   });
 
   const triggerScan = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/v1/discovery/sessions/${session.session_id}/scan`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: () => api.post(`/api/v1/discovery/sessions/${session.session_id}/scan`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["disc-sessions", tenantId] });
       qc.invalidateQueries({ queryKey: ["disc-logs", session.session_id] });
@@ -279,10 +273,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
   });
 
   const markImport = useMutation({
-    mutationFn: async (result_id: string) => {
-      const r = await fetch(`/api/v1/discovery/sessions/${session.session_id}/results/${result_id}/import`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: (result_id: string) => api.post(`/api/v1/discovery/sessions/${session.session_id}/results/${result_id}/import`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["disc-results", session.session_id] }),
   });
 
@@ -407,26 +398,18 @@ export function DiscoveryPage({ tenantId }: { tenantId: string }) {
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["disc-stats", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/discovery/stats");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Stats>("/api/v1/discovery/stats"),
     refetchInterval: 15000,
   });
 
   const { data: sessions = [], isLoading } = useQuery<DiscoverySession[]>({
     queryKey: ["disc-sessions", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/discovery/sessions");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<DiscoverySession[]>("/api/v1/discovery/sessions"),
     refetchInterval: 10000,
   });
 
   const deleteSession = useMutation({
-    mutationFn: async (id: string) => { await fetch(`/api/v1/discovery/sessions/${id}`, { method: "DELETE" }); },
+    mutationFn: (id: string) => api.delete(`/api/v1/discovery/sessions/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["disc-sessions", tenantId] }),
   });
 

@@ -164,9 +164,6 @@ export function NOCDashboard({ tenantId }: Props) {
   const [connected, setConnected] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const esRef = useRef<EventSource | null>(null);
-  const retryRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const retryDelayRef = useRef(5000);
   const [cfg, setCfg] = useState<WidgetConfig>(() => loadConfigWithSource(tenantId)[0]);
   const [configSource, setConfigSource] = useState<"user" | "template" | "default">(() => loadConfigWithSource(tenantId)[1]);
   const [templateSaved, setTemplateSaved] = useState(false);
@@ -262,62 +259,20 @@ export function NOCDashboard({ tenantId }: Props) {
     (r) => !["complete", "cancelled"].includes(r.state)
   );
 
-  // SSE + bootstrap
+  // Poll for alerts/sources every 15s — replaces SSE which cannot carry mTLS client certs
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([
-      api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=50"),
-      api.get<RawSource[]>("/api/v1/monitoring/sources"),
-    ]).then(([alertData, sourceData]) => {
-      if (cancelled) return;
-      setAlerts(alertData);
-      setSources(sourceData);
-      setLoading(false);
-    }).catch(() => { if (!cancelled) setLoading(false); });
-
-    function connect() {
-      if (cancelled) return;
-      const es = new EventSource(`/api/v1/noc/stream`);
-      esRef.current = es;
-      es.onopen = () => {
-        if (cancelled) { es.close(); return; }
-        setConnected(true);
-        setError(false);
-        retryDelayRef.current = 5000;
-      };
-      es.onmessage = (ev) => {
-        if (cancelled) return;
-        try {
-          const snap = JSON.parse(ev.data) as { alerts: RawAlert[]; sources: RawSource[] };
-          setAlerts(snap.alerts);
-          setSources(snap.sources);
-          setLoading(false);
-          setError(false);
-        } catch { /* */ }
-      };
-      es.onerror = () => {
-        if (cancelled) return;
-        es.close();
-        esRef.current = null;
-        setConnected(false);
-        void api.get<RawAlert[]>(`/api/v1/alerting/alerts?lifecycle_state=active&limit=50`)
-          .then((data) => { if (!cancelled) { setAlerts(data); setLoading(false); } })
-          .catch(() => { if (!cancelled) setError(true); });
-        void api.get<RawSource[]>(`/api/v1/monitoring/sources`)
-          .then((data) => { if (!cancelled) setSources(data); })
-          .catch(() => null);
-        const delay = retryDelayRef.current * (0.8 + Math.random() * 0.4);
-        retryDelayRef.current = Math.min(retryDelayRef.current * 2, 60_000);
-        retryRef.current = setTimeout(connect, delay);
-      };
-    }
-    connect();
-    return () => {
-      cancelled = true;
-      esRef.current?.close();
-      esRef.current = null;
-      if (retryRef.current) clearTimeout(retryRef.current);
+    const poll = () => {
+      void api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=50")
+        .then((data) => { if (!cancelled) { setAlerts(data); setConnected(true); setError(false); setLoading(false); } })
+        .catch(() => { if (!cancelled) { setConnected(false); setError(true); setLoading(false); } });
+      void api.get<RawSource[]>("/api/v1/monitoring/sources")
+        .then((data) => { if (!cancelled) setSources(data); })
+        .catch(() => null);
     };
+    poll();
+    const timer = setInterval(poll, 15_000);
+    return () => { cancelled = true; clearInterval(timer); };
   }, [tenantId]);
 
   const criticalCount = alerts.filter((a) => a.source_evidence_summary?.severity_class === "critical").length;

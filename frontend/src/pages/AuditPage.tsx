@@ -176,12 +176,9 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
       if (dateFrom) exportParams.set("occurred_after", `${dateFrom}T00:00:00Z`);
       if (dateTo) exportParams.set("occurred_before", `${dateTo}T23:59:59Z`);
 
-      const response = await fetch(
-        `/api/v1/observability/audit-events/export?${exportParams}`,
-        { credentials: "include" }
+      const blob = await api.blob(
+        `/api/v1/observability/audit-events/export?${exportParams}`
       );
-      if (!response.ok) throw new Error("Export failed");
-      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

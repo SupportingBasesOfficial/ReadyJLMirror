@@ -62,7 +62,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
 
   const rulesQ = useQuery<Rule[]>({
     queryKey: ["sec-rules", tenantId],
-    queryFn: () => api.get("/api/v1/security-audit/rules").then(r => r.data),
+    queryFn: () => api.get("/api/v1/security-audit/rules"),
   });
 
   const findingsQ = useQuery<Finding[]>({
@@ -70,7 +70,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
     queryFn: () =>
       api.get("/api/v1/security-audit/findings", {
         params: { status_filter: statusFilter || undefined, limit: 200 },
-      }).then(r => r.data),
+      }),
   });
 
   // ── Mutations ─────────────────────────────────────────────────────────────

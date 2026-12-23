@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
   GitMerge, Plus, CheckCircle, XCircle, Clock, AlertTriangle,
@@ -126,9 +127,11 @@ function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null;
         group_wait_seconds: Number(form.group_wait_seconds),
         auto_resolve_seconds: form.auto_resolve_seconds ? Number(form.auto_resolve_seconds) : null,
       };
-      const url = rule ? `/api/v1/correlation/rules/${rule.rule_id}` : "/api/v1/correlation/rules";
-      const r = await fetch(url, { method: rule ? "PUT" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      if (!r.ok) throw new Error(await r.text());
+      if (rule) {
+        await api.put(`/api/v1/correlation/rules/${rule.rule_id}`, payload);
+      } else {
+        await api.post("/api/v1/correlation/rules", payload);
+      }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["corr-rules", tenantId] }); onClose(); },
   });
@@ -186,26 +189,16 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
   const qc = useQueryClient();
   const { data } = useQuery<AlertGroup>({
     queryKey: ["corr-group-detail", group.group_id],
-    queryFn: async () => {
-      const r = await fetch(`/api/v1/correlation/alert-groups/${group.group_id}`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<AlertGroup>(`/api/v1/correlation/alert-groups/${group.group_id}`),
   });
 
   const ack = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/v1/correlation/alert-groups/${group.group_id}/acknowledge`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: () => api.post(`/api/v1/correlation/alert-groups/${group.group_id}/acknowledge`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["corr-groups", tenantId] }); onClose(); },
   });
 
   const resolve = useMutation({
-    mutationFn: async () => {
-      const r = await fetch(`/api/v1/correlation/alert-groups/${group.group_id}/resolve`, { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-    },
+    mutationFn: () => api.post(`/api/v1/correlation/alert-groups/${group.group_id}/resolve`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["corr-groups", tenantId] }); onClose(); },
   });
 
@@ -309,15 +302,10 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
   const [ruleModal, setRuleModal] = useState<{ open: boolean; rule?: CorrelationRule | null }>({ open: false });
   const [selectedGroup, setSelectedGroup] = useState<AlertGroup | null>(null);
   const [liveUpdates, setLiveUpdates] = useState(0);
-  const eventSourceRef = useRef<EventSource | null>(null);
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["corr-stats", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/correlation/stats");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<Stats>("/api/v1/correlation/stats"),
     refetchInterval: 15000,
   });
 
@@ -325,43 +313,28 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
     queryKey: ["corr-groups", tenantId, statusFilter],
     queryFn: async () => {
       const params = new URLSearchParams({ status_filter: statusFilter, limit: "100" });
-      const r = await fetch(`/api/v1/correlation/alert-groups?${params}`);
-      if (!r.ok) throw new Error("failed");
-      return r.json();
+      return api.get<AlertGroup[]>(`/api/v1/correlation/alert-groups?${params}`);
     },
+    refetchInterval: 15000,
   });
 
   const { data: rules = [] } = useQuery<CorrelationRule[]>({
     queryKey: ["corr-rules", tenantId],
-    queryFn: async () => {
-      const r = await fetch("/api/v1/correlation/rules");
-      if (!r.ok) throw new Error("failed");
-      return r.json();
-    },
+    queryFn: () => api.get<CorrelationRule[]>("/api/v1/correlation/rules"),
   });
 
-  // SSE stream for live group updates
+  // Poll for live group updates every 15s (replaces SSE which cannot carry mTLS client certs)
   useEffect(() => {
-    const es = new EventSource("/api/v1/correlation/stream");
-    eventSourceRef.current = es;
-    es.onmessage = (e) => {
-      if (e.data.startsWith(":")) return;
-      try {
-        const ev = JSON.parse(e.data);
-        if (ev.type === "update" || ev.type === "resolved") {
-          setLiveUpdates(n => n + 1);
-          qc.invalidateQueries({ queryKey: ["corr-groups", tenantId] });
-          qc.invalidateQueries({ queryKey: ["corr-stats", tenantId] });
-        }
-      } catch { /* ignore */ }
-    };
-    return () => es.close();
+    const timer = setInterval(() => {
+      setLiveUpdates(n => n + 1);
+      qc.invalidateQueries({ queryKey: ["corr-groups", tenantId] });
+      qc.invalidateQueries({ queryKey: ["corr-stats", tenantId] });
+    }, 15_000);
+    return () => clearInterval(timer);
   }, [tenantId, qc]);
 
   const deleteRule = useMutation({
-    mutationFn: async (id: string) => {
-      await fetch(`/api/v1/correlation/rules/${id}`, { method: "DELETE" });
-    },
+    mutationFn: (id: string) => api.delete(`/api/v1/correlation/rules/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["corr-rules", tenantId] }),
   });
 

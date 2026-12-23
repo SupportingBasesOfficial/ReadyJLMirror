@@ -1,5 +1,6 @@
 import { useState, useRef, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/api/client";
 import { useTranslation } from "react-i18next";
 import { useFmt } from "@/hooks/usePreferences";
 import {
@@ -35,7 +36,7 @@ function TableTree({ onInsert }: { onInsert: (text: string) => void }) {
 
   const { data: tables = [], isLoading } = useQuery<TableInfo[]>({
     queryKey: ["sql-tables"],
-    queryFn: () => fetch(`${API}/tables`).then(r => r.json()),
+    queryFn: () => api.get<TableInfo[]>(`${API}/tables`),
     staleTime: 60_000,
   });
 
@@ -44,7 +45,7 @@ function TableTree({ onInsert }: { onInsert: (text: string) => void }) {
     setExpanded(e => ({ ...e, [name]: next }));
     if (next && !cols[name]) {
       setLoadingCols(name);
-      const data = await fetch(`${API}/tables/g1/${name}/columns`).then(r => r.json());
+      const data = await api.get<ColumnInfo[]>(`${API}/tables/g1/${name}/columns`);
       setCols(c => ({ ...c, [name]: data }));
       setLoadingCols(null);
     }
@@ -150,7 +151,7 @@ function HistoryPanel({ onSelect, onDelete }: {
   const fmt = useFmt();
   const { data: history = [] } = useQuery<HistoryItem[]>({
     queryKey: ["sql-history"],
-    queryFn: () => fetch(`${API}/history?limit=100`).then(r => r.json()),
+    queryFn: () => api.get<HistoryItem[]>(`${API}/history?limit=100`),
     refetchInterval: 15_000,
   });
 
@@ -209,12 +210,7 @@ export function SqlConsolePage({ tenantId }: Props) {
   }, []);
 
   const execute = useMutation({
-    mutationFn: (query: string) =>
-      fetch(`${API}/execute`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
-      }).then(r => r.json()),
+    mutationFn: (query: string) => api.post<QueryResult>(`${API}/execute`, { query }),
     onSuccess: (data) => {
       setResult(data);
       qc.invalidateQueries({ queryKey: ["sql-history"] });
@@ -222,7 +218,7 @@ export function SqlConsolePage({ tenantId }: Props) {
   });
 
   const deleteHistory = useMutation({
-    mutationFn: (id: string) => fetch(`${API}/history/${id}`, { method: "DELETE" }),
+    mutationFn: (id: string) => api.delete(`${API}/history/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sql-history"] }),
   });
 
