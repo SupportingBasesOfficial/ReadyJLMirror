@@ -80,9 +80,9 @@ def _execute_ssh_command(config: dict, ctx: dict,
     command = _render(command_template, ctx)
     timeout = int(config.get("timeout_secs", 30))
 
-    # Fetch credential from DB
+    # Fetch credential from DB — include ssh_key_ref for OpenBao resolution (T1-1).
     cur = conn.execute(
-        "SELECT username, key_pem, known_hosts, key_pem_encrypted "
+        "SELECT username, key_pem, known_hosts, key_pem_encrypted, ssh_key_ref "
         "FROM g1.automation_credential "
         "WHERE credential_id=%s AND tenant_id=%s",
         (credential_id, ctx["tenant_id"]),
@@ -91,11 +91,23 @@ def _execute_ssh_command(config: dict, ctx: dict,
     if cred_row is None:
         return "failed", f"credential not found: {credential_id}"
 
-    username, key_pem_stored, known_hosts_text, key_pem_enc = cred_row
-    try:
-        key_pem = decrypt_key(key_pem_stored, bool(key_pem_enc))
-    except ValueError as exc:
-        return "failed", f"SSH key decryption error: {exc}"
+    username, key_pem_stored, known_hosts_text, key_pem_enc, ssh_key_ref = cred_row
+
+    if ssh_key_ref:
+        # T1-1: SSH key is stored in OpenBao; resolve it live.
+        # The PEM value never touches the DB in this path.
+        try:
+            from providers.credentials import BaoCredentialResolver, CredentialResolutionError  # noqa: PLC0415
+            bao = BaoCredentialResolver()
+            key_pem = bao.resolve_ssh_key(ssh_key_ref)
+        except Exception as exc:
+            return "failed", f"SSH key resolution error (OpenBao): {exc}"
+    else:
+        # Legacy path: Fernet-encrypted key_pem in DB.
+        try:
+            key_pem = decrypt_key(key_pem_stored, bool(key_pem_enc))
+        except ValueError as exc:
+            return "failed", f"SSH key decryption error: {exc}"
 
     # Load private key
     try:

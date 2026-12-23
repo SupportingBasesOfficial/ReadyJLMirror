@@ -303,6 +303,106 @@ class BaoCredentialResolver:
                 f"credential store unavailable (bao write: {exc})"
             ) from exc
 
+    # ------------------------------------------------------------------
+    # SSH private key store — one KV entry per credential (T1-1).
+    # Path: secret/data/jlmirror/ssh-credentials/{kv_key}
+    # Document: {"key_pem": "<PEM string>"}
+    # Unlike the shared Zabbix-token document, each SSH key lives at its
+    # own path so revocation, rotation, and resolution are independent.
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _ssh_kv_key(credential_id: str) -> str:
+        """Sanitise credential_id for use as a KV path component.
+
+        credential_id contains a colon (cred:uuid); replace with a dash
+        since KV paths must not contain colons.
+        """
+        return credential_id.replace(":", "-")
+
+    def store_ssh_key(self, credential_id: str, pem_key: str) -> str:
+        """Write an SSH private key to OpenBao; return the kv_key stored.
+
+        Returns the kv_key (not the full path) — the caller stores it in
+        g1.automation_credential.ssh_key_ref.
+        Raises CredentialResolutionError on failure.
+        """
+        if not self.available:
+            raise CredentialResolutionError(
+                "ssh key store unavailable (bao not configured)")
+        kv_key = self._ssh_kv_key(credential_id)
+        pem_key = pem_key.strip()
+        if not pem_key.startswith("-----BEGIN"):
+            raise CredentialResolutionError("ssh key is not a PEM-encoded private key")
+        import httpx
+        try:
+            resp = httpx.post(
+                f"{self._addr}/v1/secret/data/jlmirror/ssh-credentials/{kv_key}",
+                json={"data": {"key_pem": pem_key}},
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise CredentialResolutionError(
+                f"ssh key store unavailable (bao write: {exc})") from exc
+        except httpx.RequestError as exc:
+            raise CredentialResolutionError(
+                f"ssh key store unavailable (bao unreachable: {exc})") from exc
+        return kv_key
+
+    def resolve_ssh_key(self, kv_key: str) -> str:
+        """Fetch and return the PEM private key from OpenBao.
+
+        kv_key is the value stored in g1.automation_credential.ssh_key_ref.
+        Raises CredentialResolutionError if unavailable or absent.
+        The PEM value exists only in memory — never logged.
+        """
+        if not self.available:
+            raise CredentialResolutionError(
+                "ssh key resolver unavailable (bao not configured)")
+        import httpx
+        try:
+            resp = httpx.get(
+                f"{self._addr}/v1/secret/data/jlmirror/ssh-credentials/{kv_key}",
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            if resp.status_code == 404:
+                raise CredentialResolutionError(
+                    f"ssh key unavailable (bao: {kv_key} not found)")
+            resp.raise_for_status()
+            pem = resp.json()["data"]["data"].get("key_pem", "")
+        except CredentialResolutionError:
+            raise
+        except (httpx.HTTPStatusError, httpx.RequestError, KeyError, ValueError) as exc:
+            raise CredentialResolutionError(
+                f"ssh key unavailable (bao: {exc})") from exc
+        if not pem:
+            raise CredentialResolutionError(
+                f"ssh key unavailable (bao: empty key_pem for {kv_key})")
+        return pem
+
+    def delete_ssh_key(self, kv_key: str) -> None:
+        """Hard-delete an SSH key from OpenBao.
+
+        Silently succeeds if the key is already absent. Used when a
+        credential row is deleted from g1.automation_credential.
+        """
+        if not self.available:
+            return
+        import httpx
+        try:
+            resp = httpx.delete(
+                f"{self._addr}/v1/secret/metadata/jlmirror/ssh-credentials/{kv_key}",
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            if resp.status_code not in (200, 204, 404):
+                resp.raise_for_status()
+        except httpx.RequestError:
+            pass  # best-effort; a leaked key is not a correctness risk
+
 
 class EnvCredentialResolver:
     """Environment-variable credential resolver (development)."""

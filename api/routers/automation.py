@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
@@ -567,28 +571,60 @@ async def create_credential(request: Request, body: CreateCredential) -> dict:
     if not key_pem.startswith("-----BEGIN"):
         raise HTTPException(status_code=422, detail="key_pem must be a PEM-encoded private key")
 
-    stored_pem, was_encrypted = encrypt_key(key_pem)
-
     credential_id = f"cred:{uuid.uuid4()}"
+
+    # T1-1: prefer OpenBao as the key store; fall back to Fernet-encrypted DB.
+    # The PEM key never reaches the DB when OpenBao is available.
+    ssh_key_ref: str | None = None
+    stored_pem: str = ""
+    was_encrypted: bool = False
+
+    from providers.credentials import BaoCredentialResolver, CredentialResolutionError
+    bao = BaoCredentialResolver()
+    if bao.available:
+        try:
+            kv_key = await asyncio.to_thread(bao.store_ssh_key, credential_id, key_pem)
+            ssh_key_ref = kv_key
+        except CredentialResolutionError as exc:
+            logger.warning(
+                "credential %s: OpenBao unavailable, falling back to Fernet: %s",
+                credential_id, exc,
+            )
+
+    if ssh_key_ref is None:
+        # OpenBao not available or failed — Fernet application-layer encryption.
+        stored_pem, was_encrypted = encrypt_key(key_pem)
+
     async with db_tenant_connection(tenant_id) as conn:
         try:
             await conn.execute(
                 """
                 INSERT INTO g1.automation_credential
                     (credential_id, tenant_id, label, username, key_pem,
-                     known_hosts, key_pem_encrypted)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                     known_hosts, key_pem_encrypted, ssh_key_ref)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (credential_id, tenant_id, label, username, stored_pem,
-                 body.known_hosts, was_encrypted),
+                 body.known_hosts, was_encrypted, ssh_key_ref),
             )
             await conn.commit()
         except Exception as exc:
+            # Roll back OpenBao write if DB insert fails to avoid orphaned secrets.
+            if ssh_key_ref and bao.available:
+                try:
+                    await asyncio.to_thread(bao.delete_ssh_key, ssh_key_ref)
+                except Exception:
+                    logger.warning(
+                        "credential %s: DB insert failed and OpenBao cleanup also "
+                        "failed — orphaned key at %s", credential_id, ssh_key_ref)
             if "unique" in str(exc).lower():
                 raise HTTPException(status_code=409,
                                     detail=f"credential with label '{label}' already exists")
             raise
-    return {"credential_id": credential_id, "label": label, "username": username}
+    return {
+        "credential_id": credential_id, "label": label, "username": username,
+        "key_stored_in": "openbao" if ssh_key_ref else "db",
+    }
 
 
 @router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -596,15 +632,32 @@ async def delete_credential(request: Request, credential_id: str) -> Response:
     tenant_id = await _require_operator(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
-            "SELECT credential_id FROM g1.automation_credential "
+            "SELECT credential_id, ssh_key_ref FROM g1.automation_credential "
             "WHERE tenant_id=%s AND credential_id=%s",
             (tenant_id, credential_id),
         )
-        if await row.fetchone() is None:
+        existing = await row.fetchone()
+        if existing is None:
             raise HTTPException(status_code=404, detail="credential not found")
+        _, ssh_key_ref = existing
         await conn.execute(
             "DELETE FROM g1.automation_credential WHERE credential_id=%s",
             (credential_id,),
         )
         await conn.commit()
+
+    # T1-1: delete the key from OpenBao after the DB row is gone.
+    # Best-effort: a leaked OpenBao secret is not a correctness risk.
+    if ssh_key_ref:
+        from providers.credentials import BaoCredentialResolver
+        bao = BaoCredentialResolver()
+        if bao.available:
+            try:
+                await asyncio.to_thread(bao.delete_ssh_key, ssh_key_ref)
+            except Exception as exc:
+                logger.warning(
+                    "delete_credential %s: OpenBao cleanup failed (key=%s): %s",
+                    credential_id, ssh_key_ref, exc,
+                )
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
