@@ -209,6 +209,58 @@ def main() -> None:
                 results.append(_check("RLS enforced: no GUC → 0 rows",
                                       False, str(rls_exc)))
 
+            # T3-3: Schema-level RLS invariant check.
+            # Every table in application schemas must have BOTH
+            # relrowsecurity (RLS enabled) AND relforcerowsecurity (RLS
+            # forced even for table owner) set to true.
+            # Exempt schemas:
+            #   g1       — deliberately RLS-free (tenant-scoped connection)
+            #   public   — migration tracking, extensions
+            #   pg_*     — system catalogs
+            #   information_schema — system catalog
+            #   _timescaledb_* — TimescaleDB internals
+            try:
+                cur = conn.execute(
+                    """
+                    SELECT t.schemaname, t.tablename,
+                           c.relrowsecurity, c.relforcerowsecurity
+                      FROM pg_tables t
+                      JOIN pg_class c
+                        ON c.relname = t.tablename
+                       AND c.relnamespace = (
+                             SELECT oid FROM pg_namespace
+                              WHERE nspname = t.schemaname)
+                     WHERE t.schemaname NOT IN (
+                               'g1', 'public', 'information_schema',
+                               'pg_catalog', 'pg_toast')
+                       AND t.schemaname NOT LIKE '_timescaledb%'
+                       AND t.schemaname NOT LIKE 'pg_%'
+                       AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity)
+                     ORDER BY t.schemaname, t.tablename
+                    """
+                )
+                violators = cur.fetchall()
+                if violators:
+                    for schema, table, rls_on, rls_forced in violators:
+                        flag = []
+                        if not rls_on:
+                            flag.append("RLS_DISABLED")
+                        if not rls_forced:
+                            flag.append("FORCE_MISSING")
+                        results.append(_check(
+                            f"RLS invariant: {schema}.{table}",
+                            False,
+                            ", ".join(flag),
+                        ))
+                else:
+                    results.append(_check(
+                        "RLS schema invariants: all application tables",
+                        True,
+                        "relrowsecurity + relforcerowsecurity on all non-g1 tables",
+                    ))
+            except Exception as rls_inv_exc:
+                _warn(f"RLS invariant check failed: {rls_inv_exc}")
+
     except ImportError:
         results.append(_check("DB reachable", False,
                               "psycopg not installed"))
