@@ -104,8 +104,32 @@ def main() -> None:
         "set TLS_CERT_FILE+TLS_KEY_FILE or PUBLIC_DOMAIN for Caddy",
     ))
 
-    api_mtls = os.environ.get("API_MTLS", "").lower() in ("1", "true", "yes")
-    results.append(_check("API mTLS enabled", api_mtls, "API_MTLS=1"))
+    # T1-3: mTLS is now required in production — certs, not a flag.
+    api_cert = os.environ.get("API_TLS_CERT_FILE", "")
+    api_key = os.environ.get("API_TLS_KEY_FILE", "")
+    api_ca = os.environ.get("API_CA_FILE", "")
+    results.append(_check(
+        "API mTLS certs set (API_TLS_CERT_FILE, API_TLS_KEY_FILE, API_CA_FILE)",
+        bool(api_cert and api_key and api_ca),
+        "mTLS required at runtime — missing certs abort API startup",
+    ))
+
+    bff_cert = os.environ.get("BFF_CLIENT_CERT_FILE", "")
+    bff_key_file = os.environ.get("BFF_CLIENT_KEY_FILE", "")
+    results.append(_check(
+        "BFF client cert set (BFF_CLIENT_CERT_FILE, BFF_CLIENT_KEY_FILE)",
+        bool(bff_cert and bff_key_file),
+        "BFF must present a client cert to reach the API",
+    ))
+
+    amgr_cn = os.environ.get("ALERTMANAGER_CERT_CN", "")
+    if not amgr_cn:
+        _warn(
+            "ALERTMANAGER_CERT_CN not set — Alertmanager CN validation disabled "
+            "(global mTLS still enforces cert validity on /ingest)"
+        )
+    else:
+        print(f"  [INFO] ALERTMANAGER_CERT_CN={amgr_cn!r} — CN validation active")
 
     db_user = os.environ.get("DB_USER", "")
     results.append(_check("DB_USER is not owner",

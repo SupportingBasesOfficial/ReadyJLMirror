@@ -113,6 +113,43 @@ _CONTEXT_MAX_SKEW_SECONDS = 60
 
 _EXT_RATE_LIMIT_RPM = 120  # per IP per minute
 
+# ---------------------------------------------------------------------------
+# T1-4: Alertmanager ingest — optional CN verification for client certs.
+# When ALERTMANAGER_CERT_CN is set (e.g. "alertmanager") and mTLS is active,
+# requests to /ingest paths must present a client cert with that CN.
+# The SSL layer (T1-3) already enforces cert validity; this is defence-in-depth
+# — an extra check that the cert belongs to the expected Alertmanager service,
+# not just any cert issued by the same CA.
+#
+# Peer-cert extraction: uvicorn does not expose the peer cert in the ASGI scope
+# as a standard field. We reach it via the asyncio SSL transport stored on the
+# running protocol object. This is implementation-specific to uvicorn; if the
+# cert cannot be retrieved the check is skipped (fail-open) since the SSL layer
+# already verified the cert's CA chain.
+# ---------------------------------------------------------------------------
+
+_ALERTMANAGER_CERT_CN = os.environ.get("ALERTMANAGER_CERT_CN", "").strip()
+
+
+def _peer_cert_cn(scope: dict) -> str | None:
+    """Return the peer-cert CN from the asyncio SSL transport, or None."""
+    try:
+        transport: object = scope.get("_transport") or scope.get("transport")
+        if transport is None:
+            return None
+        ssl_obj = getattr(transport, "get_extra_info", lambda *_: None)("ssl_object")
+        if ssl_obj is None:
+            return None
+        cert = ssl_obj.getpeercert()
+        if not cert:
+            return None
+        for field, value in cert.get("subject", ()):
+            if field == "commonName":
+                return value
+        return None
+    except Exception:
+        return None
+
 
 async def _ext_rate_ok(ip: str) -> bool:
     window = int(time.time() // 60)
@@ -456,12 +493,33 @@ async def verify_context(request: Request, call_next):
 
     # G34 Alertmanager ingest — external callers (Alertmanager/Prometheus)
     # carry no session; authenticity is token-verified inside the endpoint.
+    # T1-4: When ALERTMANAGER_CERT_CN is configured, also verify the client
+    # cert CN to ensure the request comes from the expected Alertmanager service
+    # (defense-in-depth on top of the global mTLS enforced by T1-3).
     if (path.startswith("/api/v1/sources/alertmanager/")
             and path.endswith("/ingest")):
         client_ip = request.client.host if request.client else "unknown"
         if not await _ext_rate_ok(client_ip):
             return JSONResponse({"detail": "rate limit exceeded"},
                                 status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+        if _ALERTMANAGER_CERT_CN:
+            cn = _peer_cert_cn(request.scope)
+            if cn is None:
+                # Could not extract cert — log but allow; SSL layer already
+                # verified the cert chain (fail-open for CN check only).
+                logger.warning(
+                    "alertmanager ingest: ALERTMANAGER_CERT_CN=%r configured "
+                    "but peer cert CN could not be extracted from transport",
+                    _ALERTMANAGER_CERT_CN,
+                )
+            elif cn != _ALERTMANAGER_CERT_CN:
+                logger.warning(
+                    "alertmanager ingest: rejected — cert CN %r does not match "
+                    "expected %r",
+                    cn, _ALERTMANAGER_CERT_CN,
+                )
+                return JSONResponse({"detail": "client cert CN mismatch"},
+                                    status_code=status.HTTP_403_FORBIDDEN)
         return await call_next(request)
 
     # Portal invite redeem — public endpoint, unauthenticated by design.
@@ -823,27 +881,44 @@ async def health_readiness() -> JSONResponse:
 
 
 def _mtls_kwargs() -> dict:
-    """mTLS on the internal API boundary — opt-in via env.
+    """mTLS on the internal BFF→API boundary.
 
-    API_MTLS=1 + cert paths: the API requires and verifies a client
-    certificate against the CA — service identity, not just an
-    encrypted channel. No client cert -> TLS handshake fails.
+    Production: required automatically when cert paths are set. Startup
+    fails if any path is missing — mTLS is not optional in production.
+
+    Development: opt-in via API_MTLS=1 + cert paths (keeps local dev
+    working without certificates). API_MTLS=0 or unset → plain HTTP.
+
+    Callers that must present a client cert:
+      - BFF (BFF_CLIENT_CERT_FILE / BFF_CLIENT_KEY_FILE)
+      - Prometheus scraper (worker-cert.pem — see prometheus.yml)
+      - Alertmanager webhook (alertmanager-cert.pem — T1-4)
     """
-    if os.environ.get("API_MTLS", "").strip().lower() not in (
-            "1", "true", "yes"):
-        return {}
-    cert = os.environ.get("API_TLS_CERT_FILE")
-    key = os.environ.get("API_TLS_KEY_FILE")
-    ca = os.environ.get("API_CA_FILE")
-    if not (cert and key and ca):
-        raise RuntimeError(
-            "API_MTLS=1 requires API_TLS_CERT_FILE, API_TLS_KEY_FILE "
-            "and API_CA_FILE")
+    cert = os.environ.get("API_TLS_CERT_FILE", "").strip()
+    key = os.environ.get("API_TLS_KEY_FILE", "").strip()
+    ca = os.environ.get("API_CA_FILE", "").strip()
+
+    if settings.is_production:
+        if not (cert and key and ca):
+            raise RuntimeError(
+                "mTLS is required in production. "
+                "Set API_TLS_CERT_FILE, API_TLS_KEY_FILE, and API_CA_FILE."
+            )
+    else:
+        # Dev: opt-in only
+        if os.environ.get("API_MTLS", "").strip().lower() not in ("1", "true", "yes"):
+            return {}
+        if not (cert and key and ca):
+            raise RuntimeError(
+                "API_MTLS=1 requires API_TLS_CERT_FILE, API_TLS_KEY_FILE "
+                "and API_CA_FILE"
+            )
+
     return {
         "ssl_certfile": cert,
         "ssl_keyfile": key,
         "ssl_ca_certs": ca,
-        "ssl_cert_reqs": 2,  # ssl.CERT_REQUIRED
+        "ssl_cert_reqs": 2,  # ssl.CERT_REQUIRED — no client cert = handshake fails
     }
 
 
