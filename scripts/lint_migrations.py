@@ -121,6 +121,51 @@ def check_duplicate_prefixes(sql_dir: Path) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def check_cross_schema_guards(sql_dir: Path) -> tuple[list[str], list[str]]:
+    """Detecta migrations que usam IF EXISTS guard em schemas que rodam depois alfabeticamente.
+
+    Padrão de risco: alerting/009 faz IF EXISTS em information_schema.tables
+    WHERE table_schema = 'monitoring', mas 'monitoring' roda depois de 'alerting'
+    → a tabela não existe ainda e a coluna nunca é criada (bug silencioso).
+    """
+    errors: list[str] = []
+    warnings: list[str] = []
+
+    schema_ref_pattern = re.compile(r"table_schema\s*=\s*'(\w+)'", re.IGNORECASE)
+
+    # Namespace de execução: g1/ primeiro (especial), depois ordem alfabética dos demais.
+    # Risco: arquivo em namespace A faz guard em schema B onde B > A.
+    for filepath in sorted(sql_dir.rglob("*.sql")):
+        rel = filepath.relative_to(sql_dir).as_posix()
+        parts = rel.split("/")
+        if len(parts) < 2:
+            continue
+        file_namespace = parts[0]
+
+        content = filepath.read_text(encoding="utf-8")
+        if "information_schema.tables" not in content.lower():
+            continue
+
+        for m in schema_ref_pattern.finditer(content):
+            referenced_schema = m.group(1)
+            if referenced_schema == file_namespace:
+                continue
+            # g1 roda primeiro — referências a/de g1 são seguras
+            if file_namespace == "g1" or referenced_schema == "g1":
+                continue
+            # Se o schema referenciado vem depois alfabeticamente, pode não existir ainda
+            if referenced_schema > file_namespace:
+                warnings.append(
+                    f"{rel}: IF EXISTS guard referencia schema '{referenced_schema}' "
+                    f"que roda depois de '{file_namespace}' na ordem alfabética — "
+                    f"a tabela pode não existir quando esta migration rodar. "
+                    f"Use uma migration em '{referenced_schema}/' ou remova o guard e "
+                    f"adicione ADD COLUMN IF NOT EXISTS em '{referenced_schema}/'."
+                )
+
+    return errors, warnings
+
+
 def main() -> None:
     sql_dir = Path(__file__).resolve().parent.parent / "sql"
     if not sql_dir.exists():
@@ -133,6 +178,10 @@ def main() -> None:
     dup_errors, dup_warnings = check_duplicate_prefixes(sql_dir)
     all_errors.extend(dup_errors)
     all_warnings.extend(dup_warnings)
+
+    xschema_errors, xschema_warnings = check_cross_schema_guards(sql_dir)
+    all_errors.extend(xschema_errors)
+    all_warnings.extend(xschema_warnings)
 
     for filepath in sorted(sql_dir.rglob("*.sql")):
         rel_name = filepath.relative_to(sql_dir).as_posix()
