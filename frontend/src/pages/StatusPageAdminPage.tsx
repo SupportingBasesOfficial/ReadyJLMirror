@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ExternalLink, Plus, Trash2, Globe, CheckCircle2, AlertTriangle, AlertOctagon, Wrench } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 type ComponentStatus = "operational" | "degraded" | "outage" | "maintenance";
 
@@ -95,6 +96,7 @@ function ComponentRow({
 }
 
 export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -163,7 +165,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <Globe className="w-4 h-4 text-[var(--brand)]" />
-          <h2 className="text-sm font-semibold">Página de Status Pública</h2>
+          <h2 className="text-sm font-semibold">{t("nav.status_page", "Página de Status Pública")}</h2>
         </div>
         {q.data?.configured && (
           <Badge variant={q.data.enabled ? "success" : "muted"}>

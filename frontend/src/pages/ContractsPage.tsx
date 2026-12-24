@@ -5,6 +5,7 @@ import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import {
+import { useTranslation } from "react-i18next";
   FileText, Plus, Trash2, ChevronDown, ChevronRight,
   Clock, CheckCircle2, AlertCircle, PauseCircle, Archive,
   Edit2, PlusCircle,
@@ -360,6 +361,7 @@ function ContractModal({
 }
 
 export function ContractsPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
@@ -416,7 +418,7 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
         <div>
           <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <FileText className="w-5 h-5 text-teal-600" />
-            Contratos
+            {t("nav.contracts", "Contratos")}
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-0.5">Gestão de contratos, banco de horas e fechamento mensal</p>
         </div>

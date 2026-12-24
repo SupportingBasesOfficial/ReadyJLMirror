@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { api } from "@/api/client";
 import { useToast } from "@/hooks/use-toast";
 import { PageInfoButton } from "@/components/PageInfoButton";
+import { useTranslation } from "react-i18next";
 
 interface Props {
   tenantId: string;
@@ -53,6 +54,7 @@ function statusVariant(s: string): "danger" | "muted" | "warning" {
 }
 
 export function SecurityAuditPage({ tenantId }: Props) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -149,7 +151,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ShieldAlert size={20} className="text-[var(--red)]" />
-          <h1 className="text-lg font-semibold text-[var(--fg)]">Auditoria de Segurança</h1>
+          <h1 className="text-lg font-semibold text-[var(--fg)]">{t("nav.security_audit", "Auditoria de Segurança")}</h1>
           {openCount > 0 && (
             <Badge variant="danger" className="ml-1">{openCount} aberto{openCount !== 1 ? "s" : ""}</Badge>
           )}

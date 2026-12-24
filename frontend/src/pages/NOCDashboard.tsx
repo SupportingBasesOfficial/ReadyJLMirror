@@ -10,6 +10,7 @@ import { GripVertical, ChevronUp, ChevronDown } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { useSession } from "@/hooks/useSession";
 import { SetupWizard } from "@/components/SetupWizard";
+import { useTranslation } from "react-i18next";
 
 interface RawAlert {
   alert_id: string;
@@ -158,6 +159,7 @@ const WIDGET_LABELS: Record<WidgetKey, string> = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function NOCDashboard({ tenantId }: Props) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const [alerts, setAlerts] = useState<RawAlert[]>([]);
   const [sources, setSources] = useState<RawSource[]>([]);

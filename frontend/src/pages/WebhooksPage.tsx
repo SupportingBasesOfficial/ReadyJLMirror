@@ -4,6 +4,7 @@ import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import {
+import { useTranslation } from "react-i18next";
   Webhook, Plus, Trash2, TestTube2, CheckCircle2, XCircle,
   Clock, ChevronDown, ChevronRight, Eye, EyeOff, Edit2,
 } from "lucide-react";
@@ -186,6 +187,7 @@ function EndpointModal({
 }
 
 export function WebhooksPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
 
@@ -237,7 +239,7 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
         <div>
           <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <Webhook className="w-5 h-5 text-teal-600" />
-            Webhooks de Saída
+            {t("nav.webhooks", "Webhooks de Saída")}
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-0.5">
             Endpoints HTTPS com assinatura HMAC-SHA256 no header <code className="font-mono bg-[var(--surface-2)] px-1 rounded text-xs">X-JLMirror-Signature</code>

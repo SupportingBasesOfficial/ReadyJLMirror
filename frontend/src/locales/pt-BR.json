@@ -63,7 +63,9 @@
       "Equipe & Acesso": "Equipe & Acesso",
       "MSP": "MSP",
       "Plataforma": "Plataforma"
-    }
+    },
+    "security_audit": "Auditoria de Segurança",
+    "workflows": "Workflows"
   },
   "plans": {
     "header": "Catálogo de Planos",

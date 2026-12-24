@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
+import { useTranslation } from "react-i18next";
 
 interface Schedule {
   schedule_id: string;
@@ -292,6 +293,7 @@ function AddShiftInline({
 // ---------------------------------------------------------------------------
 
 export function OncallPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const canOperate = useCanOperate();
   const { toast } = useToast();
@@ -384,7 +386,7 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-base font-semibold">Plantão (On-Call)</h2>
+          <h2 className="text-base font-semibold">{t("nav.oncall", "Plantão (On-Call)")}</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Escalas de plantão por período — quem atender alertas fora do horário.
           </p>

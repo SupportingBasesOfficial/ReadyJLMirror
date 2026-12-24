@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
+import { useTranslation } from "react-i18next";
   GitMerge, Plus, CheckCircle, XCircle, Clock, AlertTriangle,
   ChevronDown, ChevronRight, Edit2, Trash2, Zap, RefreshCw
 } from "lucide-react";
@@ -296,6 +297,7 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
 // Main page
 // ---------------------------------------------------------------------------
 export function CorrelationPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"groups" | "rules">("groups");
@@ -346,7 +348,7 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <GitMerge size={22} className="text-purple-500" />
-          <h1 className="text-xl font-semibold text-[var(--text)]">Correlação de Alertas</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">{t("nav.correlation", "Correlação de Alertas")}</h1>
           {liveUpdates > 0 && (
             <span className="text-xs text-purple-500 flex items-center gap-1">
               <Zap size={11} /> live

@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
+import { useTranslation } from "react-i18next";
   Container, Plus, RefreshCw, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, Edit2, Trash2, Search
 } from "lucide-react";
@@ -359,6 +360,7 @@ function ClusterModal({
 }
 
 export function K8sPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -389,7 +391,7 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <Container size={22} className="text-blue-500" />
-          <h1 className="text-xl font-semibold text-[var(--text)]">Kubernetes</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">{t("nav.k8s", "Kubernetes")}</h1>
         </div>
         <button
           onClick={() => setModal({ open: true, cluster: null })}

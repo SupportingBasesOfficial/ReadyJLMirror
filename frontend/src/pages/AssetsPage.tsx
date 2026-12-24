@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { Monitor, AppWindow, KeyRound, Package, AlertTriangle, CheckCircle, Clock, XCircle, Plus, Pencil, Trash2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface Asset {
   id: string;
@@ -88,6 +89,7 @@ function StatCard({ label, value, color, icon: Icon }: { label: string; value: n
 type Tab = "all" | "hardware" | "software" | "license";
 
 export function AssetsPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
@@ -225,7 +227,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
       {modal && (
         <div style={{ position: "fixed", inset: 0, background: "#0008", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setModal(null)}>
           <div style={{ background: "var(--card-bg)", borderRadius: 12, padding: 28, width: 560, maxHeight: "90vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 16 }} onClick={e => e.stopPropagation()}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--fg)" }}>{modal.id ? "Editar ativo" : "Novo ativo"}</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--fg)" }}>{modal.id ? t("common.edit", "Editar") + " ativo" : t("common.create", "Criar") + " ativo"}</h2>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               <div style={{ gridColumn: "1/-1" }}>
@@ -368,7 +370,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
           <div style={{ background: "var(--card-bg)", borderRadius: 12, padding: 28, width: 360, display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <AlertTriangle size={20} color="#ef4444" />
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--fg)" }}>Excluir ativo?</h3>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--fg)" }}>{t("common.delete", "Excluir")} ativo?</h3>
             </div>
             <p style={{ margin: 0, fontSize: 14, color: "var(--fg-muted)" }}>Esta ação não pode ser desfeita.</p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>

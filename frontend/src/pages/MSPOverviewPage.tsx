@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Spinner } from "@/components/ui/spinner";
 import { AlertTriangle, CheckCircle, Users, Ticket, Bell } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface TenantRow {
   tenant_id: string;
@@ -81,6 +82,7 @@ export function MSPOverviewPage({ tenantId: _tenantId, onSelectTenant }: {
   tenantId?: string;
   onSelectTenant?: (tenantId: string) => void;
 }) {
+  const { t } = useTranslation();
   const q = useQuery({
     queryKey: ["msp-overview"],
     queryFn: () => api.get<MspOverview>("/api/v1/msp/overview"),
@@ -106,7 +108,7 @@ export function MSPOverviewPage({ tenantId: _tenantId, onSelectTenant }: {
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-base font-semibold">Visão MSP — Clientes</h1>
+        <h1 className="text-base font-semibold">{t("nav.msp", "Visão MSP — Clientes")}</h1>
         <p className="text-xs text-[var(--text-muted)]">
           Resumo agregado de todos os tenants sob gestão
         </p>

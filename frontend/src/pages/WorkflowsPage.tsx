@@ -4,6 +4,7 @@ import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import {
+import { useTranslation } from "react-i18next";
   Plus, Play, Settings, Archive, ChevronDown, ChevronRight,
   CheckCircle2, Clock, XCircle, AlertCircle, Loader2, Copy,
   Trash2, Pencil, ArrowUp, ArrowDown
@@ -508,6 +509,7 @@ const iconBtn: React.CSSProperties = {
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export function WorkflowsPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"flows" | "runs">("flows");
@@ -572,7 +574,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
-          <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>Workflows</h1>
+          <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{t("nav.workflows", "Workflows")}</h1>
           <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--fg-muted)" }}>Fluxos sequenciais com aprovação por etapa</p>
         </div>
         {tab === "flows" && (

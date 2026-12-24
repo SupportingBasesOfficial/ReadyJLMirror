@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useToast } from "@/components/ui/toast";
+import { useTranslation } from "react-i18next";
 
 type CheckType = "http" | "tcp";
 
@@ -441,6 +442,7 @@ function CheckRow({
 }
 
 export function SyntheticPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const canOperate = useCanOperate();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -498,7 +500,7 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
 
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold">Monitoramento Sintético</h2>
+          <h2 className="text-base font-semibold">{t("nav.synthetic", "Monitoramento Sintético")}</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Checks HTTP periódicos para verificar disponibilidade de URLs.
           </p>

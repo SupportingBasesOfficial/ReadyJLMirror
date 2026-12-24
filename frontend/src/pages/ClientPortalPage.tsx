@@ -3,6 +3,7 @@ import { api } from "@/api/client";
 import { useEffect, useState } from "react";
 import { useFmt } from "@/hooks/usePreferences";
 import { CheckCircle, AlertTriangle, XCircle, RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 const SEVERITY_COLOR: Record<string, string> = {
   critical: "var(--red, #ef4444)",
@@ -48,6 +49,7 @@ function fmtDuration(secs: number) {
 }
 
 export function ClientPortalPage() {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const [lastRefresh, setLastRefresh] = useState(new Date());
 
@@ -206,7 +208,7 @@ export function ClientPortalPage() {
         {/* Active alerts table */}
         <section>
           <h2 className="text-sm font-semibold mb-3" style={{ color: "var(--text)" }}>
-            Alertas Ativos
+            {t("alerts.title", "Alertas Ativos")}
           </h2>
           <div
             className="rounded-xl border overflow-hidden"
@@ -250,7 +252,7 @@ export function ClientPortalPage() {
         {/* Open incidents */}
         <section>
           <h2 className="text-sm font-semibold mb-3" style={{ color: "var(--text)" }}>
-            Incidentes em Aberto
+            {t("incidents.title", "Incidentes em Aberto")}
           </h2>
           <div
             className="rounded-xl border overflow-hidden"
@@ -295,7 +297,7 @@ export function ClientPortalPage() {
         {/* SLA table */}
         <section>
           <h2 className="text-sm font-semibold mb-3" style={{ color: "var(--text)" }}>
-            Acordos de Nível de Serviço
+            {t("sla.title", "Acordos de Nível de Serviço")}
           </h2>
           <div
             className="rounded-xl border overflow-hidden"

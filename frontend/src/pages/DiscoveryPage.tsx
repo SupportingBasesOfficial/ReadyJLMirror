@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
+import { useTranslation } from "react-i18next";
   Radar, Plus, Play, RefreshCw, CheckCircle, XCircle,
   Clock, Edit2, Trash2, ChevronDown, ChevronRight,
   Search, Download, Wifi, Server
@@ -392,6 +393,7 @@ function SessionDetail({ session, tenantId }: { session: DiscoverySession; tenan
 // Main page
 // ---------------------------------------------------------------------------
 export function DiscoveryPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -424,7 +426,7 @@ export function DiscoveryPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <Radar size={22} className="text-teal-500" />
-          <h1 className="text-xl font-semibold text-[var(--text)]">Auto-Discovery</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">{t("nav.discovery", "Auto-Discovery")}</h1>
         </div>
         <button onClick={() => setModal({ open: true, session: null })}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">

@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
 import {
+import { useTranslation } from "react-i18next";
   HardDrive, Plus, Play, Trash2, ChevronDown, ChevronRight,
   CheckCircle, XCircle, Clock, AlertCircle, RefreshCw, Edit2
 } from "lucide-react";
@@ -307,6 +308,7 @@ function JobModal({
 }
 
 export function BackupPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -357,7 +359,7 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <HardDrive size={22} className="text-blue-500" />
-          <h1 className="text-xl font-semibold text-[var(--text)]">Backup</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">{t("nav.backup", "Backup")}</h1>
         </div>
         <button
           onClick={() => setModal({ open: true, job: null })}

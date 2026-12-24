@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import {
+import { useTranslation } from "react-i18next";
   GripVertical, X, Plus, LayoutGrid, Check,
   Bell, AlertTriangle, Activity, Users,
   Wifi, GitBranch, Shield, RefreshCw,
@@ -569,6 +570,7 @@ const DEVICE_TABS: { type: DeviceType; label: string; icon: React.ElementType }[
 interface Props { tenantId: string }
 
 export function CustomDashboardPage({ tenantId }: Props) {
+  const { t } = useTranslation();
   const [deviceType, setDeviceType] = useState<DeviceType>("pc");
   const { widgets: savedWidgets, isLoading, save, saving } = useLayoutApi(tenantId, deviceType);
   const [widgets, setWidgets] = useState<WidgetType[]>([]);
@@ -610,7 +612,7 @@ export function CustomDashboardPage({ tenantId }: Props) {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold">Meu Dashboard</h1>
+          <h1 className="text-lg font-semibold">{t("nav.custom_dashboard", "Meu Dashboard")}</h1>
           <p className="text-[12px] text-[var(--text-muted)]">Widgets personalizáveis — arraste para reorganizar</p>
         </div>
         <div className="flex items-center gap-2">

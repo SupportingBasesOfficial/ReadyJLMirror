@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import {
+import { useTranslation } from "react-i18next";
   Gauge, AlertTriangle, CheckCircle2, XCircle,
   TrendingUp, TrendingDown, Minus, Settings, Trash2, ChevronDown, ChevronRight,
 } from "lucide-react";
@@ -160,6 +161,7 @@ function ThresholdForm({
 }
 
 export function CapacityPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -221,7 +223,7 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
         <div>
           <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <Gauge className="w-5 h-5 text-teal-600" />
-            Capacidade
+            {t("nav.capacity", "Capacidade")}
           </h1>
           <p className="text-sm text-[var(--text-muted)] mt-0.5">
             Métricas de utilização, thresholds e forecast por regressão linear

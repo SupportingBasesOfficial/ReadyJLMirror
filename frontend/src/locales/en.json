@@ -53,9 +53,6 @@
     "patches": "Patches",
     "assets": "Assets",
     "client_portal": "Client Portal",
-    "feature_flags": "Feature Flags",
-    "tenant_settings": "Tenant Settings",
-    "config_drift": "Config Drift",
     "groups": {
       "Operações": "Operations",
       "ITSM": "ITSM",
@@ -66,7 +63,9 @@
       "Equipe & Acesso": "Team & Access",
       "MSP": "MSP",
       "Plataforma": "Platform"
-    }
+    },
+    "security_audit": "Security Audit",
+    "workflows": "Workflows"
   },
   "plans": {
     "header": "Plan Catalog",

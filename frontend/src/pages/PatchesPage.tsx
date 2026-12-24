@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { PackageCheck, AlertTriangle, CheckCircle, Server, RefreshCw, Zap, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface Props { tenantId: string }
 
@@ -115,6 +116,7 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
 }
 
 export function PatchesPage({ tenantId }: Props) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"patches" | "scans" | "jobs">("patches");
@@ -190,7 +192,7 @@ export function PatchesPage({ tenantId }: Props) {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold" style={{ color: "var(--text)" }}>Gerenciamento de Patches</h1>
+          <h1 className="text-lg font-semibold" style={{ color: "var(--text)" }}>{t("nav.patches", "Gerenciamento de Patches")}</h1>
           <p className="text-sm" style={{ color: "var(--text-muted)" }}>Scan, aprovação e instalação de patches por host</p>
         </div>
         <button onClick={() => setShowScanModal(true)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff" }}>

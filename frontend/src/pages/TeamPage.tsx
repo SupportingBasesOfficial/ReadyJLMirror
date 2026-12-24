@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
+import { useTranslation } from "react-i18next";
 
 interface Member {
   membership_id: string;
@@ -665,10 +666,11 @@ function RolesSection() {
 // Page root
 // ---------------------------------------------------------------------------
 export function TeamPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-base font-semibold">Equipe</h2>
+        <h2 className="text-base font-semibold">{t("nav.team", "Equipe")}</h2>
         <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
           Escopo do tenant · requer tenant:admin
         </p>
