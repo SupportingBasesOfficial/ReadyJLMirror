@@ -19,6 +19,7 @@ dependencies = [
     "anthropic>=0.40,<1",
     "paramiko>=3.4,<4",
     "croniter>=1.4,<2",
+    "stripe>=7,<8",
 ]
 
 [project.optional-dependencies]

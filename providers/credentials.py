@@ -403,6 +403,90 @@ class BaoCredentialResolver:
         except httpx.RequestError:
             pass  # best-effort; a leaked key is not a correctness risk
 
+    # ------------------------------------------------------------------
+    # G15: Billing provider secrets (Stripe sk / webhook secret)
+    # Stored at: secret/data/jlmirror/billing/<kv_key>
+    # The kv_key is an arbitrary identifier (e.g. "stripe-sk", "stripe-wh").
+    # ------------------------------------------------------------------
+
+    def store_billing_secret(self, kv_key: str, secret_value: str) -> str:
+        """Write a billing secret to OpenBao; return the kv_key stored.
+
+        Returns kv_key — the caller stores it in
+        g1.billing_provider_config.stripe_sk_ref or .stripe_wh_secret_ref.
+        Raises CredentialResolutionError on failure.
+        """
+        if not self.available:
+            raise CredentialResolutionError(
+                "billing secret store unavailable (bao not configured)")
+        import httpx
+        safe_key = kv_key.replace(":", "-")
+        try:
+            resp = httpx.post(
+                f"{self._addr}/v1/secret/data/jlmirror/billing/{safe_key}",
+                json={"data": {"secret": secret_value}},
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as exc:
+            raise CredentialResolutionError(
+                f"billing secret store failed (bao write: {exc})") from exc
+        except httpx.RequestError as exc:
+            raise CredentialResolutionError(
+                f"billing secret store unreachable (bao: {exc})") from exc
+        return safe_key
+
+    def resolve_billing_secret(self, kv_key: str) -> str:
+        """Fetch a billing secret from OpenBao.
+
+        kv_key is the value stored in g1.billing_provider_config.
+        Raises CredentialResolutionError if unavailable or absent.
+        The secret value exists only in memory — never logged.
+        """
+        if not self.available:
+            raise CredentialResolutionError(
+                "billing secret resolver unavailable (bao not configured)")
+        import httpx
+        safe_key = kv_key.replace(":", "-")
+        try:
+            resp = httpx.get(
+                f"{self._addr}/v1/secret/data/jlmirror/billing/{safe_key}",
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            if resp.status_code == 404:
+                raise CredentialResolutionError(
+                    f"billing secret unavailable (bao: {kv_key} not found)")
+            resp.raise_for_status()
+            value = resp.json()["data"]["data"].get("secret", "")
+        except CredentialResolutionError:
+            raise
+        except (httpx.HTTPStatusError, httpx.RequestError, KeyError, ValueError) as exc:
+            raise CredentialResolutionError(
+                f"billing secret unavailable (bao: {exc})") from exc
+        if not value:
+            raise CredentialResolutionError(
+                f"billing secret unavailable (bao: empty value for {kv_key})")
+        return value
+
+    def delete_billing_secret(self, kv_key: str) -> None:
+        """Hard-delete a billing secret from OpenBao. Best-effort."""
+        if not self.available:
+            return
+        import httpx
+        safe_key = kv_key.replace(":", "-")
+        try:
+            resp = httpx.delete(
+                f"{self._addr}/v1/secret/metadata/jlmirror/billing/{safe_key}",
+                headers={"X-Vault-Token": self._token},
+                timeout=5.0,
+            )
+            if resp.status_code not in (200, 204, 404):
+                resp.raise_for_status()
+        except httpx.RequestError:
+            pass
+
 
 class EnvCredentialResolver:
     """Environment-variable credential resolver (development)."""

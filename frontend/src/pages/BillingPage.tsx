@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { FileText, CheckCircle, XCircle, DollarSign, TrendingUp, Clock } from "lucide-react";
+import { FileText, CheckCircle, XCircle, DollarSign, TrendingUp, Clock, Zap, ExternalLink, Shield, AlertTriangle } from "lucide-react";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,7 +54,201 @@ const METER_LABELS: Record<string, string> = {
   synthetic_checks: "Checks sintéticos",
   report_exports: "Relatórios gerados",
   storage_gb: "Armazenamento (GB)",
+  devices: "Dispositivos",
+  monitors: "Monitores",
+  users: "Usuários",
+  agents: "Agentes",
 };
+
+// ── G15 Plan Types ────────────────────────────────────────────────────────────
+
+interface PlanInfo {
+  plan: {
+    contract_id: string;
+    plan_ref: string;
+    display_name: string;
+    description?: string;
+    state: string;
+    effective_from?: string;
+    effective_until?: string;
+    price_monthly?: number;
+    price_currency?: string;
+  } | null;
+  capabilities: string[];
+  quotas: Record<string, number>;
+}
+
+interface QuotaItem {
+  meter: string;
+  quota_key: string;
+  used: number;
+  limit: number | null;
+  unlimited: boolean;
+  pct: number | null;
+}
+
+interface QuotaStatus {
+  tenant_id: string;
+  quota_status: QuotaItem[];
+  limits: Record<string, number>;
+}
+
+// ── G15 Meu Plano Section ─────────────────────────────────────────────────────
+
+const QUOTA_LABELS: Record<string, string> = {
+  devices: "Dispositivos",
+  monitors: "Monitores",
+  users: "Usuários",
+  agents: "Agentes",
+};
+
+function QuotaBar({ item }: { item: QuotaItem }) {
+  const pct = item.unlimited ? 0 : (item.pct ?? 0);
+  const isWarning = !item.unlimited && pct >= 80;
+  const isCritical = !item.unlimited && pct >= 95;
+  const barColor = isCritical
+    ? "bg-red-500"
+    : isWarning
+    ? "bg-amber-500"
+    : "bg-[var(--brand)]";
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-[var(--text-muted)]">
+          {QUOTA_LABELS[item.meter] ?? item.meter}
+        </span>
+        <span className={`font-mono font-semibold ${isCritical ? "text-red-500" : isWarning ? "text-amber-500" : "text-[var(--text)]"}`}>
+          {item.used.toLocaleString("pt-BR")}
+          {!item.unlimited && item.limit !== null && (
+            <span className="text-[var(--text-muted)] font-normal">
+              {" / "}{item.limit === -1 ? "∞" : item.limit.toLocaleString("pt-BR")}
+            </span>
+          )}
+          {item.unlimited && <span className="text-[var(--text-muted)] font-normal"> / ∞</span>}
+        </span>
+      </div>
+      {!item.unlimited && (
+        <div className="h-1.5 w-full bg-[var(--surface-2)] rounded-full overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${barColor}`}
+            style={{ width: `${Math.min(pct, 100)}%` }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlanSection({ tenantId }: { tenantId: string }) {
+  const { data: planData, isLoading: loadingPlan } = useQuery<PlanInfo>({
+    queryKey: ["billing-plan", tenantId],
+    queryFn: () => api.get("/api/v1/billing/plan"),
+    staleTime: 60_000,
+  });
+
+  const { data: quotaData, isLoading: loadingQuota } = useQuery<QuotaStatus>({
+    queryKey: ["billing-quota-status", tenantId],
+    queryFn: () => api.get("/api/v1/billing/quota-status"),
+    refetchInterval: 120_000,
+  });
+
+  const { data: portalData, isLoading: loadingPortal } = useQuery<{ portal_url: string | null }>({
+    queryKey: ["billing-portal", tenantId],
+    queryFn: () => api.get("/api/v1/billing/portal"),
+    staleTime: 300_000,
+  });
+
+  const plan = planData?.plan;
+  const quotaItems = quotaData?.quota_status ?? [];
+
+  return (
+    <div className="space-y-3">
+      {/* Plan card */}
+      <Card className="p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <Shield className="w-4 h-4 text-[var(--brand)]" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                Meu Plano
+              </span>
+            </div>
+
+            {loadingPlan ? (
+              <Spinner className="w-4 h-4 mt-1" />
+            ) : plan ? (
+              <>
+                <h3 className="text-lg font-bold text-[var(--text)]">{plan.display_name}</h3>
+                {plan.description && (
+                  <p className="text-xs text-[var(--text-muted)] mt-0.5">{plan.description}</p>
+                )}
+                <div className="flex items-center gap-3 mt-2 flex-wrap">
+                  <Badge variant={plan.state === "active" ? "success" : "warning"}>
+                    {plan.state === "active" ? "Ativo" : plan.state}
+                  </Badge>
+                  {plan.price_monthly !== null && plan.price_monthly !== undefined && (
+                    <span className="text-sm font-semibold text-[var(--text)]">
+                      {fmtCents(plan.price_monthly * 100, plan.price_currency ?? "BRL")}/mês
+                    </span>
+                  )}
+                  {plan.effective_until && (
+                    <span className="text-xs text-[var(--text-muted)]">
+                      Vigente até {new Date(plan.effective_until).toLocaleDateString("pt-BR")}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-[var(--text-muted)] mt-1">Nenhum plano ativo encontrado.</p>
+            )}
+          </div>
+
+          {/* Stripe portal button */}
+          {!loadingPortal && portalData?.portal_url && (
+            <a
+              href={portalData.portal_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0"
+            >
+              <Button size="sm" variant="outline">
+                <ExternalLink className="w-3 h-3" />
+                Portal de pagamentos
+              </Button>
+            </a>
+          )}
+        </div>
+      </Card>
+
+      {/* Quota utilization */}
+      {quotaItems.length > 0 && (
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <Zap className="w-4 h-4 text-[var(--brand)]" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              Uso do plano
+            </span>
+            {loadingQuota && <Spinner className="w-3 h-3" />}
+          </div>
+
+          {quotaItems.some(q => !q.unlimited && (q.pct ?? 0) >= 95) && (
+            <div className="flex items-center gap-1.5 text-xs text-red-500 bg-red-500/10 rounded px-2 py-1.5">
+              <AlertTriangle className="w-3 h-3 shrink-0" />
+              Um ou mais recursos estão próximos do limite. Entre em contato para fazer upgrade.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+            {quotaItems.map(item => (
+              <QuotaBar key={item.meter} item={item} />
+            ))}
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
 
 // ── Invoice Detail ────────────────────────────────────────────────────────────
 
@@ -185,9 +379,12 @@ export function BillingPage({ tenantId, permissions = [] }: {
       <div>
         <h2 className="text-base font-semibold">{t("nav.billing", "Faturamento")}</h2>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">
-          Faturas e uso do período atual
+          Plano, cotas e faturas
         </p>
       </div>
+
+      {/* G15: Plan + quota section */}
+      <PlanSection tenantId={tenantId} />
 
       {/* Summary tiles */}
       {loadingSummary

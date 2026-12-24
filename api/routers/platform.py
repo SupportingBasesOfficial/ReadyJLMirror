@@ -12,7 +12,7 @@ import asyncio
 import re as _re
 import secrets
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -1878,6 +1878,186 @@ async def set_tenant_state(
         )
         await conn.commit()
     return {"tenant_id": row[0], "state": row[1]}
+
+
+# ── G15: Billing Provider Configuration ──────────────────────────────────────
+
+class _BillingConfigRead(BaseModel):
+    adapter: str
+    stripe_pk: Optional[str] = None
+    stripe_sk_configured: bool = False   # True if secret key is set (never return value)
+    stripe_wh_configured: bool = False   # True if webhook secret is set
+    billing_cycle: str = "monthly"
+    trial_days: int = 0
+    default_currency: str = "BRL"
+    portal_return_url: Optional[str] = None
+    updated_at: Optional[str] = None
+    updated_by: Optional[str] = None
+
+
+class _BillingConfigUpdate(BaseModel):
+    adapter: Optional[str] = None           # 'stub' | 'stripe'
+    stripe_pk: Optional[str] = None
+    stripe_sk: Optional[str] = None         # raw secret key — stored in OpenBao
+    stripe_wh_secret: Optional[str] = None  # raw webhook secret — stored in OpenBao
+    billing_cycle: Optional[str] = None
+    trial_days: Optional[int] = None
+    default_currency: Optional[str] = None
+    portal_return_url: Optional[str] = None
+
+
+@router.get("/billing-config")
+async def get_billing_config(request: Request) -> dict:
+    """Return current billing provider configuration.
+
+    Secret key and webhook secret values are NEVER returned; only
+    their presence is indicated via stripe_sk_configured / stripe_wh_configured.
+    """
+    await _require_platform_admin(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT adapter, stripe_pk, stripe_sk_ref, stripe_wh_secret_ref, "
+            "billing_cycle, trial_days, default_currency, portal_return_url, "
+            "updated_at, updated_by "
+            "FROM g1.billing_provider_config WHERE config_key = 'default'",
+        )
+        row = await cur.fetchone()
+
+    if not row:
+        return _BillingConfigRead().model_dump()
+
+    return {
+        "adapter": row[0],
+        "stripe_pk": row[1],
+        "stripe_sk_configured": bool(row[2]),
+        "stripe_wh_configured": bool(row[3]),
+        "billing_cycle": row[4],
+        "trial_days": row[5],
+        "default_currency": row[6],
+        "portal_return_url": row[7],
+        "updated_at": row[8].isoformat() if row[8] else None,
+        "updated_by": row[9],
+    }
+
+
+@router.put("/billing-config")
+async def update_billing_config(
+    request: Request, body: _BillingConfigUpdate
+) -> dict:
+    """Update billing provider configuration.
+
+    If stripe_sk or stripe_wh_secret are provided, they are stored in
+    OpenBao and their refs are saved to the DB (raw secrets never persisted).
+    If OpenBao is not configured, secrets are not accepted.
+    """
+    actor = await _require_platform_admin(request)
+
+    sk_ref: Optional[str] = None
+    wh_ref: Optional[str] = None
+
+    # Store secrets in OpenBao if provided
+    if body.stripe_sk:
+        try:
+            from providers.credentials import BaoCredentialResolver
+            bao = BaoCredentialResolver()
+            if not bao.available:
+                raise HTTPException(
+                    status_code=409,
+                    detail="OpenBao not configured — cannot store Stripe secret key securely"
+                )
+            sk_ref = bao.store_billing_secret("stripe-sk", body.stripe_sk)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to store Stripe secret key in OpenBao: {exc}"
+            ) from exc
+
+    if body.stripe_wh_secret:
+        try:
+            from providers.credentials import BaoCredentialResolver
+            bao = BaoCredentialResolver()
+            if not bao.available:
+                raise HTTPException(
+                    status_code=409,
+                    detail="OpenBao not configured — cannot store Stripe webhook secret securely"
+                )
+            wh_ref = bao.store_billing_secret("stripe-wh-secret", body.stripe_wh_secret)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to store Stripe webhook secret in OpenBao: {exc}"
+            ) from exc
+
+    # Build update SET clause dynamically
+    updates: dict = {}
+    if body.adapter is not None:
+        updates["adapter"] = body.adapter
+    if body.stripe_pk is not None:
+        updates["stripe_pk"] = body.stripe_pk
+    if sk_ref is not None:
+        updates["stripe_sk_ref"] = sk_ref
+    if wh_ref is not None:
+        updates["stripe_wh_secret_ref"] = wh_ref
+    if body.billing_cycle is not None:
+        updates["billing_cycle"] = body.billing_cycle
+    if body.trial_days is not None:
+        updates["trial_days"] = body.trial_days
+    if body.default_currency is not None:
+        updates["default_currency"] = body.default_currency
+    if body.portal_return_url is not None:
+        updates["portal_return_url"] = body.portal_return_url
+
+    updates["updated_at"] = "now()"  # will be handled specially below
+    updates["updated_by"] = actor
+
+    if len(updates) <= 2:  # only updated_at + updated_by = nothing changed
+        raise HTTPException(status_code=400, detail="no fields to update")
+
+    # Build parameterized SET clause
+    set_parts = []
+    params = []
+    for key, val in updates.items():
+        if key == "updated_at":
+            set_parts.append("updated_at = now()")
+        else:
+            set_parts.append(f"{key} = %s")
+            params.append(val)
+
+    sql = (
+        f"UPDATE g1.billing_provider_config "
+        f"SET {', '.join(set_parts)} "
+        f"WHERE config_key = 'default' RETURNING adapter, updated_at"
+    )
+
+    async with db_connection() as conn:
+        cur = await conn.execute(sql, params)
+        row = await cur.fetchone()
+        if not row:
+            # Row doesn't exist — insert it
+            await conn.execute(
+                "INSERT INTO g1.billing_provider_config (config_key) "
+                "VALUES ('default') ON CONFLICT DO NOTHING"
+            )
+            cur2 = await conn.execute(sql, params)
+            row = await cur2.fetchone()
+        await record_audit_event(
+            conn, "platform",
+            action="platform.billing_config.updated",
+            actor_kind="platform_admin", actor_id=actor,
+            subject_type="billing_config", subject_id="default",
+            detail={"fields_changed": [k for k in updates if k not in ("updated_at", "updated_by")]},
+        )
+        await conn.commit()
+
+    return {
+        "updated": True,
+        "adapter": row[0] if row else None,
+        "updated_at": row[1].isoformat() if row and row[1] else None,
+    }
 
 
 # ── Billing overview (cross-tenant contracts) ─────────────────────────────────

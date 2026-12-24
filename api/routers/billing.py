@@ -301,3 +301,260 @@ async def billing_summary(request: Request) -> dict:
         "current_month_usage": usage,
         "last_paid_invoice": last_paid,
     }
+
+
+# ── Tenant plan info ───────────────────────────────────────────────────────────
+
+@router.get("/plan")
+async def tenant_plan(request: Request) -> dict:
+    """Return the tenant's current plan, capabilities and quota limits."""
+    tenant_id = _require_tenant(request)
+
+    async with db_connection() as conn:
+        # Resolve plan via tenants → organizations → commercial_accounts → contracts
+        cur = await conn.execute(
+            """
+            SELECT c.contract_id, c.plan_ref, c.state,
+                   c.effective_from, c.effective_until,
+                   p.display_name, p.description, p.price_monthly, p.price_currency
+              FROM g1.tenants t
+              JOIN g1.commercial_accounts ca
+                   ON ca.organization_id = t.organization_id
+              JOIN g1.contracts c ON c.account_id = ca.account_id
+              LEFT JOIN g1.plans p ON p.plan_id = c.plan_ref
+             WHERE t.tenant_id = %s AND c.state = 'active'
+             ORDER BY c.effective_from DESC
+             LIMIT 1
+            """,
+            (tenant_id,),
+        )
+        row = await cur.fetchone()
+        if not row:
+            return {"plan": None, "capabilities": [], "quotas": {}}
+
+        contract_id, plan_ref, state, eff_from, eff_until, \
+            plan_name, plan_desc, price_monthly, price_currency = row
+
+        caps_cur = await conn.execute(
+            "SELECT capability FROM g1.plan_capabilities WHERE plan_id = %s",
+            (plan_ref,),
+        )
+        capabilities = [r[0] for r in await caps_cur.fetchall()]
+
+        quotas_cur = await conn.execute(
+            "SELECT quota_key, quota_value FROM g1.plan_quotas WHERE plan_id = %s",
+            (plan_ref,),
+        )
+        quotas = {r[0]: r[1] for r in await quotas_cur.fetchall()}
+
+    return {
+        "plan": {
+            "contract_id": contract_id,
+            "plan_ref": plan_ref,
+            "display_name": plan_name or plan_ref,
+            "description": plan_desc,
+            "state": state,
+            "effective_from": eff_from.isoformat() if eff_from else None,
+            "effective_until": eff_until.isoformat() if eff_until else None,
+            "price_monthly": float(price_monthly) if price_monthly else None,
+            "price_currency": price_currency,
+        },
+        "capabilities": capabilities,
+        "quotas": quotas,
+    }
+
+
+# ── Quota utilization ──────────────────────────────────────────────────────────
+
+@router.get("/quota-status")
+async def tenant_quota_status(request: Request) -> dict:
+    """Return current quota utilization vs plan limits for the tenant."""
+    tenant_id = _require_tenant(request)
+
+    async with db_connection() as conn:
+        # Get plan quotas
+        cur = await conn.execute(
+            """
+            SELECT pq.quota_key, pq.quota_value
+              FROM g1.tenants t
+              JOIN g1.commercial_accounts ca
+                   ON ca.organization_id = t.organization_id
+              JOIN g1.contracts c ON c.account_id = ca.account_id
+              JOIN g1.plan_quotas pq ON pq.plan_id = c.plan_ref
+             WHERE t.tenant_id = %s AND c.state = 'active'
+             ORDER BY c.effective_from DESC
+            """,
+            (tenant_id,),
+        )
+        quota_limits = {r[0]: r[1] for r in await cur.fetchall()}
+
+        # Get current usage meters (most recent window per meter)
+        usage_cur = await conn.execute(
+            """
+            SELECT meter, SUM(quantity) AS total
+              FROM g1.usage_meters
+             WHERE tenant_id = %s
+               AND window_start >= date_trunc('month', now())
+             GROUP BY meter
+            """,
+            (tenant_id,),
+        )
+        usage_now = {r[0]: float(r[1]) for r in await usage_cur.fetchall()}
+
+    result = []
+    # Map meter names to quota keys where possible
+    _METER_TO_QUOTA = {
+        "devices": "max_devices",
+        "monitors": "max_monitors",
+        "users": "max_users",
+        "agents": "max_agents",
+    }
+    for meter, used in usage_now.items():
+        quota_key = _METER_TO_QUOTA.get(meter, f"max_{meter}")
+        limit = quota_limits.get(quota_key)
+        result.append({
+            "meter": meter,
+            "quota_key": quota_key,
+            "used": used,
+            "limit": int(limit) if limit is not None else None,
+            "unlimited": (limit is None or int(limit) == -1),
+            "pct": (
+                round(used / int(limit) * 100, 1)
+                if limit and int(limit) > 0 else None
+            ),
+        })
+
+    return {"tenant_id": tenant_id, "quota_status": result, "limits": quota_limits}
+
+
+# ── Stripe Customer Portal ─────────────────────────────────────────────────────
+
+@router.get("/portal")
+async def tenant_billing_portal(request: Request) -> dict:
+    """Return a Stripe Customer Portal URL for the authenticated tenant."""
+    tenant_id = _require_tenant(request)
+
+    # Load billing config from DB
+    async with db_connection() as conn:
+        cfg_cur = await conn.execute(
+            "SELECT adapter, stripe_sk_ref, stripe_wh_secret_ref, "
+            "default_currency, portal_return_url "
+            "FROM g1.billing_provider_config WHERE config_key='default'",
+        )
+        cfg_row = await cfg_cur.fetchone()
+        if not cfg_row or cfg_row[0] != "stripe":
+            return {"portal_url": None, "reason": "stripe adapter not configured"}
+
+        cfg = {
+            "adapter": cfg_row[0],
+            "stripe_sk_ref": cfg_row[1],
+            "stripe_wh_secret_ref": cfg_row[2],
+            "default_currency": cfg_row[3],
+        }
+        return_url = cfg_row[4] or "/"
+
+        # Get tenant's Stripe customer ID
+        t_cur = await conn.execute(
+            "SELECT stripe_customer_id FROM g1.tenants WHERE tenant_id=%s",
+            (tenant_id,),
+        )
+        t_row = await t_cur.fetchone()
+
+    customer_id = t_row[0] if t_row else None
+    if not customer_id:
+        return {"portal_url": None, "reason": "no stripe customer linked"}
+
+    from providers.billing import billing_adapter_from_config
+    adapter = billing_adapter_from_config(cfg)
+    url = adapter.get_customer_portal_url(
+        customer_id=customer_id,
+        return_url=return_url,
+    )
+    return {"portal_url": url}
+
+
+# ── Stripe Customer provision ──────────────────────────────────────────────────
+
+class StripeCustomerCreate(BaseModel):
+    tenant_id: str
+    email: str
+    name: str
+    price_id: Optional[str] = None  # Stripe Price ID for subscription
+
+
+@router.post("/stripe/provision-customer")
+async def provision_stripe_customer(
+    request: Request, body: StripeCustomerCreate
+) -> dict:
+    """Platform admin: create Stripe customer + subscription for a tenant.
+
+    Called by platform admin when onboarding a new paying tenant.
+    tenant_id comes from body because this is a cross-tenant platform op.
+    """
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    principal_id = ctx.get("principal_id")
+    if not principal_id:
+        raise HTTPException(status_code=403, detail="authenticated context required")
+
+    # Require platform admin role
+    async with db_connection() as conn:
+        pa_cur = await conn.execute(
+            "SELECT 1 FROM g1.principals WHERE principal_id=%s AND kind='platform_admin_principal'",
+            (principal_id,),
+        )
+        if not await pa_cur.fetchone():
+            raise HTTPException(status_code=403, detail="platform admin required")
+
+        cfg_cur = await conn.execute(
+            "SELECT adapter, stripe_sk_ref, stripe_wh_secret_ref, "
+            "trial_days, default_currency "
+            "FROM g1.billing_provider_config WHERE config_key='default'",
+        )
+        cfg_row = await cfg_cur.fetchone()
+
+    if not cfg_row or cfg_row[0] != "stripe":
+        raise HTTPException(status_code=409, detail="stripe adapter not configured")
+
+    cfg = {
+        "adapter": cfg_row[0],
+        "stripe_sk_ref": cfg_row[1],
+        "stripe_wh_secret_ref": cfg_row[2],
+        "trial_days": cfg_row[3],
+        "default_currency": cfg_row[4],
+    }
+
+    from providers.billing import billing_adapter_from_config
+    adapter = billing_adapter_from_config(cfg)
+
+    result = adapter.create_customer(
+        tenant_id=body.tenant_id,
+        email=body.email,
+        name=body.name,
+    )
+    customer_id = result.get("customer_id")
+    if not customer_id:
+        raise HTTPException(status_code=502, detail="stripe customer creation failed")
+
+    subscription_id = None
+    if body.price_id:
+        sub = adapter.create_subscription(
+            customer_id=customer_id,
+            price_id=body.price_id,
+            trial_days=cfg.get("trial_days", 0),
+        )
+        subscription_id = sub.get("subscription_id")
+
+    # Persist customer/subscription refs on tenant row
+    async with db_connection() as conn:
+        await conn.execute(
+            "UPDATE g1.tenants SET stripe_customer_id=%s, stripe_subscription_id=%s "
+            "WHERE tenant_id=%s",
+            (customer_id, subscription_id, body.tenant_id),
+        )
+        await conn.commit()
+
+    return {
+        "tenant_id": body.tenant_id,
+        "stripe_customer_id": customer_id,
+        "stripe_subscription_id": subscription_id,
+    }

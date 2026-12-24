@@ -34,6 +34,7 @@ from api.routers import (
     account_security,
     me,
     aiops,
+    stripe_webhooks,
     apm,
     client_portal,
     config_drift,
@@ -527,6 +528,15 @@ async def verify_context(request: Request, call_next):
     if path == "/api/v1/portal/redeem":
         return await call_next(request)
 
+    # G15: Stripe webhook — external caller (Stripe servers); authenticated
+    # by Stripe-Signature HMAC inside the endpoint. No BFF session involved.
+    if path == "/api/v1/stripe/webhook":
+        client_ip = request.client.host if request.client else "unknown"
+        if not await _ext_rate_ok(client_ip):
+            return JSONResponse({"detail": "rate limit exceeded"},
+                                status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+        return await call_next(request)
+
     # Dev sandbox routes stay open for local exploration in development
     sandbox_prefixes = (
         "/api/v1/auth/", "/api/v1/fence/", "/api/v1/monitoring/",
@@ -796,6 +806,7 @@ app.include_router(assets.router)
 app.include_router(workflows.router)
 app.include_router(marketplace.router)
 app.include_router(audit.router)
+app.include_router(stripe_webhooks.router)
 
 
 @app.get("/metrics", tags=["health"])

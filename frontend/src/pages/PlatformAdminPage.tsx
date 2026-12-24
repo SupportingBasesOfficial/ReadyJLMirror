@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
-import { X, Plus, Building2, Server, FileText, Activity, Tv2, Network, Copy, Trash2, Users, GitMerge, KeyRound, ShieldOff, ShieldCheck, Search, Package, Eye, EyeOff, Archive, RotateCcw, Tag, Gauge, ClipboardList, BarChart3, CreditCard, PauseCircle, PlayCircle, ShoppingBag, ToggleLeft, ToggleRight, Edit2 } from "lucide-react";
+import { X, Plus, Building2, Server, FileText, Activity, Tv2, Network, Copy, Trash2, Users, GitMerge, KeyRound, ShieldOff, ShieldCheck, Search, Package, Eye, EyeOff, Archive, RotateCcw, Tag, Gauge, ClipboardList, BarChart3, CreditCard, PauseCircle, PlayCircle, ShoppingBag, ToggleLeft, ToggleRight, Edit2, Settings, CheckCircle2, AlertCircle } from "lucide-react";
 import { InfoIcon } from "@/components/ui/tooltip";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -3515,6 +3515,277 @@ function daysBadge(days: number | null, state: string): "success" | "warning" | 
   return "success";
 }
 
+// ── G15 Billing Provider Config types ────────────────────────────────────────
+
+interface BillingConfig {
+  adapter: string;
+  stripe_pk: string | null;
+  stripe_sk_configured: boolean;
+  stripe_wh_configured: boolean;
+  billing_cycle: string;
+  trial_days: number;
+  default_currency: string;
+  portal_return_url: string | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+function StripeConfigPanel() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const cfg = useQuery<BillingConfig>({
+    queryKey: ["platform-billing-config"],
+    queryFn: () => api.get("/api/v1/platform/billing-config"),
+    staleTime: 30_000,
+  });
+
+  const [form, setForm] = useState({
+    adapter: "stub",
+    stripe_pk: "",
+    stripe_sk: "",
+    stripe_wh_secret: "",
+    billing_cycle: "monthly",
+    trial_days: 0,
+    default_currency: "BRL",
+    portal_return_url: "",
+  });
+  const [showSk, setShowSk] = useState(false);
+  const [showWh, setShowWh] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // Populate form from query once loaded
+  React.useEffect(() => {
+    if (cfg.data && !loaded) {
+      setForm(f => ({
+        ...f,
+        adapter: cfg.data!.adapter ?? "stub",
+        stripe_pk: cfg.data!.stripe_pk ?? "",
+        billing_cycle: cfg.data!.billing_cycle ?? "monthly",
+        trial_days: cfg.data!.trial_days ?? 0,
+        default_currency: cfg.data!.default_currency ?? "BRL",
+        portal_return_url: cfg.data!.portal_return_url ?? "",
+      }));
+      setLoaded(true);
+    }
+  }, [cfg.data, loaded]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      const payload: Record<string, unknown> = {
+        adapter: form.adapter,
+        billing_cycle: form.billing_cycle,
+        trial_days: Number(form.trial_days),
+        default_currency: form.default_currency,
+        portal_return_url: form.portal_return_url || null,
+      };
+      if (form.stripe_pk) payload.stripe_pk = form.stripe_pk;
+      if (form.stripe_sk) payload.stripe_sk = form.stripe_sk;
+      if (form.stripe_wh_secret) payload.stripe_wh_secret = form.stripe_wh_secret;
+      return api.put("/api/v1/platform/billing-config", payload);
+    },
+    onSuccess: () => {
+      toast({ title: "Configuração salva", variant: "success" });
+      qc.invalidateQueries({ queryKey: ["platform-billing-config"] });
+      setLoaded(false);
+      // Clear sensitive fields after save
+      setForm(f => ({ ...f, stripe_sk: "", stripe_wh_secret: "" }));
+    },
+    onError: (e: Error) => toast({ title: "Erro", description: e.message, variant: "destructive" }),
+  });
+
+  const data = cfg.data;
+
+  return (
+    <Card className="p-4 space-y-4">
+      <div className="flex items-center gap-2">
+        <Settings className="w-4 h-4 text-[var(--brand)]" />
+        <span className="text-sm font-semibold">Configuração do Provedor de Billing</span>
+        {cfg.isFetching && <Spinner className="w-3 h-3" />}
+      </div>
+
+      {/* Adapter selector */}
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-[var(--text-muted)]">Adapter</label>
+        <div className="flex gap-2">
+          {["stub", "stripe"].map(a => (
+            <button
+              key={a}
+              onClick={() => setForm(f => ({ ...f, adapter: a }))}
+              className={`text-xs px-3 py-1.5 rounded border transition-colors font-mono ${
+                form.adapter === a
+                  ? "bg-[var(--brand)] text-white border-transparent"
+                  : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--brand)]"
+              }`}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-[var(--text-muted)]">
+          {form.adapter === "stub"
+            ? "Stub: registra uso localmente sem cobrar. Ideal para desenvolvimento."
+            : "Stripe: cobrança real via Stripe Billing. Configure as chaves abaixo."}
+        </p>
+      </div>
+
+      {/* Stripe fields */}
+      {form.adapter === "stripe" && (
+        <div className="space-y-3 border border-[var(--border)] rounded p-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] mb-1">
+            <CreditCard className="w-3.5 h-3.5" /> Stripe
+          </div>
+
+          {/* Status indicators */}
+          {data && (
+            <div className="flex gap-3 text-xs flex-wrap">
+              <span className={`flex items-center gap-1 ${data.stripe_sk_configured ? "text-green-500" : "text-[var(--text-muted)]"}`}>
+                {data.stripe_sk_configured
+                  ? <CheckCircle2 className="w-3 h-3" />
+                  : <AlertCircle className="w-3 h-3" />}
+                Secret key {data.stripe_sk_configured ? "configurada" : "não configurada"}
+              </span>
+              <span className={`flex items-center gap-1 ${data.stripe_wh_configured ? "text-green-500" : "text-[var(--text-muted)]"}`}>
+                {data.stripe_wh_configured
+                  ? <CheckCircle2 className="w-3 h-3" />
+                  : <AlertCircle className="w-3 h-3" />}
+                Webhook secret {data.stripe_wh_configured ? "configurada" : "não configurada"}
+              </span>
+            </div>
+          )}
+
+          {/* Publishable key */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Publishable Key <span className="text-[10px] opacity-60">(pk_live_ ou pk_test_)</span>
+            </label>
+            <input
+              type="text"
+              value={form.stripe_pk}
+              onChange={e => setForm(f => ({ ...f, stripe_pk: e.target.value }))}
+              placeholder="pk_live_..."
+              className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+            />
+          </div>
+
+          {/* Secret key */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Secret Key <span className="text-[10px] opacity-60">(salva em OpenBao, nunca no banco)</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showSk ? "text" : "password"}
+                value={form.stripe_sk}
+                onChange={e => setForm(f => ({ ...f, stripe_sk: e.target.value }))}
+                placeholder={data?.stripe_sk_configured ? "••••• (já configurada — deixe em branco para manter)" : "sk_live_..."}
+                className="w-full text-xs px-2 py-1.5 pr-8 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSk(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                {showSk ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Webhook secret */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Webhook Secret <span className="text-[10px] opacity-60">(whsec_ — salvo em OpenBao)</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showWh ? "text" : "password"}
+                value={form.stripe_wh_secret}
+                onChange={e => setForm(f => ({ ...f, stripe_wh_secret: e.target.value }))}
+                placeholder={data?.stripe_wh_configured ? "••••• (já configurada — deixe em branco para manter)" : "whsec_..."}
+                className="w-full text-xs px-2 py-1.5 pr-8 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowWh(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                {showWh ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Billing settings */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Ciclo</label>
+          <select
+            value={form.billing_cycle}
+            onChange={e => setForm(f => ({ ...f, billing_cycle: e.target.value }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          >
+            <option value="monthly">Mensal</option>
+            <option value="annual">Anual</option>
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Trial (dias)</label>
+          <input
+            type="number"
+            min={0}
+            max={365}
+            value={form.trial_days}
+            onChange={e => setForm(f => ({ ...f, trial_days: Number(e.target.value) }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Moeda padrão</label>
+          <select
+            value={form.default_currency}
+            onChange={e => setForm(f => ({ ...f, default_currency: e.target.value }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          >
+            <option value="BRL">BRL</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-[var(--text-muted)]">URL de retorno do portal (após Customer Portal)</label>
+        <input
+          type="url"
+          value={form.portal_return_url}
+          onChange={e => setForm(f => ({ ...f, portal_return_url: e.target.value }))}
+          placeholder="https://app.seudominio.com/billing"
+          className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+        />
+      </div>
+
+      <div className="flex items-center justify-between pt-1">
+        {data?.updated_at && (
+          <p className="text-[10px] text-[var(--text-muted)]">
+            Atualizado em {new Date(data.updated_at).toLocaleString("pt-BR")}
+            {data.updated_by && ` por ${data.updated_by}`}
+          </p>
+        )}
+        <Button
+          size="sm"
+          onClick={() => save.mutate()}
+          disabled={save.isPending}
+          className="ml-auto"
+        >
+          {save.isPending ? <Spinner className="w-3 h-3" /> : <Settings className="w-3 h-3" />}
+          Salvar configuração
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function BillingTab() {
   const q = useQuery<BillingOverview>({
     queryKey: ["platform-billing"],
@@ -3527,6 +3798,9 @@ function BillingTab() {
 
   return (
     <div className="space-y-4">
+      {/* G15: Stripe configuration */}
+      <StripeConfigPanel />
+
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold">Billing Overview</span>
         {q.isFetching && <Spinner className="w-3 h-3" />}
