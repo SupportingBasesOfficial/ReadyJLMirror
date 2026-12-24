@@ -1082,11 +1082,14 @@ async def list_tenants(request: Request) -> list[dict]:
         cur = await conn.execute(
             """
             SELECT t.tenant_id, t.display_name, t.state,
-                   t.organization_id
+                   t.organization_id,
+                   t.stripe_customer_id, t.stripe_subscription_id
               FROM g1.tenants t ORDER BY t.tenant_id
             """)
         return [{"tenant_id": r[0], "display_name": r[1],
-                 "state": r[2], "organization_id": r[3]}
+                 "state": r[2], "organization_id": r[3],
+                 "stripe_customer_id": r[4],
+                 "stripe_subscription_id": r[5]}
                 for r in await cur.fetchall()]
 
 

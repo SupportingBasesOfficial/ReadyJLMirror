@@ -3801,6 +3801,9 @@ function BillingTab() {
       {/* G15: Stripe configuration */}
       <StripeConfigPanel />
 
+      {/* G15: Provision Stripe customer per tenant */}
+      <StripeProvisionPanel />
+
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold">Billing Overview</span>
         {q.isFetching && <Spinner className="w-3 h-3" />}
@@ -3862,6 +3865,208 @@ function BillingTab() {
         </>
       )}
     </div>
+  );
+}
+
+// ── Stripe Provision Panel ────────────────────────────────────────────────────
+
+interface TenantStripeRow {
+  tenant_id: string;
+  display_name: string | null;
+  state: string;
+  organization_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+}
+
+function StripeProvisionPanel() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const tenantsQ = useQuery<TenantStripeRow[]>({
+    queryKey: ["platform-tenants-stripe"],
+    queryFn: () => api.get("/api/v1/platform/tenants"),
+    staleTime: 15_000,
+  });
+
+  const [selected, setSelected] = useState<TenantStripeRow | null>(null);
+  const [form, setForm] = useState({ email: "", name: "", price_id: "" });
+  const [search, setSearch] = useState("");
+
+  const tenants = tenantsQ.data ?? [];
+  const filtered = tenants.filter(t =>
+    !search || (t.display_name ?? t.tenant_id).toLowerCase().includes(search.toLowerCase())
+  );
+
+  const provision = useMutation({
+    mutationFn: () => api.post("/api/v1/billing/stripe/provision-customer", {
+      tenant_id: selected!.tenant_id,
+      email: form.email.trim(),
+      name: form.name.trim(),
+      price_id: form.price_id.trim() || undefined,
+    }),
+    onSuccess: (res: { stripe_customer_id: string; stripe_subscription_id?: string }) => {
+      toast({
+        title: "Cliente Stripe criado",
+        description: `customer_id: ${res.stripe_customer_id}`,
+        variant: "success",
+      });
+      qc.invalidateQueries({ queryKey: ["platform-tenants-stripe"] });
+      setSelected(null);
+      setForm({ email: "", name: "", price_id: "" });
+    },
+    onError: (e: Error) => toast({ title: "Erro", description: e.message, variant: "destructive" }),
+  });
+
+  return (
+    <Card className="p-4 space-y-4">
+      <div className="flex items-center gap-2">
+        <CreditCard className="w-4 h-4 text-[var(--brand)]" />
+        <span className="text-sm font-semibold">Provisionar Cliente Stripe</span>
+        {tenantsQ.isFetching && <Spinner className="w-3 h-3" />}
+      </div>
+
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Filtrar tenants…"
+            className="w-full text-xs pl-7 pr-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          />
+        </div>
+        <div className="max-h-48 overflow-y-auto rounded border border-[var(--border)]">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-[var(--surface-2)]">
+              <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                <th className="text-left px-3 py-2 font-medium">Tenant</th>
+                <th className="text-left px-3 py-2 font-medium">Estado</th>
+                <th className="text-left px-3 py-2 font-medium">Stripe Customer</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {tenantsQ.isLoading ? (
+                <tr><td colSpan={4} className="px-3 py-4 text-center"><Spinner className="inline w-4 h-4" /></td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={4} className="px-3 py-3 text-center text-[var(--text-muted)]">Nenhum tenant encontrado</td></tr>
+              ) : filtered.map(t => (
+                <tr
+                  key={t.tenant_id}
+                  className={`border-b border-[var(--border)] cursor-pointer transition-colors ${
+                    selected?.tenant_id === t.tenant_id
+                      ? "bg-[var(--brand-muted)]"
+                      : "hover:bg-[var(--surface-2)]"
+                  }`}
+                  onClick={() => {
+                    setSelected(t);
+                    setForm({ email: "", name: t.display_name ?? "", price_id: "" });
+                  }}
+                >
+                  <td className="px-3 py-2">
+                    <div className="font-medium">{t.display_name ?? t.tenant_id}</div>
+                    <div className="font-mono text-[10px] text-[var(--text-muted)]">{t.tenant_id}</div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <Badge variant={t.state === "active" ? "success" : "secondary"}>{t.state}</Badge>
+                  </td>
+                  <td className="px-3 py-2">
+                    {t.stripe_customer_id ? (
+                      <span className="flex items-center gap-1 text-green-500">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span className="font-mono text-[10px]">{t.stripe_customer_id.slice(0, 18)}…</span>
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text-muted)]">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <Button
+                      size="sm"
+                      variant={t.stripe_customer_id ? "outline" : "default"}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setSelected(t);
+                        setForm({ email: "", name: t.display_name ?? "", price_id: "" });
+                      }}
+                    >
+                      {t.stripe_customer_id ? "Re-provisionar" : "Provisionar"}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selected && (
+        <div className="border border-[var(--border)] rounded p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold">{selected.display_name ?? selected.tenant_id}</span>
+            <button onClick={() => setSelected(null)} className="text-[var(--text-muted)] hover:text-[var(--text)]">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {selected.stripe_customer_id && (
+            <div className="text-xs text-amber-500 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" />
+              Já possui customer <span className="font-mono ml-1">{selected.stripe_customer_id}</span>. Re-provisionar vai sobrescrever.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[var(--text-muted)]">Email de faturamento</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                placeholder="billing@empresa.com"
+                className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[var(--text-muted)]">Nome do cliente</label>
+              <input
+                type="text"
+                value={form.name}
+                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                placeholder="Empresa Ltda"
+                className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Stripe Price ID <span className="opacity-60">(opcional — cria subscription imediatamente)</span>
+            </label>
+            <input
+              type="text"
+              value={form.price_id}
+              onChange={e => setForm(f => ({ ...f, price_id: e.target.value }))}
+              placeholder="price_1..."
+              className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => provision.mutate()}
+              disabled={provision.isPending || !form.email.trim() || !form.name.trim()}
+            >
+              {provision.isPending ? <Spinner className="w-3 h-3" /> : <CreditCard className="w-3 h-3" />}
+              Criar no Stripe
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 
