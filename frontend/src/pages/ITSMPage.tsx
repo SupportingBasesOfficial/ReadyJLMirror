@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
@@ -226,6 +227,7 @@ function RFCDetail({ rfc, tenantId, onBack }: {
   const [approvalNotes, setApprovalNotes] = useState("");
   const [schedStart, setSchedStart] = useState(rfc.planned_start?.slice(0, 16) ?? "");
   const [schedEnd, setSchedEnd] = useState(rfc.planned_end?.slice(0, 16) ?? "");
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
 
   const detail = useQuery({
     queryKey: ["itsm-rfc", rfc.rfc_id],
@@ -308,7 +310,7 @@ function RFCDetail({ rfc, tenantId, onBack }: {
         <span className="text-xs text-[var(--text-muted)] capitalize">{CATEGORY_LABELS[d.category] ?? d.category}</span>
         {isCancellable && (
           <button
-            onClick={() => { if (confirm("Cancelar esta RFC?")) transMut.mutate({ state: "cancelled" }); }}
+            onClick={() => setShowCancelConfirm(true)}
             className="ml-auto text-xs text-[var(--text-muted)] hover:text-[var(--red)] transition-colors">
             Cancelar RFC
           </button>
@@ -524,6 +526,15 @@ function RFCDetail({ rfc, tenantId, onBack }: {
           )}
         </div>
       )}
+      <ConfirmModal
+        open={showCancelConfirm}
+        title="Cancelar RFC"
+        message="Tem certeza que deseja cancelar esta RFC? Esta ação não pode ser desfeita."
+        confirmLabel="Cancelar RFC"
+        cancelLabel="Voltar"
+        onConfirm={() => { transMut.mutate({ state: "cancelled" }); setShowCancelConfirm(false); }}
+        onCancel={() => setShowCancelConfirm(false)}
+      />
     </div>
   );
 }

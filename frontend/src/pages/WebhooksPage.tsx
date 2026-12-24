@@ -8,6 +8,7 @@ import {
   Clock, ChevronDown, ChevronRight, Eye, EyeOff, Edit2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 interface WebhookEndpoint {
   endpoint_id: string;
@@ -58,7 +59,7 @@ function DeliveryHistory({ endpointId }: { endpointId: string }) {
   });
   const rows = q.data ?? [];
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden text-sm">
+    <div className="border border-[var(--border)] rounded-lg overflow-hidden text-sm">
       {q.isLoading ? (
         <div className="p-4 text-gray-400">Carregando...</div>
       ) : rows.length === 0 ? (
@@ -66,7 +67,7 @@ function DeliveryHistory({ endpointId }: { endpointId: string }) {
       ) : (
         <table className="w-full text-xs">
           <thead>
-            <tr className="bg-gray-50 dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
+            <tr className="bg-[var(--surface)] border-b border-[var(--border)]">
               <th className="text-left px-3 py-2 font-medium text-gray-500">Evento</th>
               <th className="text-left px-3 py-2 font-medium text-gray-500">Status</th>
               <th className="text-left px-3 py-2 font-medium text-gray-500">Código</th>
@@ -75,8 +76,8 @@ function DeliveryHistory({ endpointId }: { endpointId: string }) {
           </thead>
           <tbody>
             {rows.map(d => (
-              <tr key={d.delivery_id} className="border-b border-gray-100 dark:border-gray-800 last:border-0">
-                <td className="px-3 py-2 font-mono text-gray-700 dark:text-gray-300">{d.event_type}</td>
+              <tr key={d.delivery_id} className="border-b border-[var(--border)] last:border-0">
+                <td className="px-3 py-2 font-mono text-[var(--text)]">{d.event_type}</td>
                 <td className="px-3 py-2">{statusBadge(d.status)}</td>
                 <td className="px-3 py-2 text-gray-500">{d.response_code ?? "—"}</td>
                 <td className="px-3 py-2 text-gray-400">
@@ -118,29 +119,29 @@ function EndpointModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 dark:bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
-        <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+      <div className="bg-[var(--surface)] rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <h2 className="text-lg font-bold text-[var(--text)]">
           {initial.endpoint_id ? "Editar endpoint" : "Novo endpoint"}
         </h2>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Nome</label>
-            <input className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-teal-500"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Nome</label>
+            <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500"
               value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Slack alertas" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">URL (https://)</label>
-            <input className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-teal-500"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">URL (https://)</label>
+            <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500"
               value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))} placeholder="https://..." />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
               Secret (mín. 16 chars — usado no HMAC-SHA256)
             </label>
             <div className="relative">
               <input
-                className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-teal-500 pr-9"
+                className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500 pr-9"
                 type={showSecret ? "text" : "password"}
                 value={form.secret}
                 onChange={e => setForm(f => ({ ...f, secret: e.target.value }))}
@@ -153,13 +154,13 @@ function EndpointModal({
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">Eventos</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-2">Eventos</label>
             <div className="grid grid-cols-2 gap-1">
               {ALL_EVENTS.map(evt => (
                 <label key={evt} className="flex items-center gap-2 text-xs cursor-pointer">
                   <input type="checkbox" checked={form.event_types.includes(evt)}
                     onChange={() => toggleEvent(evt)} className="accent-teal-600" />
-                  <span className="font-mono text-gray-700 dark:text-gray-300">{evt}</span>
+                  <span className="font-mono text-[var(--text)]">{evt}</span>
                 </label>
               ))}
             </div>
@@ -167,7 +168,7 @@ function EndpointModal({
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={form.enabled}
               onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))} className="accent-teal-600" />
-            <span className="text-gray-700 dark:text-gray-300">Habilitado</span>
+            <span className="text-[var(--text)]">Habilitado</span>
           </label>
         </div>
 
@@ -190,6 +191,7 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
 
   const [expanded, setExpanded] = useState<string | null>(null);
   const [modalEndpoint, setModalEndpoint] = useState<(FormData & { endpoint_id?: string }) | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
 
   const q = useQuery<WebhookEndpoint[]>({
     queryKey: ["webhooks", tenantId],
@@ -233,12 +235,12 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
     <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <Webhook className="w-5 h-5 text-teal-600" />
             Webhooks de Saída
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            Endpoints HTTPS com assinatura HMAC-SHA256 no header <code className="font-mono bg-gray-100 dark:bg-gray-800 px-1 rounded text-xs">X-JLMirror-Signature</code>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
+            Endpoints HTTPS com assinatura HMAC-SHA256 no header <code className="font-mono bg-[var(--surface-2)] px-1 rounded text-xs">X-JLMirror-Signature</code>
           </p>
         </div>
         {canOperate && (
@@ -264,16 +266,16 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
       ) : (
         <div className="space-y-2">
           {endpoints.map(ep => (
-            <div key={ep.endpoint_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900">
+            <div key={ep.endpoint_id} className="border border-[var(--border)] rounded-lg overflow-hidden">
+              <div className="flex items-center gap-3 px-4 py-3 bg-[var(--surface)]">
                 <button onClick={() => setExpanded(expanded === ep.endpoint_id ? null : ep.endpoint_id)}
                   className="text-gray-400 hover:text-gray-600 flex-shrink-0">
                   {expanded === ep.endpoint_id ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                 </button>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-medium text-gray-800 dark:text-gray-100 text-sm">{ep.name}</span>
-                    <span className={`text-xs px-1.5 py-0.5 rounded ${ep.enabled ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-500 dark:bg-gray-800"}`}>
+                    <span className="font-medium text-[var(--text)] text-sm">{ep.name}</span>
+                    <span className={`text-xs px-1.5 py-0.5 rounded ${ep.enabled ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-500"}`}>
                       {ep.enabled ? "ativo" : "inativo"}
                     </span>
                     {statusBadge(ep.last_status)}
@@ -286,20 +288,20 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
                       title="Testar"
                       disabled={testMut.isPending}
                       onClick={() => testMut.mutate(ep.endpoint_id)}
-                      className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-teal-600 disabled:opacity-40">
+                      className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-teal-600 disabled:opacity-40">
                       <TestTube2 className="w-4 h-4" />
                     </button>
                     <button
                       title="Editar"
                       onClick={() => setModalEndpoint({ ...ep, secret: "" })}
-                      className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-blue-600">
+                      className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-blue-600">
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       title="Excluir"
                       disabled={deleteMut.isPending}
-                      onClick={() => { if (confirm(`Excluir webhook "${ep.name}"?`)) deleteMut.mutate(ep.endpoint_id); }}
-                      className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-red-600 disabled:opacity-40">
+                      onClick={() => setDeleteTarget(ep.endpoint_id)}
+                      className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-red-600 disabled:opacity-40">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -307,16 +309,16 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
               </div>
 
               {expanded === ep.endpoint_id && (
-                <div className="border-t border-gray-100 dark:border-gray-800 p-4 space-y-3 bg-gray-50 dark:bg-gray-800/30">
+                <div className="border-t border-[var(--border)] p-4 space-y-3 bg-[var(--surface)]/30">
                   <div className="flex flex-wrap gap-1">
                     {ep.event_types.map(evt => (
-                      <span key={evt} className="text-xs font-mono bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 px-1.5 py-0.5 rounded">
+                      <span key={evt} className="text-xs font-mono bg-[var(--surface-2)] text-[var(--text-muted)] px-1.5 py-0.5 rounded">
                         {evt}
                       </span>
                     ))}
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">Histórico de entregas (últimas 50)</h4>
+                    <h4 className="text-xs font-semibold text-[var(--text-muted)] mb-2">Histórico de entregas (últimas 50)</h4>
                     <DeliveryHistory endpointId={ep.endpoint_id} />
                   </div>
                 </div>
@@ -334,6 +336,14 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
           saving={createMut.isPending || updateMut.isPending}
         />
       )}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title="Excluir webhook"
+        message="Tem certeza? Esta ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        onConfirm={() => { deleteMut.mutate(deleteTarget!); setDeleteTarget(null); }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }

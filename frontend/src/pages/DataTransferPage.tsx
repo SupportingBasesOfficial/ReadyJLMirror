@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
@@ -58,19 +59,19 @@ function fmtBytes(b: number | null) {
 }
 
 const EXPORT_STATUS: Record<ExportStatus, { label: string; cls: string; Icon: typeof Clock }> = {
-  pending:   { label: "Aguardando", cls: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300", Icon: Clock },
+  pending:   { label: "Aguardando", cls: "bg-gray-100 text-gray-700", Icon: Clock },
   running:   { label: "Exportando", cls: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300", Icon: Loader2 },
   completed: { label: "Concluído",  cls: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300", Icon: CheckCircle },
   failed:    { label: "Falhou",     cls: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300", Icon: XCircle },
 };
 
 const IMPORT_STATUS: Record<ImportStatus, { label: string; cls: string; Icon: typeof Clock }> = {
-  pending:    { label: "Aguardando",  cls: "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300", Icon: Clock },
+  pending:    { label: "Aguardando",  cls: "bg-gray-100 text-gray-700", Icon: Clock },
   validating: { label: "Validando",   cls: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300", Icon: AlertTriangle },
   importing:  { label: "Importando",  cls: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300", Icon: Loader2 },
   completed:  { label: "Concluído",   cls: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300", Icon: CheckCircle },
   failed:     { label: "Falhou",      cls: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300", Icon: XCircle },
-  cancelled:  { label: "Cancelado",   cls: "bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400", Icon: XCircle },
+  cancelled:  { label: "Cancelado",   cls: "bg-gray-100 text-gray-600", Icon: XCircle },
 };
 
 function StatusBadge({ status, type }: { status: string; type: "export" | "import" }) {
@@ -91,10 +92,10 @@ function StatCard({ icon: Icon, label, value, color }: {
   icon: typeof Download; label: string; value: number; color: string;
 }) {
   return (
-    <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 flex items-center gap-3">
+    <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg p-4 flex items-center gap-3">
       <div className={`p-2 rounded-lg ${color}`}><Icon size={20} /></div>
-      <div><p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
-        <p className="text-xl font-semibold text-gray-900 dark:text-white">{value}</p></div>
+      <div><p className="text-xs text-[var(--text-muted)]">{label}</p>
+        <p className="text-xl font-semibold text-[var(--text)]">{value}</p></div>
     </div>
   );
 }
@@ -112,33 +113,33 @@ function ExportModal({ templates, onClose, onSave }: {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Nova Exportação</h2>
+      <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">Nova Exportação</h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Template (opcional)</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Template (opcional)</label>
             <select value={templateId} onChange={e => setTemplateId(e.target.value)}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               <option value="">— sem template —</option>
               {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Formato</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors
                     ${format === f
                       ? "bg-blue-600 text-white border-blue-600"
-                      : "border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}>
+                      : "border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)]"}`}>
                   {f.toUpperCase()}
                 </button>
               ))}
@@ -146,7 +147,7 @@ function ExportModal({ templates, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
           <button onClick={() => onSave({ entity_type: entityType, format, template_id: templateId || undefined })}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
             Iniciar exportação
@@ -169,38 +170,38 @@ function ImportModal({ onClose, onSave }: {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">Nova Importação</h2>
+      <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">Nova Importação</h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Formato</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors
                     ${format === f
                       ? "bg-blue-600 text-white border-blue-600"
-                      : "border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}>
+                      : "border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)]"}`}>
                   {f.toUpperCase()}
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome do arquivo</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Nome do arquivo</label>
             <input value={fileName} onChange={e => setFileName(e.target.value)} placeholder="devices_2026-11.csv"
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm" />
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
           <button onClick={() => onSave({ entity_type: entityType, format, file_name: fileName })}
             disabled={!fileName}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
@@ -225,32 +226,32 @@ function TemplateModal({ initial, onClose, onSave }: {
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
+      <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
+        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">
           {initial ? "Editar template" : "Novo template"}
         </h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Nome</label>
             <input value={name} onChange={e => setName(e.target.value)}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
-              className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm">
+              className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Formato padrão</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato padrão</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium border transition-colors
                     ${format === f
                       ? "bg-blue-600 text-white border-blue-600"
-                      : "border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"}`}>
+                      : "border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)]"}`}>
                   {f.toUpperCase()}
                 </button>
               ))}
@@ -258,7 +259,7 @@ function TemplateModal({ initial, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-gray-400 hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
           <button onClick={() => onSave({ name, entity_type: entityType, format })}
             disabled={!name}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
@@ -282,13 +283,13 @@ function ImportRow({ job, onConfirm, onCancel }: {
   const hasErrors = job.errors && job.errors.length > 0;
 
   return (
-    <div className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-      <div className="flex items-center gap-3 p-3 bg-white dark:bg-gray-800">
+    <div className="border border-[var(--border)] rounded-lg overflow-hidden">
+      <div className="flex items-center gap-3 p-3 bg-[var(--surface)]">
         <button onClick={() => setExpanded(v => !v)} className="text-gray-400 hover:text-gray-600">
           {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{job.file_name}</p>
+          <p className="text-sm font-medium text-[var(--text)] truncate">{job.file_name}</p>
           <p className="text-xs text-gray-500">{job.entity_type} · {job.format.toUpperCase()} · {fmt.dt(job.created_at)}</p>
         </div>
         <StatusBadge status={job.status} type="import" />
@@ -311,12 +312,12 @@ function ImportRow({ job, onConfirm, onCancel }: {
         )}
       </div>
       {expanded && (
-        <div className="border-t border-gray-200 dark:border-gray-700 p-3 bg-gray-50 dark:bg-gray-900/50 text-xs space-y-1">
-          <p><span className="text-gray-500">Tamanho:</span> <span className="text-gray-800 dark:text-gray-200">{fmtBytes(job.file_size_bytes)}</span></p>
+        <div className="border-t border-[var(--border)] p-3 bg-[var(--surface)]/50 text-xs space-y-1">
+          <p><span className="text-gray-500">Tamanho:</span> <span className="text-[var(--text)]">{fmtBytes(job.file_size_bytes)}</span></p>
           {job.error_message && <p className="text-red-600">{job.error_message}</p>}
           {hasErrors && (
             <div className="mt-2">
-              <p className="font-medium text-gray-700 dark:text-gray-300 mb-1">{job.error_count} erro(s):</p>
+              <p className="font-medium text-[var(--text)] mb-1">{job.error_count} erro(s):</p>
               <div className="max-h-40 overflow-y-auto space-y-1">
                 {job.errors.slice(0, 20).map((e, i) => (
                   <p key={i} className="text-red-500">Linha {e.row}: {e.message}</p>
@@ -342,6 +343,7 @@ export function DataTransferPage({ tenantId }: Props) {
   const [showExportModal, setShowExportModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [templateModal, setTemplateModal] = useState<ExportTemplate | null | "new">(null);
+  const [deleteTemplateId, setDeleteTemplateId] = useState<string | null>(null);
 
   const { data: stats } = useQuery<Stats>({
     queryKey: ["data-transfer-stats", tenantId],
@@ -412,7 +414,7 @@ export function DataTransferPage({ tenantId }: Props) {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+        <h1 className="text-2xl font-bold text-[var(--text)]">
           {t("nav.data_transfer", "Transferência de Dados")}
         </h1>
         <div className="flex gap-2">
@@ -440,7 +442,7 @@ export function DataTransferPage({ tenantId }: Props) {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-          <StatCard icon={Clock} label="Exports pendentes" value={stats.pending_exports} color="bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300" />
+          <StatCard icon={Clock} label="Exports pendentes" value={stats.pending_exports} color="bg-gray-100 text-gray-600" />
           <StatCard icon={Loader2} label="Exports em andamento" value={stats.running_exports} color="bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300" />
           <StatCard icon={CheckCircle} label="Exports concluídos" value={stats.completed_exports} color="bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300" />
           <StatCard icon={XCircle} label="Exports falharam" value={stats.failed_exports} color="bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300" />
@@ -450,16 +452,16 @@ export function DataTransferPage({ tenantId }: Props) {
       )}
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 dark:border-gray-700 flex gap-6">
+      <div className="border-b border-[var(--border)] flex gap-6">
         {TABS.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={`pb-3 text-sm font-medium transition-colors flex items-center gap-1.5
               ${tab === t.id
                 ? "border-b-2 border-blue-600 text-blue-600"
-                : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"}`}>
+                : "text-gray-500 hover:text-gray-700"}`}>
             {t.label}
             {t.count !== undefined && (
-              <span className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs px-1.5 py-0.5 rounded-full">
+              <span className="bg-[var(--surface-2)] text-[var(--text-muted)] text-xs px-1.5 py-0.5 rounded-full">
                 {t.count}
               </span>
             )}
@@ -476,9 +478,9 @@ export function DataTransferPage({ tenantId }: Props) {
               <p>Nenhuma exportação ainda</p>
             </div>
           ) : (
-            <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-900/50 text-xs text-gray-500">
+                <thead className="bg-[var(--surface)]/50 text-xs text-gray-500">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium">Entidade</th>
                     <th className="text-left px-4 py-3 font-medium">Formato</th>
@@ -489,21 +491,21 @@ export function DataTransferPage({ tenantId }: Props) {
                     <th className="text-left px-4 py-3 font-medium">Criado em</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody className="divide-y divide-gray-100">
                   {exports.map(j => (
-                    <tr key={j.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{j.entity_type}</td>
+                    <tr key={j.id} className="hover:bg-[var(--surface-2)]/30">
+                      <td className="px-4 py-3 font-medium text-[var(--text)]">{j.entity_type}</td>
                       <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded text-xs">
+                        <span className="px-2 py-0.5 bg-[var(--surface-2)] text-[var(--text)] rounded text-xs">
                           {j.format.toUpperCase()}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-500">{j.template_name ?? "—"}</td>
                       <td className="px-4 py-3"><StatusBadge status={j.status} type="export" /></td>
-                      <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300">
+                      <td className="px-4 py-3 text-right text-[var(--text-muted)]">
                         {j.row_count != null ? j.row_count.toLocaleString("pt-BR") : "—"}
                       </td>
-                      <td className="px-4 py-3 text-right text-gray-600 dark:text-gray-300">{fmtBytes(j.file_size_bytes)}</td>
+                      <td className="px-4 py-3 text-right text-[var(--text-muted)]">{fmtBytes(j.file_size_bytes)}</td>
                       <td className="px-4 py-3 text-gray-500">{fmt.dt(j.created_at)}</td>
                     </tr>
                   ))}
@@ -539,9 +541,9 @@ export function DataTransferPage({ tenantId }: Props) {
               <p>Nenhum template ainda</p>
             </div>
           ) : (
-            <div className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+            <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 dark:bg-gray-900/50 text-xs text-gray-500">
+                <thead className="bg-[var(--surface)]/50 text-xs text-gray-500">
                   <tr>
                     <th className="text-left px-4 py-3 font-medium">Nome</th>
                     <th className="text-left px-4 py-3 font-medium">Entidade</th>
@@ -551,13 +553,13 @@ export function DataTransferPage({ tenantId }: Props) {
                     <th className="px-4 py-3"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                <tbody className="divide-y divide-gray-100">
                   {templates.map(t => (
-                    <tr key={t.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/30">
-                      <td className="px-4 py-3 font-medium text-gray-900 dark:text-white">{t.name}</td>
-                      <td className="px-4 py-3 text-gray-600 dark:text-gray-300">{t.entity_type}</td>
+                    <tr key={t.id} className="hover:bg-[var(--surface-2)]/30">
+                      <td className="px-4 py-3 font-medium text-[var(--text)]">{t.name}</td>
+                      <td className="px-4 py-3 text-[var(--text-muted)]">{t.entity_type}</td>
                       <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded text-xs">
+                        <span className="px-2 py-0.5 bg-[var(--surface-2)] text-[var(--text)] rounded text-xs">
                           {t.format.toUpperCase()}
                         </span>
                       </td>
@@ -569,7 +571,7 @@ export function DataTransferPage({ tenantId }: Props) {
                             className="text-xs text-blue-600 hover:text-blue-800 dark:text-blue-400">
                             Editar
                           </button>
-                          <button onClick={() => { if (confirm("Excluir template?")) deleteTemplate.mutate(t.id); }}
+                          <button onClick={() => setDeleteTemplateId(t.id)}
                             className="text-gray-400 hover:text-red-500">
                             <Trash2 size={14} />
                           </button>
@@ -599,6 +601,14 @@ export function DataTransferPage({ tenantId }: Props) {
           onClose={() => setTemplateModal(null)}
           onSave={data => saveTemplate.mutate(templateModal === "new" ? data : { ...data, id: (templateModal as ExportTemplate).id })} />
       )}
+      <ConfirmModal
+        open={!!deleteTemplateId}
+        title="Excluir template"
+        message="Tem certeza? Esta ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        onConfirm={() => { deleteTemplate.mutate(deleteTemplateId!); setDeleteTemplateId(null); }}
+        onCancel={() => setDeleteTemplateId(null)}
+      />
     </div>
   );
 }

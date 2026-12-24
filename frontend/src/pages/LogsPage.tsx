@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
 import { FileText, BarChart3, AlertCircle, Info, Bug, Zap, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 interface LogEntry {
   entry_id: string;
@@ -45,9 +46,9 @@ function levelColor(level: string): string {
     case "ERROR": return "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300";
     case "WARN":  return "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300";
     case "INFO":  return "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300";
-    case "DEBUG": return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
+    case "DEBUG": return "bg-gray-100 text-gray-600";
     case "TRACE": return "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300";
-    default:      return "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300";
+    default:      return "bg-gray-100 text-gray-600";
   }
 }
 
@@ -65,9 +66,9 @@ function LogRow({ entry }: { entry: LogEntry }) {
   const [expanded, setExpanded] = useState(false);
   const hasExtra = !!entry.metadata || !!entry.source;
   return (
-    <div className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+    <div className="border-b border-[var(--border)] last:border-0">
       <div
-        className="flex items-start gap-3 px-4 py-2 hover:bg-gray-50 dark:hover:bg-gray-800/40 cursor-pointer"
+        className="flex items-start gap-3 px-4 py-2 hover:bg-[var(--surface-2)]/40 cursor-pointer"
         onClick={() => hasExtra && setExpanded(!expanded)}
       >
         <span className="text-xs text-gray-400 w-32 flex-shrink-0 font-mono mt-0.5">
@@ -77,11 +78,11 @@ function LogRow({ entry }: { entry: LogEntry }) {
           <LevelIcon level={entry.level} />{entry.level}
         </span>
         {entry.resource_id && (
-          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded flex-shrink-0">
+          <span className="text-xs text-[var(--text-muted)] font-mono bg-[var(--surface-2)] px-1.5 py-0.5 rounded flex-shrink-0">
             {entry.resource_id}
           </span>
         )}
-        <span className="text-sm text-gray-800 dark:text-gray-100 flex-1 font-mono whitespace-pre-wrap break-all">
+        <span className="text-sm text-[var(--text)] flex-1 font-mono whitespace-pre-wrap break-all">
           {entry.message}
         </span>
         {hasExtra && (
@@ -91,10 +92,10 @@ function LogRow({ entry }: { entry: LogEntry }) {
         )}
       </div>
       {expanded && hasExtra && (
-        <div className="px-4 pb-3 ml-32 text-xs text-gray-500 dark:text-gray-400 space-y-1">
+        <div className="px-4 pb-3 ml-32 text-xs text-[var(--text-muted)] space-y-1">
           {entry.source && <div><span className="font-semibold">source:</span> {entry.source}</div>}
           {entry.metadata && (
-            <pre className="bg-gray-100 dark:bg-gray-800 rounded p-2 text-xs overflow-auto max-h-40">
+            <pre className="bg-[var(--surface-2)] rounded p-2 text-xs overflow-auto max-h-40">
               {JSON.stringify(entry.metadata, null, 2)}
             </pre>
           )}
@@ -121,7 +122,7 @@ function StatsTab({ tenantId }: { tenantId: string }) {
           <button
             key={opt.value}
             onClick={() => setHours(opt.value)}
-            className={`px-3 py-1 rounded text-sm ${hours === opt.value ? "bg-teal-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+            className={`px-3 py-1 rounded text-sm ${hours === opt.value ? "bg-teal-700 text-white" : "bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"}`}
           >
             {opt.label}
           </button>
@@ -134,11 +135,11 @@ function StatsTab({ tenantId }: { tenantId: string }) {
         <>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             {LEVELS.map(lvl => (
-              <div key={lvl} className="rounded-lg border border-gray-100 dark:border-gray-800 p-3 text-center">
+              <div key={lvl} className="rounded-lg border border-[var(--border)] p-3 text-center">
                 <div className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded mb-2 ${levelColor(lvl)}`}>
                   <LevelIcon level={lvl} />{lvl}
                 </div>
-                <div className="text-2xl font-bold text-gray-800 dark:text-gray-100">
+                <div className="text-2xl font-bold text-[var(--text)]">
                   {(stats.by_level[lvl] ?? 0).toLocaleString()}
                 </div>
               </div>
@@ -154,14 +155,14 @@ function StatsTab({ tenantId }: { tenantId: string }) {
 
           {stats.top_resources.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Top recursos</h3>
+              <h3 className="text-sm font-semibold text-[var(--text)] mb-2">Top recursos</h3>
               <div className="space-y-1">
                 {stats.top_resources.map(r => (
                   <div key={r.resource_id} className="flex items-center gap-2 text-sm">
-                    <span className="font-mono text-gray-600 dark:text-gray-300 text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded w-48 truncate">
+                    <span className="font-mono text-[var(--text-muted)] text-xs bg-[var(--surface-2)] px-1.5 py-0.5 rounded w-48 truncate">
                       {r.resource_id}
                     </span>
-                    <div className="flex-1 bg-gray-100 dark:bg-gray-800 rounded h-2 overflow-hidden">
+                    <div className="flex-1 bg-[var(--surface-2)] rounded h-2 overflow-hidden">
                       <div
                         className="h-2 bg-teal-600 rounded"
                         style={{ width: `${Math.round((r.count / (stats.top_resources[0]?.count || 1)) * 100)}%` }}
@@ -176,7 +177,7 @@ function StatsTab({ tenantId }: { tenantId: string }) {
 
           {stats.hourly_trend.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Tendência (últimas 24h)</h3>
+              <h3 className="text-sm font-semibold text-[var(--text)] mb-2">Tendência (últimas 24h)</h3>
               <div className="flex items-end gap-0.5 h-16">
                 {stats.hourly_trend.map(h => {
                   const max = Math.max(...stats.hourly_trend.map(x => x.count), 1);
@@ -202,6 +203,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
   const canAdmin = usePermission("tenant:admin");
 
   const [tab, setTab] = useState<"logs" | "stats">("logs");
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [level, setLevel] = useState<string>("");
   const [pattern, setPattern] = useState("");
   const [debouncedPattern, setDebouncedPattern] = useState("");
@@ -244,18 +246,18 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
     <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <FileText className="w-5 h-5 text-teal-600" />
             {t("nav.logs", "Logs")}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Ingestão e busca de logs por tenant</p>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">Ingestão e busca de logs por tenant</p>
         </div>
         {canAdmin && (
           <Button
             variant="outline"
             size="sm"
             className="text-red-600 border-red-200 hover:bg-red-50 dark:text-red-400 dark:border-red-800 dark:hover:bg-red-900/20"
-            onClick={() => { if (confirm("Excluir logs com mais de 30 dias?")) clearMut.mutate(30); }}
+            onClick={() => setShowClearConfirm(true)}
             disabled={clearMut.isPending}
           >
             <Trash2 className="w-4 h-4 mr-1" />Limpar &gt;30d
@@ -264,12 +266,12 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex gap-1 border-b border-[var(--border)]">
         {([["logs", "Logs", FileText], ["stats", "Estatísticas", BarChart3]] as const).map(([id, label, Icon]) => (
           <button
             key={id}
             onClick={() => setTab(id as "logs" | "stats")}
-            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === id ? "border-teal-600 text-teal-700 dark:text-teal-400" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"}`}
+            className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${tab === id ? "border-teal-600 text-teal-700 dark:text-teal-400" : "border-transparent text-gray-500 hover:text-gray-700"}`}
           >
             <Icon className="w-4 h-4" />{label}
           </button>
@@ -285,7 +287,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
             <div className="flex gap-1">
               <button
                 onClick={() => { setLevel(""); setOffset(0); }}
-                className={`px-2 py-1 rounded text-xs ${level === "" ? "bg-gray-800 text-white dark:bg-gray-200 dark:text-gray-900" : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+                className={`px-2 py-1 rounded text-xs ${level === "" ? "bg-gray-800 text-white" : "bg-[var(--surface-2)] text-[var(--text-muted)] hover:bg-[var(--surface-2)]"}`}
               >
                 TODOS
               </button>
@@ -293,14 +295,14 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
                 <button
                   key={lvl}
                   onClick={() => { setLevel(lvl === level ? "" : lvl); setOffset(0); }}
-                  className={`px-2 py-1 rounded text-xs font-semibold ${level === lvl ? levelColor(lvl) + " ring-1 ring-current" : "bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+                  className={`px-2 py-1 rounded text-xs font-semibold ${level === lvl ? levelColor(lvl) + " ring-1 ring-current" : "bg-[var(--surface-2)] text-gray-500 hover:bg-[var(--surface-2)]"}`}
                 >
                   {lvl}
                 </button>
               ))}
             </div>
             <input
-              className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 w-56 focus:outline-none focus:ring-1 focus:ring-teal-500"
+              className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)] w-56 focus:outline-none focus:ring-1 focus:ring-teal-500"
               placeholder="Busca (regex)..."
               value={pattern}
               onChange={e => handlePatternChange(e.target.value)}
@@ -310,7 +312,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
                 <button
                   key={opt.value}
                   onClick={() => { setHours(opt.value); setOffset(0); }}
-                  className={`px-2 py-1 rounded text-xs ${hours === opt.value ? "bg-teal-700 text-white" : "bg-gray-100 dark:bg-gray-800 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700"}`}
+                  className={`px-2 py-1 rounded text-xs ${hours === opt.value ? "bg-teal-700 text-white" : "bg-[var(--surface-2)] text-gray-500 hover:bg-[var(--surface-2)]"}`}
                 >
                   {opt.label}
                 </button>
@@ -319,18 +321,18 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
           </div>
 
           {/* Results */}
-          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-            <div className="px-4 py-2 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
-              <span className="text-xs text-gray-500 dark:text-gray-400">
+          <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
+            <div className="px-4 py-2 border-b border-[var(--border)] flex items-center justify-between">
+              <span className="text-xs text-[var(--text-muted)]">
                 {q.isLoading ? "Carregando..." : `${total.toLocaleString()} entradas`}
               </span>
               {total > 100 && (
                 <div className="flex gap-1">
                   <button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 100))}
-                    className="px-2 py-0.5 text-xs rounded bg-gray-100 dark:bg-gray-800 disabled:opacity-30">‹</button>
+                    className="px-2 py-0.5 text-xs rounded bg-[var(--surface-2)] disabled:opacity-30">‹</button>
                   <span className="text-xs text-gray-400 px-1">{Math.floor(offset / 100) + 1} / {Math.ceil(total / 100)}</span>
                   <button disabled={offset + 100 >= total} onClick={() => setOffset(offset + 100)}
-                    className="px-2 py-0.5 text-xs rounded bg-gray-100 dark:bg-gray-800 disabled:opacity-30">›</button>
+                    className="px-2 py-0.5 text-xs rounded bg-[var(--surface-2)] disabled:opacity-30">›</button>
                 </div>
               )}
             </div>
@@ -348,6 +350,14 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
           </div>
         </>
       )}
+      <ConfirmModal
+        open={showClearConfirm}
+        title="Limpar logs antigos"
+        message="Excluir todos os logs com mais de 30 dias? Esta ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        onConfirm={() => { clearMut.mutate(30); setShowClearConfirm(false); }}
+        onCancel={() => setShowClearConfirm(false)}
+      />
     </div>
   );
 }

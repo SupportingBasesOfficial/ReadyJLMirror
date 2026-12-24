@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { useFmt } from "@/hooks/usePreferences";
@@ -92,7 +93,7 @@ function StatusBadge({ status }: { status: string }) {
     failed: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
     running: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
     pending: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    cancelled: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
+    cancelled: "bg-gray-100 text-gray-500",
   };
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${cls[status] || cls.pending}`}>
@@ -112,7 +113,7 @@ function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: st
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-gray-500 bg-gray-100 dark:bg-gray-800">
+          <tr className="text-gray-500 bg-[var(--surface-2)]">
             <th className="px-3 py-1.5 text-left font-medium">Nome</th>
             {showNs && <th className="px-3 py-1.5 text-left font-medium">Namespace</th>}
             <th className="px-3 py-1.5 text-left font-medium">Status</th>
@@ -122,8 +123,8 @@ function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: st
         </thead>
         <tbody>
           {resources.map((r) => (
-            <tr key={r.resource_id} className="border-t border-gray-100 dark:border-gray-700/50">
-              <td className="px-3 py-1.5 font-mono text-gray-800 dark:text-gray-200">{r.name}</td>
+            <tr key={r.resource_id} className="border-t border-gray-100">
+              <td className="px-3 py-1.5 font-mono text-[var(--text)]">{r.name}</td>
               {showNs && <td className="px-3 py-1.5 text-gray-500">{r.namespace || "—"}</td>}
               <td className="px-3 py-1.5">
                 {r.phase ? (
@@ -152,7 +153,7 @@ function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
   return (
     <table className="w-full text-xs">
       <thead>
-        <tr className="text-gray-500 bg-gray-100 dark:bg-gray-800">
+        <tr className="text-gray-500 bg-[var(--surface-2)]">
           <th className="px-3 py-1.5 text-left font-medium">Status</th>
           <th className="px-3 py-1.5 text-left font-medium">Data</th>
           <th className="px-3 py-1.5 text-left font-medium">Recursos</th>
@@ -163,9 +164,9 @@ function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
       </thead>
       <tbody>
         {logs.map((s) => (
-          <tr key={s.sync_id} className="border-t border-gray-100 dark:border-gray-700/50">
+          <tr key={s.sync_id} className="border-t border-gray-100">
             <td className="px-3 py-1.5"><StatusBadge status={s.status} /></td>
-            <td className="px-3 py-1.5 text-gray-600 dark:text-gray-300">
+            <td className="px-3 py-1.5 text-[var(--text-muted)]">
               {fmt.dt(s.created_at)}
             </td>
             <td className="px-3 py-1.5 text-gray-500">{s.resource_count ?? "—"}</td>
@@ -214,9 +215,9 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
   });
 
   return (
-    <div className="border-t border-gray-100 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/30">
+    <div className="border-t border-gray-100 bg-gray-50/50">
       {/* tabs */}
-      <div className="flex items-center gap-0.5 px-3 py-2 border-b border-gray-100 dark:border-gray-700 overflow-x-auto">
+      <div className="flex items-center gap-0.5 px-3 py-2 border-b border-gray-100 overflow-x-auto">
         {KIND_TABS.map((t) => (
           <button
             key={t.id}
@@ -224,7 +225,7 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
             className={`flex-shrink-0 px-2.5 py-1 text-xs rounded font-medium transition-colors ${
               activeKind === t.id
                 ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                : "text-gray-500 hover:text-gray-700"
             }`}
           >
             {t.label}
@@ -239,7 +240,7 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
               placeholder="buscar..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-28 px-2 py-1 text-xs rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              className="w-28 px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-blue-500"
             />
           </div>
         )}
@@ -303,12 +304,12 @@ function ClusterModal({
 
   const fld = (key: keyof typeof form, label: string, type = "text", extra?: React.InputHTMLAttributes<HTMLInputElement>) => (
     <div>
-      <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{label}</label>
+      <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{label}</label>
       <input
         type={type}
         value={String(form[key])}
         onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
-        className="w-full px-3 py-2 rounded border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className="w-full px-3 py-2 rounded border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-blue-500"
         {...extra}
       />
     </div>
@@ -316,9 +317,9 @@ function ClusterModal({
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl w-full max-w-md">
-        <div className="p-5 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+      <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-md">
+        <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
+          <h3 className="text-base font-semibold text-[var(--text)]">
             {cluster ? "Editar cluster" : "Novo cluster Kubernetes"}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
@@ -333,17 +334,17 @@ function ClusterModal({
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={form.tls_verify} onChange={(e) => setForm((p) => ({ ...p, tls_verify: e.target.checked }))} className="rounded" />
-              <span className="text-sm text-gray-700 dark:text-gray-300">Verificar TLS</span>
+              <span className="text-sm text-[var(--text)]">Verificar TLS</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={form.enabled} onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))} className="rounded" />
-              <span className="text-sm text-gray-700 dark:text-gray-300">Habilitado</span>
+              <span className="text-sm text-[var(--text)]">Habilitado</span>
             </label>
           </div>
           {save.isError && <p className="text-xs text-red-500">{String(save.error)}</p>}
         </div>
-        <div className="p-5 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">Cancelar</button>
+        <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">Cancelar</button>
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending || !form.name.trim() || !form.api_server.trim()}
@@ -362,6 +363,7 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<{ open: boolean; cluster?: Cluster | null }>({ open: false });
+  const [deleteClusterId, setDeleteClusterId] = useState<string | null>(null);
 
   const { data: clusters = [], isLoading } = useQuery<Cluster[]>({
     queryKey: ["k8s-clusters", tenantId],
@@ -387,7 +389,7 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <Container size={22} className="text-blue-500" />
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Kubernetes</h1>
+          <h1 className="text-xl font-semibold text-[var(--text)]">Kubernetes</h1>
         </div>
         <button
           onClick={() => setModal({ open: true, cluster: null })}
@@ -405,18 +407,18 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
           <p className="text-sm">Nenhum cluster Kubernetes configurado.</p>
         </div>
       ) : (
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="bg-[var(--surface)] rounded-xl border border-[var(--border)] overflow-hidden">
           {clusters.map((cluster, idx) => {
             const isOpen = expanded.has(cluster.cluster_id);
             return (
-              <div key={cluster.cluster_id} className={idx > 0 ? "border-t border-gray-100 dark:border-gray-700" : ""}>
-                <div className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30">
+              <div key={cluster.cluster_id} className={idx > 0 ? "border-t border-gray-100" : ""}>
+                <div className="flex items-center gap-3 px-4 py-3 hover:bg-[var(--surface-2)]/30">
                   <button onClick={() => toggleExpand(cluster.cluster_id)} className="text-gray-400 hover:text-gray-600 flex-shrink-0">
                     {isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                   </button>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium text-sm text-gray-900 dark:text-gray-100">{cluster.name}</span>
+                      <span className="font-medium text-sm text-[var(--text)]">{cluster.name}</span>
                       {!cluster.enabled && <span className="text-xs text-gray-400 italic">desabilitado</span>}
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5 font-mono truncate">{cluster.api_server}</p>
@@ -441,12 +443,12 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
                     <button
                       onClick={() => setModal({ open: true, cluster })}
                       title="Editar"
-                      className="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700"
+                      className="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-[var(--surface-2)]"
                     >
                       <Edit2 size={14} />
                     </button>
                     <button
-                      onClick={() => { if (confirm(`Excluir cluster "${cluster.name}"?`)) deleteCluster.mutate(cluster.cluster_id); }}
+                      onClick={() => setDeleteClusterId(cluster.cluster_id)}
                       title="Excluir"
                       className="p-1.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
@@ -464,6 +466,14 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
       {modal.open && (
         <ClusterModal cluster={modal.cluster} onClose={() => setModal({ open: false })} tenantId={tenantId} />
       )}
+      <ConfirmModal
+        open={!!deleteClusterId}
+        title="Excluir cluster"
+        message="Tem certeza? Esta ação não pode ser desfeita."
+        confirmLabel="Excluir"
+        onConfirm={() => { deleteCluster.mutate(deleteClusterId!); setDeleteClusterId(null); }}
+        onCancel={() => setDeleteClusterId(null)}
+      />
     </div>
   );
 }

@@ -55,19 +55,19 @@ function TableTree({ onInsert }: { onInsert: (text: string) => void }) {
 
   return (
     <div className="text-xs overflow-y-auto h-full">
-      <div className="p-2 border-b border-gray-200 dark:border-gray-700 flex items-center gap-1 text-gray-500 font-medium">
+      <div className="p-2 border-b border-[var(--border)] flex items-center gap-1 text-gray-500 font-medium">
         <Database size={12} /> g1 ({tables.length})
       </div>
       {tables.map(t => (
         <div key={t.table_name}>
           <button
             onClick={() => toggleTable(t.table_name)}
-            className="w-full flex items-center gap-1 px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700 text-left"
+            className="w-full flex items-center gap-1 px-2 py-1 hover:bg-[var(--surface-2)] text-left"
           >
             {expanded[t.table_name] ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
             <Table2 size={11} className="text-blue-500 shrink-0" />
             <span
-              className="text-gray-800 dark:text-gray-200 truncate cursor-pointer hover:underline"
+              className="text-[var(--text)] truncate cursor-pointer hover:underline"
               onClick={e => { e.stopPropagation(); onInsert(`SELECT * FROM g1.${t.table_name} LIMIT 50`); }}
             >
               {t.table_name}
@@ -80,11 +80,11 @@ function TableTree({ onInsert }: { onInsert: (text: string) => void }) {
               )}
               {(cols[t.table_name] ?? []).map(c => (
                 <div key={c.column_name}
-                  className="flex items-center gap-1 px-1 py-0.5 hover:bg-gray-50 dark:hover:bg-gray-700/50 cursor-pointer"
+                  className="flex items-center gap-1 px-1 py-0.5 hover:bg-[var(--surface-2)]/50 cursor-pointer"
                   onClick={() => onInsert(c.column_name)}
                 >
                   <Columns3 size={10} className="text-gray-400 shrink-0" />
-                  <span className="text-gray-700 dark:text-gray-300">{c.column_name}</span>
+                  <span className="text-[var(--text)]">{c.column_name}</span>
                   <span className="text-gray-400 ml-auto">{c.data_type.replace("character varying", "varchar").replace("timestamp with time zone", "timestamptz")}</span>
                 </div>
               ))}
@@ -115,20 +115,20 @@ function ResultsTable({ result }: { result: QueryResult }) {
   return (
     <div className="overflow-auto h-full">
       <table className="text-xs w-max min-w-full">
-        <thead className="bg-gray-50 dark:bg-gray-900/60 sticky top-0 z-10">
+        <thead className="bg-[var(--surface)]/60 sticky top-0 z-10">
           <tr>
             {result.columns.map(c => (
-              <th key={c} className="text-left px-3 py-2 font-medium text-gray-600 dark:text-gray-300 border-b border-gray-200 dark:border-gray-700 whitespace-nowrap">
+              <th key={c} className="text-left px-3 py-2 font-medium text-[var(--text-muted)] border-b border-[var(--border)] whitespace-nowrap">
                 {c}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+        <tbody className="divide-y divide-gray-100">
           {result.rows.map((row, i) => (
-            <tr key={i} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+            <tr key={i} className="hover:bg-[var(--surface-2)]/50">
               {(row as unknown[]).map((cell, j) => (
-                <td key={j} className="px-3 py-1.5 text-gray-800 dark:text-gray-200 whitespace-nowrap max-w-xs truncate font-mono">
+                <td key={j} className="px-3 py-1.5 text-[var(--text)] whitespace-nowrap max-w-xs truncate font-mono">
                   {cell === null
                     ? <span className="text-gray-400 italic">NULL</span>
                     : String(cell)}
@@ -160,9 +160,9 @@ function HistoryPanel({ onSelect, onDelete }: {
   );
 
   return (
-    <div className="overflow-y-auto h-full text-xs divide-y divide-gray-100 dark:divide-gray-700">
+    <div className="overflow-y-auto h-full text-xs divide-y divide-gray-100">
       {history.map(h => (
-        <div key={h.id} className="p-2 hover:bg-gray-50 dark:hover:bg-gray-700/30 group">
+        <div key={h.id} className="p-2 hover:bg-[var(--surface-2)]/30 group">
           <div className="flex items-center gap-1 mb-0.5">
             {h.status === "completed"
               ? <CheckCircle size={11} className="text-green-500 shrink-0" />
@@ -176,7 +176,7 @@ function HistoryPanel({ onSelect, onDelete }: {
           </div>
           <button
             onClick={() => onSelect(h.query_text)}
-            className="text-left text-gray-700 dark:text-gray-300 font-mono line-clamp-2 hover:text-blue-600 dark:hover:text-blue-400 w-full"
+            className="text-left text-[var(--text)] font-mono line-clamp-2 hover:text-blue-600 dark:hover:text-blue-400 w-full"
           >
             {h.query_text}
           </button>
@@ -232,8 +232,8 @@ export function SqlConsolePage({ tenantId }: Props) {
   return (
     <div className="flex h-[calc(100vh-64px)] overflow-hidden">
       {/* Left sidebar */}
-      <div className="w-56 shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-white dark:bg-gray-900">
-        <div className="flex border-b border-gray-200 dark:border-gray-700">
+      <div className="w-56 shrink-0 border-r border-[var(--border)] flex flex-col bg-[var(--surface)]">
+        <div className="flex border-b border-[var(--border)]">
           <button onClick={() => setPanel("schema")}
             className={`flex-1 flex items-center justify-center gap-1 py-2 text-xs font-medium transition-colors
               ${panel === "schema" ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" : "text-gray-500 hover:text-gray-700"}`}>
@@ -255,9 +255,9 @@ export function SqlConsolePage({ tenantId }: Props) {
       {/* Main area */}
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Editor */}
-        <div className="flex flex-col border-b border-gray-200 dark:border-gray-700" style={{ height: "220px" }}>
-          <div className="flex items-center justify-between px-3 py-1.5 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-200 dark:border-gray-700">
-            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+        <div className="flex flex-col border-b border-[var(--border)]" style={{ height: "220px" }}>
+          <div className="flex items-center justify-between px-3 py-1.5 bg-[var(--surface)]/60 border-b border-[var(--border)]">
+            <span className="text-xs font-medium text-[var(--text-muted)]">
               {t("nav.sql_console", "SQL Console")}
             </span>
             <div className="flex items-center gap-2">
@@ -280,7 +280,7 @@ export function SqlConsolePage({ tenantId }: Props) {
             onChange={e => setSql(e.target.value)}
             onKeyDown={handleKeyDown}
             spellCheck={false}
-            className="flex-1 w-full p-3 font-mono text-sm bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 resize-none focus:outline-none"
+            className="flex-1 w-full p-3 font-mono text-sm bg-[var(--surface)] text-[var(--text)] resize-none focus:outline-none"
             placeholder="SELECT * FROM g1.tenant LIMIT 10"
           />
         </div>
@@ -289,7 +289,7 @@ export function SqlConsolePage({ tenantId }: Props) {
         <div className="flex-1 overflow-hidden flex flex-col">
           {/* Status bar */}
           {result && (
-            <div className={`flex items-center gap-3 px-3 py-1.5 text-xs border-b border-gray-200 dark:border-gray-700
+            <div className={`flex items-center gap-3 px-3 py-1.5 text-xs border-b border-[var(--border)]
               ${result.status === "completed"
                 ? "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400"
                 : "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"}`}>

@@ -82,12 +82,12 @@ function MetricBar({ m }: { m: CapacityMetric }) {
   return (
     <div className="space-y-0.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-gray-600 dark:text-gray-400">{METRIC_LABELS[m.metric_name] ?? m.metric_name}</span>
+        <span className="text-[var(--text-muted)]">{METRIC_LABELS[m.metric_name] ?? m.metric_name}</span>
         <span className={`font-mono font-medium ${stateColor(m.state)}`}>
           {m.value != null ? `${m.value.toFixed(1)}${m.unit}` : "—"}
         </span>
       </div>
-      <div className="bg-gray-200 dark:bg-gray-700 rounded-full h-2 relative">
+      <div className="bg-[var(--surface-2)] rounded-full h-2 relative">
         <div className={`${barColor(m.state)} h-2 rounded-full transition-all`} style={{ width: `${pct}%` }} />
         {m.warn_pct != null && (
           <div className="absolute top-0 bottom-0 w-px bg-yellow-400/70" style={{ left: `${m.warn_pct}%` }} />
@@ -114,8 +114,8 @@ function ForecastPanel({ resourceId, metric }: { resourceId: string; metric: str
       {trend === "increasing" && <TrendingUp className="w-4 h-4 text-red-500" />}
       {trend === "decreasing" && <TrendingDown className="w-4 h-4 text-green-500" />}
       {trend === "stable" && <Minus className="w-4 h-4 text-gray-400" />}
-      <span className="text-gray-600 dark:text-gray-400">
-        Tendência: <strong className="text-gray-800 dark:text-gray-200">{trend === "increasing" ? "crescente" : trend === "decreasing" ? "decrescente" : "estável"}</strong>
+      <span className="text-[var(--text-muted)]">
+        Tendência: <strong className="text-[var(--text)]">{trend === "increasing" ? "crescente" : trend === "decreasing" ? "decrescente" : "estável"}</strong>
         {" "} · Pico previsto 24h: <strong className={peak >= 90 ? "text-red-600" : peak >= 70 ? "text-yellow-600" : "text-green-600"}>{peak.toFixed(1)}%</strong>
       </span>
     </div>
@@ -138,11 +138,11 @@ function ThresholdForm({
     <div className="flex items-center gap-2 text-xs flex-wrap">
       <span className="text-gray-500">Alerta</span>
       <input type="number" min="0" max="100" step="1"
-        className="w-16 border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        className="w-16 border border-[var(--border)] rounded px-1.5 py-0.5 text-xs bg-[var(--surface)] text-[var(--text)]"
         value={warn} onChange={e => setWarn(e.target.value)} />
       <span className="text-gray-500">% · Crítico</span>
       <input type="number" min="0" max="100" step="1"
-        className="w-16 border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        className="w-16 border border-[var(--border)] rounded px-1.5 py-0.5 text-xs bg-[var(--surface)] text-[var(--text)]"
         value={crit} onChange={e => setCrit(e.target.value)} />
       <span className="text-gray-500">%</span>
       <Button size="sm" disabled={saving}
@@ -219,16 +219,16 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <Gauge className="w-5 h-5 text-teal-600" />
             Capacidade
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
             Métricas de utilização, thresholds e forecast por regressão linear
           </p>
         </div>
         <select value={hoursFilter} onChange={e => setHoursFilter(parseInt(e.target.value))}
-          className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300">
+          className="border border-[var(--border)] rounded px-2 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]">
           <option value={1}>Última 1h</option>
           <option value={6}>Últimas 6h</option>
           <option value={24}>Últimas 24h</option>
@@ -247,8 +247,8 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
             <div key={card.label} className={`${card.bg} rounded-lg p-3 flex items-center gap-3`}>
               {card.icon}
               <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{card.label}</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{card.value}</p>
+                <p className="text-xs text-[var(--text-muted)]">{card.label}</p>
+                <p className="text-xl font-bold text-[var(--text)]">{card.value}</p>
               </div>
             </div>
           ))}
@@ -270,15 +270,15 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
             const ws = worstState(res);
             const isExp = expanded === res.resource_id;
             return (
-              <div key={res.resource_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900">
+              <div key={res.resource_id} className="border border-[var(--border)] rounded-lg overflow-hidden">
+                <div className="flex items-center gap-3 px-4 py-3 bg-[var(--surface)]">
                   <button onClick={() => setExpanded(isExp ? null : res.resource_id)}
                     className="text-gray-400 hover:text-gray-600 flex-shrink-0">
                     {isExp ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                   </button>
                   <StateIcon state={ws} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">
+                    <p className="text-sm font-medium text-[var(--text)] truncate">
                       {res.resource_name ?? res.resource_id}
                     </p>
                     <p className="text-xs text-gray-400 font-mono truncate">{res.resource_id}</p>
@@ -289,7 +289,7 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
                         className={`text-xs px-1.5 py-0.5 rounded font-mono ${
                           m.state === "critical" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
                           m.state === "warning" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300" :
-                          "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                          "bg-gray-100 text-gray-600"
                         }`}>
                         {METRIC_LABELS[m.metric_name] ?? m.metric_name}: {m.value?.toFixed(1) ?? "—"}{m.unit}
                       </span>
@@ -298,7 +298,7 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
                 </div>
 
                 {isExp && (
-                  <div className="border-t border-gray-100 dark:border-gray-800 p-4 bg-gray-50 dark:bg-gray-800/30 space-y-4">
+                  <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)]/30 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {res.metrics.map(m => (
                         <div key={m.metric_name} className="space-y-2">

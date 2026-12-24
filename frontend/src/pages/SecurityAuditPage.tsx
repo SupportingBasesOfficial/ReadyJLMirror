@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, Plus, Trash2, ScanSearch, CheckCircle2, XCircle, Pencil } from "lucide-react";
@@ -57,6 +58,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("findings");
   const [statusFilter, setStatusFilter] = useState<string>("open");
+  const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
 
   // ── Queries ──────────────────────────────────────────────────────────────
 
@@ -391,11 +393,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
                       </td>
                       <td className="px-4 py-2.5">
                         <button
-                          onClick={() => {
-                            if (confirm(`Remover regra "${r.name}"? Os findings associados também serão removidos.`)) {
-                              deleteRuleMut.mutate(r.rule_id);
-                            }
-                          }}
+                          onClick={() => setDeleteRuleId(r.rule_id)}
                           disabled={deleteRuleMut.isPending}
                           className="text-[var(--red)] hover:opacity-70 disabled:opacity-30"
                           title="Remover regra"
@@ -411,6 +409,14 @@ export function SecurityAuditPage({ tenantId }: Props) {
           )}
         </div>
       )}
+      <ConfirmModal
+        open={!!deleteRuleId}
+        title="Remover regra"
+        message="Os findings associados a esta regra também serão removidos. Esta ação não pode ser desfeita."
+        confirmLabel="Remover"
+        onConfirm={() => { deleteRuleMut.mutate(deleteRuleId!); setDeleteRuleId(null); }}
+        onCancel={() => setDeleteRuleId(null)}
+      />
     </div>
   );
 }
