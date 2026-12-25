@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.auth import _require_ctx, _require_operate
 from shared.db import db_connection
 
@@ -123,6 +124,15 @@ async def create_workflow(request: Request, body: WorkflowCreate) -> dict:
         )
         cols = [d.name for d in cur.description]
         row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="workflow.created",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow",
+            subject_id=str(row["id"]),
+            detail={"name": name},
+        )
     row["workflow_id"] = str(row.get("id", ""))
     return row
 
@@ -203,6 +213,14 @@ async def update_workflow(request: Request, workflow_id: UUID, body: WorkflowUpd
             f"UPDATE g1.workflow SET {', '.join(sets)} WHERE id = %s AND tenant_id = %s",
             tuple(vals),
         )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.updated",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow",
+            subject_id=str(workflow_id),
+        )
     return {"id": str(workflow_id), "updated": True}
 
 
@@ -217,6 +235,14 @@ async def archive_workflow(request: Request, workflow_id: UUID):
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="workflow not found")
+        await record_audit_event(
+            conn, tid,
+            action="workflow.archived",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow",
+            subject_id=str(workflow_id),
+        )
 
 
 # ── Steps ─────────────────────────────────────────────────────────────────────
@@ -254,6 +280,15 @@ async def add_step(request: Request, workflow_id: UUID, body: StepCreate) -> dic
         )
         cols = [d.name for d in cur.description]
         row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.added",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step",
+            subject_id=str(row["id"]),
+            detail={"workflow_id": str(workflow_id), "name": name, "step_type": body.step_type},
+        )
     return row
 
 
@@ -286,6 +321,15 @@ async def update_step(request: Request, workflow_id: UUID, step_id: UUID, body: 
             f"WHERE id = %s AND workflow_id = %s AND tenant_id = %s",
             tuple(vals),
         )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.updated",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step",
+            subject_id=str(step_id),
+            detail={"workflow_id": str(workflow_id)},
+        )
     return {"id": str(step_id), "updated": True}
 
 
@@ -304,6 +348,15 @@ async def delete_step(request: Request, workflow_id: UUID, step_id: UUID):
         await conn.execute(
             "UPDATE g1.workflow_step SET position = position - 1 WHERE workflow_id=%s AND position > %s",
             (workflow_id, position),
+        )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.deleted",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step",
+            subject_id=str(step_id),
+            detail={"workflow_id": str(workflow_id)},
         )
 
 
@@ -343,6 +396,15 @@ async def start_run(request: Request, workflow_id: UUID) -> dict:
                 (run_id, s["id"], tid, s["position"],
                  st, (run["started_at"] if st == "running" else None)),
             )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.run.started",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_run",
+            subject_id=str(run_id),
+            detail={"workflow_id": str(workflow_id)},
+        )
     return run
 
 
@@ -441,6 +503,15 @@ async def complete_step(request: Request, run_id: UUID, step_run_id: UUID, body:
                 "UPDATE g1.workflow_run SET status='waiting_approval' WHERE id=%s AND tenant_id=%s",
                 (run_id, tid),
             )
+            await record_audit_event(
+                conn, tid,
+                action="workflow.step.completed",
+                actor_kind="operator",
+                actor_id=pid,
+                subject_type="workflow_step_run",
+                subject_id=str(step_run_id),
+                detail={"run_id": str(run_id), "status": new_status},
+            )
             return {"step_run_id": str(step_run_id), "status": new_status}
         cur = await conn.execute(
             "SELECT id, position FROM g1.workflow_step_run "
@@ -464,6 +535,15 @@ async def complete_step(request: Request, run_id: UUID, step_run_id: UUID, body:
                 "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=%s",
                 (run_id,),
             )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.completed",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step_run",
+            subject_id=str(step_run_id),
+            detail={"run_id": str(run_id), "status": new_status},
+        )
     return {"step_run_id": str(step_run_id), "status": new_status}
 
 
@@ -505,6 +585,15 @@ async def approve_step(request: Request, run_id: UUID, step_run_id: UUID) -> dic
                 "UPDATE g1.workflow_run SET status='completed', finished_at=now() WHERE id=%s",
                 (run_id,),
             )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.approved",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step_run",
+            subject_id=str(step_run_id),
+            detail={"run_id": str(run_id)},
+        )
     return {"step_run_id": str(step_run_id), "status": "approved"}
 
 
@@ -527,6 +616,15 @@ async def reject_step(request: Request, run_id: UUID, step_run_id: UUID, body: R
             "UPDATE g1.workflow_run SET status='failed', finished_at=now() WHERE id=%s",
             (run_id,),
         )
+        await record_audit_event(
+            conn, tid,
+            action="workflow.step.rejected",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_step_run",
+            subject_id=str(step_run_id),
+            detail={"run_id": str(run_id), "reason": body.reason or None},
+        )
     return {"step_run_id": str(step_run_id), "status": "rejected"}
 
 
@@ -541,6 +639,14 @@ async def cancel_run(request: Request, run_id: UUID) -> dict:
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=409, detail="run not found or already finished")
+        await record_audit_event(
+            conn, tid,
+            action="workflow.run.cancelled",
+            actor_kind="operator",
+            actor_id=pid,
+            subject_type="workflow_run",
+            subject_id=str(run_id),
+        )
     return {"run_id": str(run_id), "cancelled": True}
 
 
@@ -549,7 +655,9 @@ async def cancel_run(request: Request, run_id: UUID) -> dict:
 @router.post("/{workflow_id}/clone", status_code=status.HTTP_201_CREATED)
 async def clone_workflow(request: Request, workflow_id: UUID, body: CloneBody) -> dict:
     """Clone a workflow + steps to a target tenant. Requires platform admin."""
-    await _require_platform_admin(request)
+    platform_admin_id = await _require_platform_admin(request)
+    clone_ctx = getattr(request.state, "jlmirror_context", None) or {}
+    platform_tenant_id = clone_ctx.get("tenant_id", "")
     target_tenant_id = body.target_tenant_id
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -590,4 +698,13 @@ async def clone_workflow(request: Request, workflow_id: UUID, body: CloneBody) -
                  s["name"], s["description"], s["step_type"],
                  json.dumps(dict(s["config"] or {})), s["approval_required"]),
             )
+        await record_audit_event(
+            conn, platform_tenant_id,
+            action="workflow.cloned",
+            actor_kind="platform_admin",
+            actor_id=platform_admin_id,
+            subject_type="workflow",
+            subject_id=str(new_wf["id"]),
+            detail={"source_workflow_id": str(workflow_id), "target_tenant_id": str(target_tenant_id)},
+        )
     return {"id": str(new_wf["id"]), "name": new_wf["name"], "target_tenant_id": str(target_tenant_id)}

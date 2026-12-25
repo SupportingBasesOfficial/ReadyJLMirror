@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from shared import access
 from shared import quota as quota_enforcement
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/api-keys", tags=["api-keys"])
@@ -116,6 +117,15 @@ async def create_api_key(request: Request, body: ApiKeyCreate) -> dict:
             key_id = (await cur.fetchone())[0]
         except Exception:
             raise HTTPException(status_code=500, detail="key creation failed")
+        await record_audit_event(
+            conn, tenant,
+            action="api_key.created",
+            actor_kind="operator",
+            actor_id=principal,
+            subject_type="api_key",
+            subject_id=key_id,
+            detail={"label": body.label.strip(), "scopes": body.scopes},
+        )
         await conn.commit()
 
     return {
@@ -130,7 +140,7 @@ async def create_api_key(request: Request, body: ApiKeyCreate) -> dict:
 
 @router.delete("/{key_id}", status_code=status.HTTP_200_OK)
 async def revoke_api_key(request: Request, key_id: str) -> dict:
-    tenant, _ = await _require_admin(request)
+    tenant, principal = await _require_admin(request)
     async with db_tenant_connection(tenant) as conn:
         await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
         cur = await conn.execute(
@@ -138,6 +148,15 @@ async def revoke_api_key(request: Request, key_id: str) -> dict:
             (tenant, key_id),
         )
         found = (await cur.fetchone())[0]
+        if found:
+            await record_audit_event(
+                conn, tenant,
+                action="api_key.revoked",
+                actor_kind="operator",
+                actor_id=principal,
+                subject_type="api_key",
+                subject_id=key_id,
+            )
         await conn.commit()
     if not found:
         raise HTTPException(status_code=404,

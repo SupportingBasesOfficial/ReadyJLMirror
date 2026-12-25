@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/marketplace", tags=["marketplace"])
@@ -129,7 +130,9 @@ class CatalogCreate(BaseModel):
 @router.post("/catalog", status_code=status.HTTP_201_CREATED)
 async def create_catalog_entry(request: Request, body: CatalogCreate) -> dict:
     """Platform admin: add a new integration to the catalog."""
-    await _require_platform_admin(request)
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    platform_tenant_id = ctx.get("tenant_id", "")
+    platform_admin_id = await _require_platform_admin(request)
     valid_categories = {"monitoring", "alerting", "itsm", "chatops",
                         "security", "automation", "storage", "other"}
     if body.category not in valid_categories:
@@ -147,9 +150,18 @@ async def create_catalog_entry(request: Request, body: CatalogCreate) -> dict:
                  body.icon_emoji, body.vendor, body.website_url,
                  __import__("json").dumps(body.config_schema)),
             )
-            await conn.commit()
         except Exception:
             raise HTTPException(status_code=409, detail="integration_id already exists")
+        await record_audit_event(
+            conn, platform_tenant_id,
+            action="marketplace.catalog_entry.created",
+            actor_kind="platform_admin",
+            actor_id=platform_admin_id,
+            subject_type="integration",
+            subject_id=body.integration_id,
+            detail={"name": body.name, "category": body.category},
+        )
+        await conn.commit()
     return {"integration_id": body.integration_id, "name": body.name}
 
 
@@ -166,7 +178,9 @@ class CatalogPatch(BaseModel):
 @router.patch("/catalog/{integration_id}")
 async def update_catalog_entry(request: Request, integration_id: str, body: CatalogPatch) -> dict:
     """Platform admin: update catalog entry."""
-    await _require_platform_admin(request)
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    platform_tenant_id = ctx.get("tenant_id", "")
+    platform_admin_id = await _require_platform_admin(request)
     fields = {k: v for k, v in body.model_dump().items() if v is not None}
     if not fields:
         raise HTTPException(status_code=422, detail="nothing to update")
@@ -178,6 +192,15 @@ async def update_catalog_entry(request: Request, integration_id: str, body: Cata
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="integration not found")
+        await record_audit_event(
+            conn, platform_tenant_id,
+            action="marketplace.catalog_entry.updated",
+            actor_kind="platform_admin",
+            actor_id=platform_admin_id,
+            subject_type="integration",
+            subject_id=integration_id,
+            detail={k: v for k, v in fields.items() if k != "config_schema"},
+        )
         await conn.commit()
     return {"integration_id": integration_id, "updated": True}
 
@@ -253,9 +276,17 @@ async def install_integration(
                  __import__("json").dumps(body.config), principal_id),
             )
             row = await cur2.fetchone()
-            await conn.commit()
         except Exception:
             raise HTTPException(status_code=409, detail="integration already installed")
+        await record_audit_event(
+            conn, tenant_id,
+            action="marketplace.integration.installed",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="integration",
+            subject_id=integration_id,
+        )
+        await conn.commit()
     return {"id": row[0], "integration_id": integration_id, "state": "active"}
 
 
@@ -269,7 +300,7 @@ async def update_installation(
     request: Request, integration_id: str, body: UpdateInstallBody
 ) -> dict:
     """Update config or toggle state of an installed integration."""
-    _, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     if body.state and body.state not in ("active", "inactive"):
         raise HTTPException(status_code=422, detail="state must be active or inactive")
     updates = []
@@ -292,6 +323,20 @@ async def update_installation(
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="installation not found")
+        detail: dict = {}
+        if body.state is not None:
+            detail["state"] = body.state
+        if body.config is not None:
+            detail["config_updated"] = True
+        await record_audit_event(
+            conn, tenant_id,
+            action="marketplace.integration.updated",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="integration",
+            subject_id=integration_id,
+            detail=detail or None,
+        )
         await conn.commit()
     return {"integration_id": integration_id, "updated": True}
 
@@ -299,7 +344,7 @@ async def update_installation(
 @router.delete("/{integration_id}/install", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def uninstall_integration(request: Request, integration_id: str):
     """Uninstall an integration from the current tenant."""
-    _, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.tenant_integration WHERE tenant_id = %s AND integration_id = %s RETURNING id",
@@ -307,6 +352,14 @@ async def uninstall_integration(request: Request, integration_id: str):
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="installation not found")
+        await record_audit_event(
+            conn, tenant_id,
+            action="marketplace.integration.uninstalled",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="integration",
+            subject_id=integration_id,
+        )
         await conn.commit()
 
 
