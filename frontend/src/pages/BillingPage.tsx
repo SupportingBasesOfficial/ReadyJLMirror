@@ -103,6 +103,7 @@ const QUOTA_LABELS: Record<string, string> = {
 };
 
 function QuotaBar({ item }: { item: QuotaItem }) {
+  const { t: tQB } = useTranslation();
   const pct = item.unlimited ? 0 : (item.pct ?? 0);
   const isWarning = !item.unlimited && pct >= 80;
   const isCritical = !item.unlimited && pct >= 95;
@@ -116,7 +117,7 @@ function QuotaBar({ item }: { item: QuotaItem }) {
     <div className="space-y-1">
       <div className="flex items-center justify-between text-xs">
         <span className="text-[var(--text-muted)]">
-          {QUOTA_LABELS[item.meter] ?? item.meter}
+          {tQB(`billing.quotaLabels.${item.meter}`, QUOTA_LABELS[item.meter] ?? item.meter)}
         </span>
         <span className={`font-mono font-semibold ${isCritical ? "text-red-500" : isWarning ? "text-amber-500" : "text-[var(--text)]"}`}>
           {item.used.toLocaleString("pt-BR")}
@@ -141,6 +142,7 @@ function QuotaBar({ item }: { item: QuotaItem }) {
 }
 
 function PlanSection({ tenantId }: { tenantId: string }) {
+  const { t: tPS } = useTranslation();
   const { data: planData, isLoading: loadingPlan } = useQuery<PlanInfo>({
     queryKey: ["billing-plan", tenantId],
     queryFn: () => api.get("/api/v1/billing/plan"),
@@ -171,7 +173,7 @@ function PlanSection({ tenantId }: { tenantId: string }) {
             <div className="flex items-center gap-2 mb-1">
               <Shield className="w-4 h-4 text-[var(--brand)]" />
               <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                Meu Plano
+                {tPS("billing.myPlan", "Meu Plano")}
               </span>
             </div>
 
@@ -185,22 +187,22 @@ function PlanSection({ tenantId }: { tenantId: string }) {
                 )}
                 <div className="flex items-center gap-3 mt-2 flex-wrap">
                   <Badge variant={plan.state === "active" ? "success" : "warning"}>
-                    {plan.state === "active" ? "Ativo" : plan.state}
+                    {plan.state === "active" ? tPS("billing.planActive", "Ativo") : plan.state}
                   </Badge>
                   {plan.price_monthly !== null && plan.price_monthly !== undefined && (
                     <span className="text-sm font-semibold text-[var(--text)]">
-                      {fmtCents(plan.price_monthly * 100, plan.price_currency ?? "BRL")}/mês
+                      {fmtCents(plan.price_monthly * 100, plan.price_currency ?? "BRL")}/{tPS("billing.perMonth", "mês")}
                     </span>
                   )}
                   {plan.effective_until && (
                     <span className="text-xs text-[var(--text-muted)]">
-                      Vigente até {new Date(plan.effective_until).toLocaleDateString("pt-BR")}
+                      {tPS("billing.validUntil", "Vigente até")} {new Date(plan.effective_until).toLocaleDateString("pt-BR")}
                     </span>
                   )}
                 </div>
               </>
             ) : (
-              <p className="text-sm text-[var(--text-muted)] mt-1">Nenhum plano ativo encontrado.</p>
+              <p className="text-sm text-[var(--text-muted)] mt-1">{tPS("billing.noPlan", "Nenhum plano ativo encontrado.")}</p>
             )}
           </div>
 
@@ -214,7 +216,7 @@ function PlanSection({ tenantId }: { tenantId: string }) {
             >
               <Button size="sm" variant="outline">
                 <ExternalLink className="w-3 h-3" />
-                Portal de pagamentos
+                {tPS("billing.paymentPortal", "Portal de pagamentos")}
               </Button>
             </a>
           )}
@@ -227,7 +229,7 @@ function PlanSection({ tenantId }: { tenantId: string }) {
           <div className="flex items-center gap-2 mb-1">
             <Zap className="w-4 h-4 text-[var(--brand)]" />
             <span className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              Uso do plano
+              {tPS("billing.planUsage", "Uso do plano")}
             </span>
             {loadingQuota && <Spinner className="w-3 h-3" />}
           </div>
@@ -235,7 +237,7 @@ function PlanSection({ tenantId }: { tenantId: string }) {
           {quotaItems.some(q => !q.unlimited && (q.pct ?? 0) >= 95) && (
             <div className="flex items-center gap-1.5 text-xs text-red-500 bg-red-500/10 rounded px-2 py-1.5">
               <AlertTriangle className="w-3 h-3 shrink-0" />
-              Um ou mais recursos estão próximos do limite. Entre em contato para fazer upgrade.
+              {tPS("billing.quotaWarning", "Um ou mais recursos estão próximos do limite. Entre em contato para fazer upgrade.")}
             </div>
           )}
 
@@ -255,6 +257,7 @@ function PlanSection({ tenantId }: { tenantId: string }) {
 function InvoiceDetail({
   invoice, canAdmin, onAction,
 }: { invoice: Invoice; canAdmin: boolean; onAction: () => void }) {
+  const { t: tID } = useTranslation();
   const fmt = useFmt();
   const paid = useMutation({
     mutationFn: () => api.post(`/api/v1/billing/invoices/${invoice.invoice_id}/mark-paid`, {}),
@@ -275,46 +278,46 @@ function InvoiceDetail({
         {canAdmin && invoice.status === "open" && (
           <div className="flex gap-1.5">
             <Button size="sm" onClick={() => paid.mutate()} disabled={paid.isPending}>
-              <CheckCircle className="w-3 h-3" /> Marcar pago
+              <CheckCircle className="w-3 h-3" /> {tID("billing.markPaid", "Marcar pago")}
             </Button>
             <Button size="sm" variant="outline" onClick={() => voidMut.mutate()} disabled={voidMut.isPending}>
-              <XCircle className="w-3 h-3" /> Cancelar
+              <XCircle className="w-3 h-3" /> {tID("billing.cancelInvoice", "Cancelar")}
             </Button>
           </div>
         )}
         {canAdmin && invoice.status === "draft" && (
           <Button size="sm" variant="outline" onClick={() => voidMut.mutate()} disabled={voidMut.isPending}>
-            <XCircle className="w-3 h-3" /> Cancelar
+            <XCircle className="w-3 h-3" /> {tID("billing.cancelInvoice", "Cancelar")}
           </Button>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
-        <div className="text-[var(--text-muted)]">Total</div>
+        <div className="text-[var(--text-muted)]">{tID("billing.total", "Total")}</div>
         <div className="font-semibold text-[var(--text)]">{fmtCents(invoice.amount_cents, invoice.currency)}</div>
-        <div className="text-[var(--text-muted)]">Status</div>
-        <div><Badge variant={STATUS_COLORS[invoice.status]}>{STATUS_LABELS[invoice.status] ?? invoice.status}</Badge></div>
-        <div className="text-[var(--text-muted)]">Vencimento</div>
+        <div className="text-[var(--text-muted)]">{tID("billing.status", "Status")}</div>
+        <div><Badge variant={STATUS_COLORS[invoice.status]}>{tID(`billing.invoiceStatus.${invoice.status}`, STATUS_LABELS[invoice.status] ?? invoice.status)}</Badge></div>
+        <div className="text-[var(--text-muted)]">{tID("billing.dueDate", "Vencimento")}</div>
         <div className={!invoice.due_at ? "" : new Date(invoice.due_at) < new Date() && invoice.status === "open" ? "text-red-400" : ""}>
           {fmt.d(invoice.due_at)}
         </div>
         {invoice.paid_at && <>
-          <div className="text-[var(--text-muted)]">Pago em</div>
+          <div className="text-[var(--text-muted)]">{tID("billing.paidAt", "Pago em")}</div>
           <div className="text-green-500">{fmt.d(invoice.paid_at)}</div>
         </>}
       </div>
 
       {invoice.line_items && invoice.line_items.length > 0 && (
         <div className="space-y-1">
-          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Itens</p>
+          <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{tID("billing.lineItems", "Itens")}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-[var(--text-muted)] border-b border-[var(--border)]">
-                  <th className="text-left pb-1 font-medium">Descrição</th>
-                  <th className="text-right pb-1 font-medium">Qtd</th>
-                  <th className="text-right pb-1 font-medium">Unit.</th>
-                  <th className="text-right pb-1 font-medium">Total</th>
+                  <th className="text-left pb-1 font-medium">{tID("billing.description", "Descrição")}</th>
+                  <th className="text-right pb-1 font-medium">{tID("billing.qty", "Qtd")}</th>
+                  <th className="text-right pb-1 font-medium">{tID("billing.unit", "Unit.")}</th>
+                  <th className="text-right pb-1 font-medium">{tID("billing.total", "Total")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -379,7 +382,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
       <div>
         <h2 className="text-base font-semibold">{t("nav.billing", "Faturamento")}</h2>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">
-          Plano, cotas e faturas
+          {t("billing.subtitle", "Plano, cotas e faturas")}
         </p>
       </div>
 
@@ -393,20 +396,20 @@ export function BillingPage({ tenantId, permissions = [] }: {
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <Card className="p-3 space-y-1">
               <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                <DollarSign className="w-3 h-3" /> Em aberto
+                <DollarSign className="w-3 h-3" /> {t("billing.openInvoices", "Em aberto")}
               </div>
               <p className="text-xl font-bold text-[var(--text)] font-mono">
                 {fmtCents(totalOpen, openCurrency)}
               </p>
               <p className="text-xs text-[var(--text-muted)]">
-                {summary.open_invoices.reduce((s, x) => s + x.count, 0)} fatura(s)
+                {summary.open_invoices.reduce((s, x) => s + x.count, 0)} {t("billing.invoiceCount", "fatura(s)")}
               </p>
             </Card>
 
             {summary.last_paid_invoice && (
               <Card className="p-3 space-y-1">
                 <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-green-500">
-                  <CheckCircle className="w-3 h-3" /> Último pagamento
+                  <CheckCircle className="w-3 h-3" /> {t("billing.lastPayment", "Último pagamento")}
                 </div>
                 <p className="text-xl font-bold text-[var(--text)] font-mono">
                   {fmtCents(summary.last_paid_invoice.amount_cents, summary.last_paid_invoice.currency)}
@@ -420,7 +423,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                 <TrendingUp className="w-3 h-3" /> Adapter
               </div>
               <p className="text-sm font-semibold capitalize">{summary.adapter}</p>
-              <p className="text-xs text-[var(--text-muted)]">Motor de faturamento</p>
+              <p className="text-xs text-[var(--text-muted)]">{t("billing.billingEngine", "Motor de faturamento")}</p>
             </Card>
           </div>
         )}
@@ -429,14 +432,14 @@ export function BillingPage({ tenantId, permissions = [] }: {
       {summary && summary.current_month_usage.length > 0 && (
         <div className="space-y-2">
           <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-            Uso no mês atual
+            {t("billing.currentMonthUsage", "Uso no mês atual")}
           </p>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
             {summary.current_month_usage.map(u => (
               <div key={u.meter}
                 className="bg-[var(--surface-2)] border border-[var(--border)] rounded p-2.5">
                 <p className="text-[10px] text-[var(--text-muted)] mb-1">
-                  {METER_LABELS[u.meter] ?? u.meter}
+                  {t(`billing.meterLabels.${u.meter}`, METER_LABELS[u.meter] ?? u.meter)}
                 </p>
                 <p className="text-sm font-semibold font-mono">
                   {u.total_quantity.toLocaleString("pt-BR")}
@@ -457,7 +460,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                 ? "bg-[var(--brand)] text-white border-transparent"
                 : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--brand)]"
             }`}>
-            {s ? STATUS_LABELS[s] : "Todas"}
+            {s ? t(`billing.invoiceStatus.${s}`, STATUS_LABELS[s]) : t("common.all", "Todos")}
           </button>
         ))}
       </div>
@@ -470,7 +473,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
           {!loadingInvoices && invoices.length === 0 && (
             <Card className="p-8 text-center">
               <FileText className="w-8 h-8 mx-auto text-[var(--text-muted)] mb-2" />
-              <p className="text-sm text-[var(--text-muted)]">Nenhuma fatura encontrada</p>
+              <p className="text-sm text-[var(--text-muted)]">{t("billing.noInvoices", "Nenhuma fatura encontrada")}</p>
             </Card>
           )}
 
@@ -483,7 +486,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 mb-1">
-                    <Badge variant={STATUS_COLORS[inv.status]}>{STATUS_LABELS[inv.status] ?? inv.status}</Badge>
+                    <Badge variant={STATUS_COLORS[inv.status]}>{t(`billing.invoiceStatus.${inv.status}`, STATUS_LABELS[inv.status] ?? inv.status)}</Badge>
                   </div>
                   <p className="text-xs font-medium text-[var(--text)]">
                     {inv.period_start && inv.period_end ? `${fmt.d(inv.period_start)} – ${fmt.d(inv.period_end)}` : "—"}
@@ -497,7 +500,7 @@ export function BillingPage({ tenantId, permissions = [] }: {
                         new Date(inv.due_at) < new Date() ? "text-red-400" : "text-[var(--text-muted)]"
                       }`}>
                         <Clock className="w-2.5 h-2.5" />
-                        Vence {fmt.d(inv.due_at)}
+                        {t("billing.duePrefix", "Vence")} {fmt.d(inv.due_at)}
                       </span>
                     )}
                   </div>

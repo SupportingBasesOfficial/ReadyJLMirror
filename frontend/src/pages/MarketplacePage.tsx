@@ -163,15 +163,15 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <StatCard label="No catálogo" value={stats.catalog_total} icon={Package}
+          <StatCard label={t("marketplace.inCatalog", "No catálogo")} value={stats.catalog_total} icon={Package}
             color="bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" />
-          <StatCard label="Instaladas" value={stats.installed} icon={CheckCircle2}
+          <StatCard label={t("marketplace.installed", "Instaladas")} value={stats.installed} icon={CheckCircle2}
             color="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" />
-          <StatCard label="Ativas" value={stats.active} icon={CheckCircle2}
+          <StatCard label={t("marketplace.active", "Ativas")} value={stats.active} icon={CheckCircle2}
             color="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" />
-          <StatCard label="Inativas" value={stats.inactive} icon={XCircle}
+          <StatCard label={t("marketplace.inactive", "Inativas")} value={stats.inactive} icon={XCircle}
             color="bg-gray-100 text-gray-700" />
-          <StatCard label="Com erro" value={stats.error} icon={AlertCircle}
+          <StatCard label={t("marketplace.withError", "Com erro")} value={stats.error} icon={AlertCircle}
             color="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" />
         </div>
       )}
@@ -188,7 +188,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                 : "border-transparent text-gray-500 hover:text-gray-700"
             }`}
           >
-            {t_ === "catalog" ? "Catálogo" : `Instaladas (${stats?.installed ?? 0})`}
+            {t_ === "catalog" ? t("marketplace.tabCatalog", "Catálogo") : `${t("marketplace.tabInstalled", "Instaladas")} (${stats?.installed ?? 0})`}
           </button>
         ))}
       </div>
@@ -208,13 +208,13 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                     : "bg-gray-100 text-gray-600 hover:bg-[var(--surface-2)]"
                 }`}
               >
-                {cat === "all" ? "Todas" : (CATEGORY_LABELS[cat] ?? cat)}
+                {cat === "all" ? t("common.all", "Todas") : t(`marketplace.categories.${cat}`, CATEGORY_LABELS[cat] ?? cat)}
               </button>
             ))}
           </div>
 
           {qCatalog.isLoading && (
-            <div className="text-sm text-[var(--text-muted)]">Carregando catálogo…</div>
+            <div className="text-sm text-[var(--text-muted)]">{t("marketplace.loadingCatalog", "Carregando catálogo…")}</div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -313,7 +313,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                       {stateIcon(inst.state)}
                     </div>
                     <div className="text-xs text-[var(--text-muted)]">
-                      {CATEGORY_LABELS[inst.category] ?? inst.category} · Instalada {fmt.d(inst.installed_at)}
+                      {t(`marketplace.categories.${inst.category}`, CATEGORY_LABELS[inst.category] ?? inst.category)} · {t("marketplace.installedOn", "Instalada")} {fmt.d(inst.installed_at)}
                     </div>
                   </div>
                 </div>
@@ -332,19 +332,19 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                     }`}
                   >
                     <Settings size={11} />
-                    {inst.state === "active" ? "Desativar" : "Ativar"}
+                    {inst.state === "active" ? t("marketplace.deactivate", "Desativar") : t("marketplace.activate", "Ativar")}
                   </button>
                   <button
                     onClick={() => setUninstallTarget(inst.integration_id)}
                     className="flex items-center gap-1 px-2.5 py-1 text-xs text-red-600 border border-red-200 rounded-md hover:bg-red-50 dark:border-red-800 dark:text-red-400"
                   >
-                    <Trash2 size={11} /> Remover
+                    <Trash2 size={11} /> {t("marketplace.remove", "Remover")}
                   </button>
                 </div>
               </div>
               {inst.error_detail && (
                 <div className="mt-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded p-2">
-                  Erro: {inst.error_detail}
+                  {t("common.error", "Erro")}: {inst.error_detail}
                 </div>
               )}
             </div>
@@ -353,9 +353,9 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!uninstallTarget}
-        title="Desinstalar integração"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Desinstalar"
+        title={t("marketplace.uninstallTitle", "Desinstalar integração")}
+        message={t("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("marketplace.uninstall", "Desinstalar")}
         onConfirm={() => { mutUninstall.mutate(uninstallTarget!); setUninstallTarget(null); }}
         onCancel={() => setUninstallTarget(null)}
       />
