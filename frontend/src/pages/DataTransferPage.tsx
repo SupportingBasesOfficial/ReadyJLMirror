@@ -153,7 +153,7 @@ function ExportModal({ templates, onClose, onSave }: {
           <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">{tEM("common.cancel", "Cancelar")}</button>
           <button onClick={() => onSave({ entity_type: entityType, format, template_id: templateId || undefined })}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
-            {tEM("datatransfer.export.start", "Iniciar exportação")
+            {tEM("datatransfer.export.start", "Iniciar exportação")}
           </button>
         </div>
       </div>
