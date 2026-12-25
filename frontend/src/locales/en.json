@@ -783,15 +783,33 @@
     "noLog": "No deliveries recorded."
   },
   "oncall": {
-    "title": "On-Call",
     "subtitle": "On-call schedules by period — who handles alerts outside business hours.",
     "newSchedule": "New schedule",
     "newScheduleTitle": "New on-call schedule",
-    "prevWeek": "← Previous week",
-    "nextWeek": "Next week →",
+    "schedulePlaceholder": "e.g. NOC On-Call",
+    "descOptional": "Description (optional)",
+    "descPlaceholder": "e.g. Overnight and weekend on-call",
+    "create": "Create",
+    "noSchedules": "No schedules configured.",
+    "noSchedulesHint": "Create a schedule to define who is on-call for each period.",
+    "removeScheduleLink": "remove schedule",
+    "removeSchedule": "Remove schedule",
+    "removeSchedulePre": "Remove",
+    "removeSchedulePost": "and all shifts? This action cannot be undone.",
+    "scheduleCreated": "Schedule created.",
+    "scheduleCreateError": "Error creating schedule.",
+    "scheduleRemoved": "Schedule removed.",
+    "scheduleRemoveError": "Error removing schedule.",
+    "prevWeek": "Previous week",
     "thisWeek": "this week",
     "today": "today",
-    "removeSchedule": "remove schedule"
+    "nextWeek": "Next week",
+    "removeShift": "Remove shift",
+    "removeShiftOf": "Remove shift of",
+    "shiftRemoved": "Shift removed.",
+    "shiftRemoveError": "Error removing shift.",
+    "shiftAdded": "Shift added.",
+    "shiftAddError": "Error adding shift."
   },
   "noc": {
     "live": "live",
@@ -2480,6 +2498,75 @@
       "bandwidth": "Bandwidth",
       "connections": "Connections",
       "load": "Load"
+    }
+  },
+  "webhooks": {
+    "noDeliveries": "No deliveries yet",
+    "event": "Event",
+    "deliveryStatus": "Status",
+    "code": "Code",
+    "date": "Date",
+    "editEndpoint": "Edit endpoint",
+    "newEndpoint": "New endpoint",
+    "form": {
+      "name": "Name",
+      "url": "URL (https://)",
+      "secret": "Secret (min. 16 chars — used for HMAC-SHA256)",
+      "events": "Events",
+      "enabled": "Enabled"
+    },
+    "active": "active",
+    "inactive": "inactive",
+    "test": "Test",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deliveryHistory": "Delivery history (last 50)",
+    "deleteWebhook": "Delete webhook"
+  },
+  "logs": {
+    "subtitle": "Log ingestion and search per tenant",
+    "clearOld": "Clear >30d",
+    "tabLogs": "Logs",
+    "tabStats": "Statistics",
+    "searchPlaceholder": "Search (regex)...",
+    "entries": "entries",
+    "loadError": "Error loading logs. Check if the search pattern is a valid regex.",
+    "noLogs": "No logs found for the selected filters.",
+    "clearTitle": "Clear old logs",
+    "clearMessage": "Delete all logs older than 30 days? This action cannot be undone.",
+    "errorOccurrences": "occurrences of ERROR/WARN in the last",
+    "topResources": "Top resources"
+  },
+  "helpdesk": {
+    "subtitle": "Support tickets with SLA and comment history",
+    "newTicket": "New ticket",
+    "createError": "Error creating ticket.",
+    "noTickets": "No tickets found",
+    "inProgress": "In progress",
+    "resolve": "Resolve",
+    "close": "Close",
+    "slaResponse": "Response SLA",
+    "slaResolution": "Resolution SLA",
+    "openedAt": "Opened at",
+    "comments": "Comments",
+    "internalNote": "Internal note",
+    "commentPlaceholder": "Add a comment...",
+    "comment": "Comment",
+    "openTicket": "Open ticket",
+    "form": {
+      "title": "Title *",
+      "titlePlaceholder": "Summary of the issue or request",
+      "description": "Description",
+      "descPlaceholder": "Describe the issue in detail...",
+      "priority": "Priority",
+      "category": "Category",
+      "noCategory": "No category"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
     }
   }
 }

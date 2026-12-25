@@ -783,15 +783,33 @@
     "noLog": "Nenhuma entrega registrada."
   },
   "oncall": {
-    "title": "Plantão (On-Call)",
     "subtitle": "Escalas de plantão por período — quem atender alertas fora do horário.",
     "newSchedule": "Nova escala",
     "newScheduleTitle": "Nova escala de plantão",
-    "prevWeek": "← Semana anterior",
-    "nextWeek": "Próxima semana →",
+    "schedulePlaceholder": "ex: NOC On-Call",
+    "descOptional": "Descrição (opcional)",
+    "descPlaceholder": "ex: Plantão de madrugada e fins de semana",
+    "create": "Criar",
+    "noSchedules": "Nenhuma escala configurada.",
+    "noSchedulesHint": "Crie uma escala para definir quem está de plantão a cada período.",
+    "removeScheduleLink": "remover escala",
+    "removeSchedule": "Remover escala",
+    "removeSchedulePre": "Remover",
+    "removeSchedulePost": "e todos os turnos? Esta ação não pode ser desfeita.",
+    "scheduleCreated": "Escala criada.",
+    "scheduleCreateError": "Erro ao criar escala.",
+    "scheduleRemoved": "Escala removida.",
+    "scheduleRemoveError": "Erro ao remover escala.",
+    "prevWeek": "Semana anterior",
     "thisWeek": "esta semana",
     "today": "hoje",
-    "removeSchedule": "remover escala"
+    "nextWeek": "Próxima semana",
+    "removeShift": "Remover turno",
+    "removeShiftOf": "Remover turno de",
+    "shiftRemoved": "Turno removido.",
+    "shiftRemoveError": "Erro ao remover turno.",
+    "shiftAdded": "Turno adicionado.",
+    "shiftAddError": "Erro ao adicionar turno."
   },
   "noc": {
     "live": "ao vivo",
@@ -2482,6 +2500,75 @@
       "bandwidth": "Banda",
       "connections": "Conexões",
       "load": "Load"
+    }
+  },
+  "webhooks": {
+    "noDeliveries": "Nenhuma entrega ainda",
+    "event": "Evento",
+    "deliveryStatus": "Status",
+    "code": "Código",
+    "date": "Data",
+    "editEndpoint": "Editar endpoint",
+    "newEndpoint": "Novo endpoint",
+    "form": {
+      "name": "Nome",
+      "url": "URL (https://)",
+      "secret": "Secret (mín. 16 chars — usado no HMAC-SHA256)",
+      "events": "Eventos",
+      "enabled": "Habilitado"
+    },
+    "active": "ativo",
+    "inactive": "inativo",
+    "test": "Testar",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "deliveryHistory": "Histórico de entregas (últimas 50)",
+    "deleteWebhook": "Excluir webhook"
+  },
+  "logs": {
+    "subtitle": "Ingestão e busca de logs por tenant",
+    "clearOld": "Limpar >30d",
+    "tabLogs": "Logs",
+    "tabStats": "Estatísticas",
+    "searchPlaceholder": "Busca (regex)...",
+    "entries": "entradas",
+    "loadError": "Erro ao carregar logs. Verifique se o padrão de busca é um regex válido.",
+    "noLogs": "Nenhum log encontrado para os filtros selecionados.",
+    "clearTitle": "Limpar logs antigos",
+    "clearMessage": "Excluir todos os logs com mais de 30 dias? Esta ação não pode ser desfeita.",
+    "errorOccurrences": "ocorrências de ERROR/WARN nas últimas",
+    "topResources": "Top recursos"
+  },
+  "helpdesk": {
+    "subtitle": "Chamados de suporte com SLA e histórico de comentários",
+    "newTicket": "Novo chamado",
+    "createError": "Erro ao criar ticket.",
+    "noTickets": "Nenhum chamado encontrado",
+    "inProgress": "Em atendimento",
+    "resolve": "Resolver",
+    "close": "Encerrar",
+    "slaResponse": "SLA resposta",
+    "slaResolution": "SLA resolução",
+    "openedAt": "Aberto em",
+    "comments": "Comentários",
+    "internalNote": "Nota interna",
+    "commentPlaceholder": "Adicionar comentário...",
+    "comment": "Comentar",
+    "openTicket": "Abrir chamado",
+    "form": {
+      "title": "Título *",
+      "titlePlaceholder": "Resumo do problema ou solicitação",
+      "description": "Descrição",
+      "descPlaceholder": "Descreva o problema com detalhes...",
+      "priority": "Prioridade",
+      "category": "Categoria",
+      "noCategory": "Sem categoria"
+    },
+    "priority": {
+      "low": "Baixa",
+      "medium": "Média",
+      "high": "Alta",
+      "critical": "Crítica"
     }
   }
 }

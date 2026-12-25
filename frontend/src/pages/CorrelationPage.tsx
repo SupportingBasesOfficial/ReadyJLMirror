@@ -103,6 +103,7 @@ function StatCard({ label, value, sub }: { label: string; value: number | string
 // Rule modal
 // ---------------------------------------------------------------------------
 function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null; onClose: () => void; tenantId: string }) {
+  const { t: tRM } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: rule?.name ?? "",
@@ -142,19 +143,19 @@ function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null;
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
-          <h3 className="text-base font-semibold text-[var(--text)]">{rule ? "Editar regra" : "Nova regra de correlação"}</h3>
+          <h3 className="text-base font-semibold text-[var(--text)]">{rule ? tRM("correlation.editRule", "Editar regra") : tRM("correlation.newRule", "Nova regra de correlação")}</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
         </div>
         <div className="p-5 flex flex-col gap-3">
           {[
-            ["nome *", "name", "text"],
-            ["descrição", "description", "text"],
-            ["severidades (vírgula)", "match_severity", "text"],
-            ["source kind (* = todos)", "match_source_kind", "text"],
-            ["group by (campos, vírgula)", "group_by", "text"],
-            ["janela de agrupamento (s)", "group_window_seconds", "number"],
-            ["espera inicial (s)", "group_wait_seconds", "number"],
-            ["auto-resolver (s, opcional)", "auto_resolve_seconds", "number"],
+            [tRM("correlation.form.name", "nome *"), "name", "text"],
+            [tRM("correlation.form.description", "descrição"), "description", "text"],
+            [tRM("correlation.form.severities", "severidades (vírgula)"), "match_severity", "text"],
+            [tRM("correlation.form.sourceKind", "source kind (* = todos)"), "match_source_kind", "text"],
+            [tRM("correlation.form.groupBy", "group by (campos, vírgula)"), "group_by", "text"],
+            [tRM("correlation.form.groupWindow", "janela de agrupamento (s)"), "group_window_seconds", "number"],
+            [tRM("correlation.form.groupWait", "espera inicial (s)"), "group_wait_seconds", "number"],
+            [tRM("correlation.form.autoResolve", "auto-resolver (s, opcional)"), "auto_resolve_seconds", "number"],
           ].map(([label, key, type]) => (
             <div key={key}>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{label}</label>
@@ -168,14 +169,14 @@ function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null;
           ))}
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={form.enabled} onChange={e => setForm(p => ({ ...p, enabled: e.target.checked }))} className="rounded" />
-            <span className="text-sm text-[var(--text)]">Habilitada</span>
+            <span className="text-sm text-[var(--text)]">{tRM("correlation.form.enabled", "Habilitada")}</span>
           </label>
           {save.isError && <p className="text-xs text-red-500">{String(save.error)}</p>}
         </div>
         <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">{tRM("common.cancel", "Cancelar")}</button>
           <button onClick={() => save.mutate()} disabled={save.isPending || !form.name.trim()} className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
-            {save.isPending ? "Salvando…" : "Salvar"}
+            {save.isPending ? tRM("common.saving", "Salvando…") : tRM("common.save", "Salvar")}
           </button>
         </div>
       </div>
@@ -187,6 +188,7 @@ function RuleModal({ rule, onClose, tenantId }: { rule?: CorrelationRule | null;
 // Alert group detail
 // ---------------------------------------------------------------------------
 function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose: () => void; tenantId: string }) {
+  const { t: tGD } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const { data } = useQuery<AlertGroup>({
@@ -215,7 +217,7 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
               <StatusIcon status={g.status} />
               <span className={`text-sm font-semibold ${STATUS_STYLES[g.status]}`}>{g.status}</span>
               <SevBadge severity={g.severity} />
-              <span className="text-xs text-gray-400">{g.alert_count} alertas</span>
+              <span className="text-xs text-gray-400">{g.alert_count} {tGD("correlation.alerts", "alertas")}</span>
               {g.rule_name && <span className="text-xs text-gray-400">· {g.rule_name}</span>}
             </div>
             <p className="text-xs text-gray-500 font-mono mt-1">{g.fingerprint}</p>
@@ -237,20 +239,20 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
 
         {/* Members */}
         <div className="flex-1 overflow-y-auto p-5">
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">Alertas membros</h4>
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2">{tGD("correlation.memberAlerts", "Alertas membros")}</h4>
           {!data ? (
-            <div className="text-xs text-gray-400">Carregando...</div>
+            <div className="text-xs text-gray-400">{tGD("common.loading", "Carregando...")}</div>
           ) : g.members?.length === 0 ? (
-            <div className="text-xs text-gray-400">Sem membros registrados.</div>
+            <div className="text-xs text-gray-400">{tGD("correlation.noMembers", "Sem membros registrados.")}</div>
           ) : (
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-gray-500 bg-[var(--surface)]">
-                  <th className="px-2 py-1.5 text-left font-medium">Alerta</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Host</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Sev</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Resumo</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Adicionado</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{tGD("correlation.col.alert", "Alerta")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{tGD("correlation.col.host", "Host")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{tGD("correlation.col.sev", "Sev")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{tGD("correlation.col.summary", "Resumo")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{tGD("correlation.col.added", "Adicionado")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -270,21 +272,21 @@ function GroupDetail({ group, onClose, tenantId }: { group: AlertGroup; onClose:
 
         <div className="p-5 border-t border-[var(--border)] flex items-center justify-between">
           <span className="text-xs text-gray-400">
-            Iniciado {fmt.dt(g.first_fired_at)}
+            {tGD("correlation.firedAt", "Iniciado")} {fmt.dt(g.first_fired_at)}
           </span>
           <div className="flex gap-2">
             {g.status === "firing" && (
               <button onClick={() => ack.mutate()} disabled={ack.isPending} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-yellow-500 text-white hover:bg-yellow-600 disabled:opacity-50">
-                Reconhecer
+                {tGD("correlation.acknowledge", "Reconhecer")}
               </button>
             )}
             {g.status !== "resolved" && (
               <button onClick={() => resolve.mutate()} disabled={resolve.isPending} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-green-600 text-white hover:bg-green-700 disabled:opacity-50">
-                Resolver
+                {tGD("correlation.resolve", "Resolver")}
               </button>
             )}
             <button onClick={onClose} className="px-3 py-1.5 rounded-lg text-xs text-[var(--text-muted)] hover:bg-[var(--surface-2)]">
-              Fechar
+              {tGD("common.close", "Fechar")}
             </button>
           </div>
         </div>
@@ -360,24 +362,24 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
       {/* stats */}
       {stats && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
-          <StatCard label="Firing" value={stats.firing} />
-          <StatCard label="Reconhecidos" value={stats.acknowledged} />
-          <StatCard label="Críticos ativos" value={stats.critical_active} />
-          <StatCard label="Resolvidos 24h" value={stats.resolved_24h} />
-          <StatCard label="Novos última hora" value={stats.new_last_hour} />
-          <StatCard label="Novos 24h" value={stats.new_24h} />
+          <StatCard label={t("correlation.stat.firing", "Firing")} value={stats.firing} />
+          <StatCard label={t("correlation.stat.acknowledged", "Reconhecidos")} value={stats.acknowledged} />
+          <StatCard label={t("correlation.stat.criticalActive", "Críticos ativos")} value={stats.critical_active} />
+          <StatCard label={t("correlation.stat.resolved24h", "Resolvidos 24h")} value={stats.resolved_24h} />
+          <StatCard label={t("correlation.stat.newLastHour", "Novos última hora")} value={stats.new_last_hour} />
+          <StatCard label={t("correlation.stat.new24h", "Novos 24h")} value={stats.new_24h} />
         </div>
       )}
 
       {/* tabs */}
       <div className="flex gap-1 mb-4">
-        {[{ id: "groups", label: "Grupos" }, { id: "rules", label: "Regras de Correlação" }].map(t => (
+        {[{ id: "groups", label: t("correlation.tabGroups", "Grupos") }, { id: "rules", label: t("correlation.tabRules", "Regras de Correlação") }].map(tabItem => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id as "groups" | "rules")}
-            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${tab === t.id ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" : "text-gray-500 hover:text-gray-700"}`}
+            key={tabItem.id}
+            onClick={() => setTab(tabItem.id as "groups" | "rules")}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${tab === tabItem.id ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" : "text-gray-500 hover:text-gray-700"}`}
           >
-            {t.label}
+            {tabItem.label}
           </button>
         ))}
       </div>
@@ -401,11 +403,11 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
           </div>
 
           {loadingGroups ? (
-            <div className="text-sm text-gray-400">Carregando grupos...</div>
+            <div className="text-sm text-gray-400">{t("correlation.loadingGroups", "Carregando grupos...")}</div>
           ) : groups.length === 0 ? (
             <div className="text-center py-16 text-gray-400">
               <GitMerge size={32} className="mx-auto mb-3 opacity-30" />
-              <p className="text-sm">Nenhum grupo de alerta com status "{statusFilter}".</p>
+              <p className="text-sm">{t("correlation.noGroupsStatus", "Nenhum grupo de alerta com status")} "{statusFilter}".</p>
             </div>
           ) : (
             <div className="bg-[var(--surface)] rounded-xl border border-[var(--border)] overflow-hidden">
@@ -506,9 +508,9 @@ export function CorrelationPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!deleteRuleId}
-        title="Excluir regra"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("correlation.deleteRule", "Excluir regra")}
+        message={t("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete", "Excluir")}
         onConfirm={() => { deleteRule.mutate(deleteRuleId!); setDeleteRuleId(null); }}
         onCancel={() => setDeleteRuleId(null)}
       />

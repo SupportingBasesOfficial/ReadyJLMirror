@@ -78,6 +78,7 @@ function WeekCalendar({
   members: Member[];
   weekStart: Date;
 }) {
+  const { t: tWC } = useTranslation();
   const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -99,12 +100,12 @@ function WeekCalendar({
     mutationFn: (shift: Shift) =>
       api.delete(`/api/v1/oncall/schedules/${scheduleId}/shifts/${shift.shift_id}`),
     onSuccess: () => {
-      toast("Turno removido.", "success");
+      toast(tWC("oncall.shiftRemoved", "Turno removido."), "success");
       qc.invalidateQueries({ queryKey: ["oncall-shifts", scheduleId] });
       qc.invalidateQueries({ queryKey: ["oncall-schedules"] });
       setDeletingShift(null);
     },
-    onError: () => toast("Erro ao remover turno.", "error"),
+    onError: () => toast(tWC("oncall.shiftRemoveError", "Erro ao remover turno."), "error"),
   });
 
   const shifts = q.data ?? [];
@@ -126,9 +127,9 @@ function WeekCalendar({
     <div className="space-y-3">
       {deletingShift && (
         <ConfirmModal
-          title="Remover turno"
-          description={`Remover turno de "${personLabel(deletingShift)}"?`}
-          confirmLabel="Remover"
+          title={tWC("oncall.removeShift", "Remover turno")}
+          description={`${tWC("oncall.removeShiftOf", "Remover turno de")} "${personLabel(deletingShift)}"?`}
+          confirmLabel={tWC("common.remove", "Remover")}
           destructive
           isPending={deleteMut.isPending}
           onConfirm={() => deleteMut.mutate(deletingShift)}
@@ -234,6 +235,7 @@ function AddShiftInline({
   onDone: () => void;
   onCancel: () => void;
 }) {
+  const { t: tAS } = useTranslation();
   const { toast } = useToast();
   const [principalId, setPrincipalId] = useState(members[0]?.principal_id ?? "");
   const [startsAt, setStartsAt] = useState(`${dayIso}T09:00`);
@@ -252,11 +254,11 @@ function AddShiftInline({
       });
     },
     onSuccess: () => {
-      toast("Turno adicionado.", "success");
+      toast(tAS("oncall.shiftAdded", "Turno adicionado."), "success");
       onDone();
     },
     onError: (e: unknown) => {
-      toast((e as { detail?: string })?.detail ?? "Erro ao adicionar turno.", "error");
+      toast((e as { detail?: string })?.detail ?? tAS("oncall.shiftAddError", "Erro ao adicionar turno."), "error");
     },
   });
 
@@ -329,7 +331,7 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
         description: newDesc.trim() || undefined,
       }),
     onSuccess: (s) => {
-      toast("Escala criada.", "success");
+      toast(t("oncall.scheduleCreated", "Escala criada."), "success");
       qc.invalidateQueries({ queryKey: ["oncall-schedules"] });
       setCreating(false);
       setNewName("");
@@ -337,19 +339,19 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
       setSelectedScheduleId(s.schedule_id);
     },
     onError: (e: unknown) => {
-      toast((e as { detail?: string })?.detail ?? "Erro ao criar escala.", "error");
+      toast((e as { detail?: string })?.detail ?? t("oncall.scheduleCreateError", "Erro ao criar escala."), "error");
     },
   });
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/oncall/schedules/${id}`),
     onSuccess: () => {
-      toast("Escala removida.", "success");
+      toast(t("oncall.scheduleRemoved", "Escala removida."), "success");
       qc.invalidateQueries({ queryKey: ["oncall-schedules"] });
       setDeletingScheduleId(null);
       if (selectedScheduleId === deletingScheduleId) setSelectedScheduleId(null);
     },
-    onError: () => toast("Erro ao remover escala.", "error"),
+    onError: () => toast(t("oncall.scheduleRemoveError", "Erro ao remover escala."), "error"),
   });
 
   const schedules = schedulesQ.data ?? [];
@@ -373,9 +375,9 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
     <div className="space-y-4">
       {deletingScheduleId && deletingSchedule && (
         <ConfirmModal
-          title="Remover escala"
-          description={`Remover "${deletingSchedule.name}" e todos os turnos? Esta ação não pode ser desfeita.`}
-          confirmLabel="Remover"
+          title={t("oncall.removeSchedule", "Remover escala")}
+          description={`${t("oncall.removeSchedulePre", "Remover")} "${deletingSchedule.name}" ${t("oncall.removeSchedulePost", "e todos os turnos? Esta ação não pode ser desfeita.")}`}
+          confirmLabel={t("common.remove", "Remover")}
           destructive
           isPending={deleteMut.isPending}
           onConfirm={() => deleteMut.mutate(deletingScheduleId)}
@@ -388,11 +390,11 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
         <div>
           <h2 className="text-base font-semibold">{t("nav.oncall", "Plantão (On-Call)")}</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Escalas de plantão por período — quem atender alertas fora do horário.
+            {t("oncall.subtitle", "Escalas de plantão por período — quem atender alertas fora do horário.")}
           </p>
         </div>
         {canOperate && !creating && (
-          <Button size="sm" onClick={() => setCreating(true)}>Nova escala</Button>
+          <Button size="sm" onClick={() => setCreating(true)}>{t("oncall.newSchedule", "Nova escala")}</Button>
         )}
       </div>
 
@@ -415,24 +417,24 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
       {/* New schedule form */}
       {canOperate && creating && (
         <Card className="p-4 space-y-3">
-          <h3 className="text-sm font-medium">Nova escala de plantão</h3>
+          <h3 className="text-sm font-medium">{t("oncall.newScheduleTitle", "Nova escala de plantão")}</h3>
           <div className="space-y-1">
-            <label className="text-xs text-[var(--text-muted)]">Nome</label>
+            <label className="text-xs text-[var(--text-muted)]">{t("common.name", "Nome")}</label>
             <input className={inp} value={newName} onChange={(e) => setNewName(e.target.value)}
-              placeholder="ex: NOC On-Call" />
+              placeholder={t("oncall.schedulePlaceholder", "ex: NOC On-Call")} />
           </div>
           <div className="space-y-1">
-            <label className="text-xs text-[var(--text-muted)]">Descrição (opcional)</label>
+            <label className="text-xs text-[var(--text-muted)]">{t("oncall.descOptional", "Descrição (opcional)")}</label>
             <input className={inp} value={newDesc} onChange={(e) => setNewDesc(e.target.value)}
-              placeholder="ex: Plantão de madrugada e fins de semana" />
+              placeholder={t("oncall.descPlaceholder", "ex: Plantão de madrugada e fins de semana")} />
           </div>
           <div className="flex gap-2">
             <Button size="sm" disabled={createMut.isPending || !newName.trim()}
               onClick={() => createMut.mutate()}>
-              {createMut.isPending && <Spinner className="w-3 h-3 mr-1" />}Criar
+              {createMut.isPending && <Spinner className="w-3 h-3 mr-1" />}{t("oncall.create", "Criar")}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => { setCreating(false); setNewName(""); }}>
-              Cancelar
+              {t("common.cancel", "Cancelar")}
             </Button>
           </div>
         </Card>
@@ -443,9 +445,9 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
         <div className="flex justify-center py-8"><Spinner /></div>
       ) : schedules.length === 0 && !creating ? (
         <Card className="p-6 text-center">
-          <p className="text-sm text-[var(--text-muted)]">Nenhuma escala configurada.</p>
+          <p className="text-sm text-[var(--text-muted)]">{t("oncall.noSchedules", "Nenhuma escala configurada.")}</p>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Crie uma escala para definir quem está de plantão a cada período.
+            {t("oncall.noSchedulesHint", "Crie uma escala para definir quem está de plantão a cada período.")}
           </p>
         </Card>
       ) : schedules.length > 0 && (
@@ -473,7 +475,7 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
                 onClick={() => setDeletingScheduleId(activeSchedule.schedule_id)}
                 className="ml-auto text-[10px] text-[var(--text-muted)] hover:text-[var(--red)] px-2 py-1"
               >
-                remover escala
+                {t("oncall.removeScheduleLink", "remover escala")}
               </button>
             )}
           </div>
@@ -487,14 +489,14 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
                   onClick={() => setWeekOffset((w) => w - 1)}
                   className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-1 rounded hover:bg-[var(--surface-2)]"
                 >
-                  ← Semana anterior
+                  ← {t("oncall.prevWeek", "Semana anterior")}
                 </button>
                 <div className="text-xs font-medium text-[var(--text)]">
                   {weekStart.toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: fmt.tz })}
                   {" — "}
                   {addDays(weekStart, 6).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: fmt.tz })}
                   {weekOffset === 0 && (
-                    <span className="ml-2 text-[10px] text-[var(--brand)]">esta semana</span>
+                    <span className="ml-2 text-[10px] text-[var(--brand)]">{t("oncall.thisWeek", "esta semana")}</span>
                   )}
                 </div>
                 <div className="flex items-center gap-1">
@@ -503,14 +505,14 @@ export function OncallPage({ tenantId }: { tenantId: string }) {
                       onClick={() => setWeekOffset(0)}
                       className="text-[10px] text-[var(--brand)] underline px-1"
                     >
-                      hoje
+                      {t("oncall.today", "hoje")}
                     </button>
                   )}
                   <button
                     onClick={() => setWeekOffset((w) => w + 1)}
                     className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] px-2 py-1 rounded hover:bg-[var(--surface-2)]"
                   >
-                    Próxima semana →
+                    {t("oncall.nextWeek", "Próxima semana")} →
                   </button>
                 </div>
               </div>

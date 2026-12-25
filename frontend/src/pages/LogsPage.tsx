@@ -106,6 +106,7 @@ function LogRow({ entry }: { entry: LogEntry }) {
 }
 
 function StatsTab({ tenantId }: { tenantId: string }) {
+  const { t: tST } = useTranslation();
   const [hours, setHours] = useState(24);
   const q = useQuery<LogStats>({
     queryKey: ["log-stats", tenantId, hours],
@@ -130,7 +131,7 @@ function StatsTab({ tenantId }: { tenantId: string }) {
       </div>
 
       {q.isLoading ? (
-        <div className="text-gray-400 text-sm">Carregando...</div>
+        <div className="text-gray-400 text-sm">{tST("common.loading", "Carregando...")}</div>
       ) : stats ? (
         <>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
@@ -149,13 +150,13 @@ function StatsTab({ tenantId }: { tenantId: string }) {
           {totalErrors > 0 && (
             <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3 text-sm text-red-700 dark:text-red-300">
               <AlertCircle className="inline w-4 h-4 mr-1" />
-              {totalErrors.toLocaleString()} ocorrências de ERROR/WARN nas últimas {hours >= 168 ? `${hours / 24}d` : `${hours}h`}
+              {totalErrors.toLocaleString()} {tST("logs.errorOccurrences", "ocorrências de ERROR/WARN nas últimas")} {hours >= 168 ? `${hours / 24}d` : `${hours}h`}
             </div>
           )}
 
           {stats.top_resources.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold text-[var(--text)] mb-2">Top recursos</h3>
+              <h3 className="text-sm font-semibold text-[var(--text)] mb-2">{tST("logs.topResources", "Top recursos")}</h3>
               <div className="space-y-1">
                 {stats.top_resources.map(r => (
                   <div key={r.resource_id} className="flex items-center gap-2 text-sm">
@@ -250,7 +251,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
             <FileText className="w-5 h-5 text-teal-600" />
             {t("nav.logs", "Logs")}
           </h1>
-          <p className="text-sm text-[var(--text-muted)] mt-0.5">Ingestão e busca de logs por tenant</p>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">{t("logs.subtitle", "Ingestão e busca de logs por tenant")}</p>
         </div>
         {canAdmin && (
           <Button
@@ -260,14 +261,14 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
             onClick={() => setShowClearConfirm(true)}
             disabled={clearMut.isPending}
           >
-            <Trash2 className="w-4 h-4 mr-1" />Limpar &gt;30d
+            <Trash2 className="w-4 h-4 mr-1" />{t("logs.clearOld", "Limpar >30d")}
           </Button>
         )}
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-[var(--border)]">
-        {([["logs", "Logs", FileText], ["stats", "Estatísticas", BarChart3]] as const).map(([id, label, Icon]) => (
+        {([["logs", t("logs.tabLogs", "Logs"), FileText], ["stats", t("logs.tabStats", "Estatísticas"), BarChart3]] as const).map(([id, label, Icon]) => (
           <button
             key={id}
             onClick={() => setTab(id as "logs" | "stats")}
@@ -303,7 +304,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
             </div>
             <input
               className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)] w-56 focus:outline-none focus:ring-1 focus:ring-teal-500"
-              placeholder="Busca (regex)..."
+              placeholder={t("logs.searchPlaceholder", "Busca (regex)...")}
               value={pattern}
               onChange={e => handlePatternChange(e.target.value)}
             />
@@ -324,7 +325,7 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
           <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
             <div className="px-4 py-2 border-b border-[var(--border)] flex items-center justify-between">
               <span className="text-xs text-[var(--text-muted)]">
-                {q.isLoading ? "Carregando..." : `${total.toLocaleString()} entradas`}
+                {q.isLoading ? t("common.loading", "Carregando...") : `${total.toLocaleString()} ${t("logs.entries", "entradas")}`}
               </span>
               {total > 100 && (
                 <div className="flex gap-1">
@@ -338,10 +339,10 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
             </div>
             {q.isError ? (
               <div className="p-6 text-sm text-red-600 dark:text-red-400">
-                Erro ao carregar logs. Verifique se o padrão de busca é um regex válido.
+                {t("logs.loadError", "Erro ao carregar logs. Verifique se o padrão de busca é um regex válido.")}
               </div>
             ) : entries.length === 0 && !q.isLoading ? (
-              <div className="p-8 text-center text-gray-400 text-sm">Nenhum log encontrado para os filtros selecionados.</div>
+              <div className="p-8 text-center text-gray-400 text-sm">{t("logs.noLogs", "Nenhum log encontrado para os filtros selecionados.")}</div>
             ) : (
               <div className="font-mono text-xs">
                 {entries.map(e => <LogRow key={e.entry_id} entry={e} />)}
@@ -352,9 +353,9 @@ export function LogsPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={showClearConfirm}
-        title="Limpar logs antigos"
-        message="Excluir todos os logs com mais de 30 dias? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("logs.clearTitle", "Limpar logs antigos")}
+        message={t("logs.clearMessage", "Excluir todos os logs com mais de 30 dias? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete", "Excluir")}
         onConfirm={() => { clearMut.mutate(30); setShowClearConfirm(false); }}
         onCancel={() => setShowClearConfirm(false)}
       />

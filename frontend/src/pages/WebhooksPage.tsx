@@ -53,6 +53,7 @@ function statusBadge(status: string | null) {
 }
 
 function DeliveryHistory({ endpointId }: { endpointId: string }) {
+  const { t: tDH } = useTranslation();
   const fmt = useFmt();
   const q = useQuery<Delivery[]>({
     queryKey: ["webhook-deliveries", endpointId],
@@ -62,17 +63,17 @@ function DeliveryHistory({ endpointId }: { endpointId: string }) {
   return (
     <div className="border border-[var(--border)] rounded-lg overflow-hidden text-sm">
       {q.isLoading ? (
-        <div className="p-4 text-gray-400">Carregando...</div>
+        <div className="p-4 text-gray-400">{tDH("common.loading", "Carregando...")}</div>
       ) : rows.length === 0 ? (
-        <div className="p-4 text-gray-400 text-center">Nenhuma entrega ainda</div>
+        <div className="p-4 text-gray-400 text-center">{tDH("webhooks.noDeliveries", "Nenhuma entrega ainda")}</div>
       ) : (
         <table className="w-full text-xs">
           <thead>
             <tr className="bg-[var(--surface)] border-b border-[var(--border)]">
-              <th className="text-left px-3 py-2 font-medium text-gray-500">Evento</th>
-              <th className="text-left px-3 py-2 font-medium text-gray-500">Status</th>
-              <th className="text-left px-3 py-2 font-medium text-gray-500">Código</th>
-              <th className="text-left px-3 py-2 font-medium text-gray-500">Data</th>
+              <th className="text-left px-3 py-2 font-medium text-gray-500">{tDH("webhooks.event", "Evento")}</th>
+              <th className="text-left px-3 py-2 font-medium text-gray-500">{tDH("webhooks.deliveryStatus", "Status")}</th>
+              <th className="text-left px-3 py-2 font-medium text-gray-500">{tDH("webhooks.code", "Código")}</th>
+              <th className="text-left px-3 py-2 font-medium text-gray-500">{tDH("webhooks.date", "Data")}</th>
             </tr>
           </thead>
           <tbody>
@@ -106,6 +107,7 @@ function EndpointModal({
   onClose: () => void;
   saving: boolean;
 }) {
+  const { t: tEM } = useTranslation();
   const [form, setForm] = useState<FormData>({ ...initial });
   const [showSecret, setShowSecret] = useState(!initial.endpoint_id);
 
@@ -122,23 +124,23 @@ function EndpointModal({
     <div className="fixed inset-0 bg-black/50 dark:bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
         <h2 className="text-lg font-bold text-[var(--text)]">
-          {initial.endpoint_id ? "Editar endpoint" : "Novo endpoint"}
+          {initial.endpoint_id ? tEM("webhooks.editEndpoint", "Editar endpoint") : tEM("webhooks.newEndpoint", "Novo endpoint")}
         </h2>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Nome</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tEM("webhooks.form.name", "Nome")}</label>
             <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500"
               value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Ex: Slack alertas" />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">URL (https://)</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tEM("webhooks.form.url", "URL (https://)")}</label>
             <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500"
               value={form.url} onChange={e => setForm(f => ({ ...f, url: e.target.value }))} placeholder="https://..." />
           </div>
           <div>
             <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-              Secret (mín. 16 chars — usado no HMAC-SHA256)
+              {tEM("webhooks.form.secret", "Secret (mín. 16 chars — usado no HMAC-SHA256)")}
             </label>
             <div className="relative">
               <input
@@ -155,7 +157,7 @@ function EndpointModal({
             </div>
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-2">Eventos</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-2">{tEM("webhooks.form.events", "Eventos")}</label>
             <div className="grid grid-cols-2 gap-1">
               {ALL_EVENTS.map(evt => (
                 <label key={evt} className="flex items-center gap-2 text-xs cursor-pointer">
@@ -169,16 +171,16 @@ function EndpointModal({
           <label className="flex items-center gap-2 text-sm cursor-pointer">
             <input type="checkbox" checked={form.enabled}
               onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))} className="accent-teal-600" />
-            <span className="text-[var(--text)]">Habilitado</span>
+            <span className="text-[var(--text)]">{tEM("webhooks.form.enabled", "Habilitado")}</span>
           </label>
         </div>
 
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tEM("common.cancel", "Cancelar")}</Button>
           <Button size="sm" disabled={saving || !form.name || !form.url}
             onClick={() => onSave(form)}
             className="bg-teal-700 hover:bg-teal-800 text-white">
-            {saving ? "Salvando..." : "Salvar"}
+            {saving ? tEM("common.saving", "Salvando...") : tEM("common.save", "Salvar")}
           </Button>
         </div>
       </div>
@@ -278,7 +280,7 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-[var(--text)] text-sm">{ep.name}</span>
                     <span className={`text-xs px-1.5 py-0.5 rounded ${ep.enabled ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" : "bg-gray-100 text-gray-500"}`}>
-                      {ep.enabled ? "ativo" : "inativo"}
+                      {ep.enabled ? t("webhooks.active", "ativo") : t("webhooks.inactive", "inativo")}
                     </span>
                     {statusBadge(ep.last_status)}
                   </div>
@@ -287,20 +289,20 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
                 {canOperate && (
                   <div className="flex gap-1 flex-shrink-0">
                     <button
-                      title="Testar"
+                      title={t("webhooks.test", "Testar")}
                       disabled={testMut.isPending}
                       onClick={() => testMut.mutate(ep.endpoint_id)}
                       className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-teal-600 disabled:opacity-40">
                       <TestTube2 className="w-4 h-4" />
                     </button>
                     <button
-                      title="Editar"
+                      title={t("webhooks.edit", "Editar")}
                       onClick={() => setModalEndpoint({ ...ep, secret: "" })}
                       className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-blue-600">
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
-                      title="Excluir"
+                      title={t("webhooks.delete", "Excluir")}
                       disabled={deleteMut.isPending}
                       onClick={() => setDeleteTarget(ep.endpoint_id)}
                       className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-red-600 disabled:opacity-40">
@@ -320,7 +322,7 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
                     ))}
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold text-[var(--text-muted)] mb-2">Histórico de entregas (últimas 50)</h4>
+                    <h4 className="text-xs font-semibold text-[var(--text-muted)] mb-2">{t("webhooks.deliveryHistory", "Histórico de entregas (últimas 50)")}</h4>
                     <DeliveryHistory endpointId={ep.endpoint_id} />
                   </div>
                 </div>
@@ -340,9 +342,9 @@ export function WebhooksPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!deleteTarget}
-        title="Excluir webhook"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("webhooks.deleteWebhook", "Excluir webhook")}
+        message={t("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete", "Excluir")}
         onConfirm={() => { deleteMut.mutate(deleteTarget!); setDeleteTarget(null); }}
         onCancel={() => setDeleteTarget(null)}
       />
