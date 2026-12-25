@@ -460,8 +460,8 @@ export function KnowledgeBasePage({ tenantId }: { tenantId: string }) {
 
           <form onSubmit={(e) => { e.preventDefault(); if (newCatName.trim()) createCategory.mutate(newCatName.trim()); }} style={{ display: "flex", gap: 8 }}>
             <input value={newCatName} onChange={(e) => setNewCatName(e.target.value)} placeholder={t("kb.newCategoryPlaceholder")} style={{ flex: 1, border: "1px solid var(--border)", borderRadius: 6, padding: "6px 10px", background: "var(--surface)", color: "var(--text)", fontSize: "0.82rem" }} />
-            <Button type="submit" size="sm" disabled={!newCatName.trim() || createCategory.isPending}>Criar</Button>
-            <Button variant="secondary" size="sm" type="button" onClick={() => setShowNewCat(false)}>Fechar</Button>
+            <Button type="submit" size="sm" disabled={!newCatName.trim() || createCategory.isPending}>{t("common.create", "Criar")}</Button>
+            <Button variant="secondary" size="sm" type="button" onClick={() => setShowNewCat(false)}>{t("common.close", "Fechar")}</Button>
           </form>
         </div>
       )}

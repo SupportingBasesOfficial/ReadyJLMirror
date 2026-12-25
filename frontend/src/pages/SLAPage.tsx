@@ -90,7 +90,7 @@ function CreatePolicyForm({ tenantId, onDone }: { tenantId: string; onDone: () =
         <label className="text-xs text-[var(--text-muted)]">{t("sla.severityMatch")}</label>
         <select value={severity} onChange={e => setSeverity(e.target.value)}
           className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]">
-          <option value="">Qualquer severidade</option>
+          <option value="">{t("sla.filter.any_severity", "Qualquer severidade")}</option>
           <option value="informational">informational</option>
           <option value="warning">warning</option>
           <option value="degraded">degraded</option>

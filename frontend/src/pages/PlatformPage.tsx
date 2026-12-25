@@ -307,7 +307,7 @@ function StatusPageCard({ tenantId }: { tenantId: string }) {
       ) : (
         <div className="space-y-2">
           <div className="space-y-0.5">
-            <label className="text-[10px] text-[var(--text-muted)]">Slug (URL)</label>
+            <label className="text-[10px] text-[var(--text-muted)]">{t("platform.form.slug", "Slug (URL)")}</label>
             <input
               type="text"
               value={slug}

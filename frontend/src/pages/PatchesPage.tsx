@@ -51,6 +51,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: string }) {
   const qc = useQueryClient();
+  const { t: tSM } = useTranslation();
   const [host, setHost] = useState("");
   const [type, setType] = useState("host");
   const mut = useMutation({
@@ -60,24 +61,24 @@ function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: strin
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,.5)" }}>
       <div className="w-full max-w-md rounded-xl p-5 space-y-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-        <h3 className="font-semibold" style={{ color: "var(--text)" }}>Iniciar Scan de Patches</h3>
+        <h3 className="font-semibold" style={{ color: "var(--text)" }}>{tSM("patches.scan_modal.title", "Iniciar Scan de Patches")}</h3>
         <div className="space-y-3">
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Host alvo</label>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>{tSM("patches.scan_modal.host", "Host alvo")}</label>
             <input className="w-full px-3 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} placeholder="192.168.1.10 ou hostname" value={host} onChange={e => setHost(e.target.value)} />
           </div>
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Tipo</label>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>{tSM("patches.form.type", "Tipo")}</label>
             <select className="w-full px-3 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={type} onChange={e => setType(e.target.value)}>
-              <option value="host">Host único</option>
-              <option value="device_group">Grupo de dispositivos</option>
-              <option value="all">Todos os hosts</option>
+              <option value="host">{tSM("patches.target.host", "Host único")}</option>
+              <option value="device_group">{tSM("patches.target.device_group", "Grupo de dispositivos")}</option>
+              <option value="all">{tSM("patches.target.all", "Todos os hosts")}</option>
             </select>
           </div>
         </div>
         <div className="flex gap-2 justify-end pt-1">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>Cancelar</button>
-          <button onClick={() => mut.mutate()} disabled={!host || mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: !host || mut.isPending ? 0.6 : 1 }}>Iniciar scan</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>{tSM("common.cancel", "Cancelar")}</button>
+          <button onClick={() => mut.mutate()} disabled={!host || mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: !host || mut.isPending ? 0.6 : 1 }}>{tSM("patches.scan_modal.start", "Iniciar scan")}</button>
         </div>
       </div>
     </div>
@@ -86,6 +87,7 @@ function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: strin
 
 function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; tenantId: string; host: string; patchIds: string[] }) {
   const qc = useQueryClient();
+  const { t: tJM } = useTranslation();
   const [allowReboot, setAllowReboot] = useState(false);
   const mut = useMutation({
     mutationFn: () => api.post("/api/v1/patches/jobs", { target_host: host, patch_ids: patchIds, allow_reboot: allowReboot }),
@@ -98,17 +100,17 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,.5)" }}>
       <div className="w-full max-w-md rounded-xl p-5 space-y-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-        <h3 className="font-semibold" style={{ color: "var(--text)" }}>Criar Job de Instalação</h3>
+        <h3 className="font-semibold" style={{ color: "var(--text)" }}>{tJM("patches.job_modal.title", "Criar Job de Instalação")}</h3>
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {patchIds.length} patches aprovados para <strong style={{ color: "var(--text)" }}>{host}</strong>
         </p>
         <label className="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" checked={allowReboot} onChange={e => setAllowReboot(e.target.checked)} className="rounded" />
-          <span className="text-sm" style={{ color: "var(--text)" }}>Permitir reboot automático</span>
+          <span className="text-sm" style={{ color: "var(--text)" }}>{tJM("patches.job_modal.allow_reboot", "Permitir reboot automático")}</span>
         </label>
         <div className="flex gap-2 justify-end pt-1">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>Cancelar</button>
-          <button onClick={() => mut.mutate()} disabled={mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: mut.isPending ? 0.6 : 1 }}>Criar job</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>{tJM("common.cancel", "Cancelar")}</button>
+          <button onClick={() => mut.mutate()} disabled={mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: mut.isPending ? 0.6 : 1 }}>{tJM("patches.job_modal.create", "Criar job")}</button>
         </div>
       </div>
     </div>
@@ -193,7 +195,7 @@ export function PatchesPage({ tenantId }: Props) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold" style={{ color: "var(--text)" }}>{t("nav.patches", "Gerenciamento de Patches")}</h1>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>Scan, aprovação e instalação de patches por host</p>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.subtitle", "Scan, aprovação e instalação de patches por host")}</p>
         </div>
         <button onClick={() => setShowScanModal(true)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff" }}>
           <RefreshCw size={14} /> Novo scan
@@ -224,11 +226,11 @@ export function PatchesPage({ tenantId }: Props) {
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center">
             <select className="px-3 py-1.5 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={filterSev} onChange={e => setFilterSev(e.target.value)}>
-              <option value="">Todas as severidades</option>
+              <option value="">{t("patches.filter.all_severities", "Todas as severidades")}</option>
               {["critical", "high", "medium", "low", "info"].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <select className="px-3 py-1.5 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="">Todos os status</option>
+              <option value="">{t("patches.filter.all_status", "Todos os status")}</option>
               {["available", "approved", "rejected", "installing", "installed", "failed", "skipped"].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             {selected.length > 0 && (
@@ -280,8 +282,8 @@ export function PatchesPage({ tenantId }: Props) {
                     <td className="px-3 py-2">
                       {p.status === "available" && (
                         <div className="flex gap-1">
-                          <button onClick={() => approveMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(59,130,246,.15)", color: "#3b82f6" }}>Aprovar</button>
-                          <button onClick={() => rejectMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>Rejeitar</button>
+                          <button onClick={() => approveMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(59,130,246,.15)", color: "#3b82f6" }}>{t("patches.approve", "Aprovar")}</button>
+                          <button onClick={() => rejectMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>{t("patches.reject", "Rejeitar")}</button>
                         </div>
                       )}
                       {p.status === "approved" && (
@@ -293,7 +295,7 @@ export function PatchesPage({ tenantId }: Props) {
                   </tr>
                 ))}
                 {patches.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>Nenhum patch encontrado</td></tr>
+                  <tr><td colSpan={9} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.none_found", "Nenhum patch encontrado")}</td></tr>
                 )}
               </tbody>
             </table>
@@ -328,7 +330,7 @@ export function PatchesPage({ tenantId }: Props) {
                 </tr>
               ))}
               {scans.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>Nenhum scan realizado ainda</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.no_scans", "Nenhum scan realizado ainda")}</td></tr>
               )}
             </tbody>
           </table>
@@ -352,7 +354,7 @@ export function PatchesPage({ tenantId }: Props) {
                   {j.allow_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title={t("patches.reboot_allowed", "Reboot permitido")} />}
                   <span className="text-xs" style={{ color: "var(--text-dim)" }}>{fmtDate(j.created_at)}</span>
                   {j.status === "pending" && (
-                    <button onClick={e => { e.stopPropagation(); cancelJobMut.mutate(j.id); }} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>Cancelar</button>
+                    <button onClick={e => { e.stopPropagation(); cancelJobMut.mutate(j.id); }} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>{t("common.cancel", "Cancelar")}</button>
                   )}
                 </div>
                 {isOpen && j.output && (
@@ -371,7 +373,7 @@ export function PatchesPage({ tenantId }: Props) {
             );
           })}
           {jobs.length === 0 && (
-            <div className="text-center py-8 text-sm" style={{ color: "var(--text-muted)" }}>Nenhum job de instalação criado ainda</div>
+            <div className="text-center py-8 text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.no_jobs", "Nenhum job de instalação criado ainda")}</div>
           )}
         </div>
       )}

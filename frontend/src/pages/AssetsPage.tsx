@@ -63,12 +63,13 @@ function StatusBadge({ status }: { status: string }) {
 
 function ExpiryBadge({ date }: { date?: string }) {
   const fmt = useFmt();
+  const { t: tEB } = useTranslation();
   if (!date) return null;
   const d = new Date(date);
   const now = new Date();
   const diff = Math.ceil((d.getTime() - now.getTime()) / 86400000);
-  if (diff < 0) return <span style={{ background: "#ef444422", color: "#ef4444", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>Expirado</span>;
-  if (diff <= 30) return <span style={{ background: "#eab30822", color: "#eab308", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>Vence em {diff}d</span>;
+  if (diff < 0) return <span style={{ background: "#ef444422", color: "#ef4444", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>{tEB("assets.expired", "Expirado")}</span>;
+  if (diff <= 30) return <span style={{ background: "#eab30822", color: "#eab308", padding: "2px 8px", borderRadius: 4, fontSize: 12, fontWeight: 600 }}>{tEB("assets.expires_in", "Vence em {{count}}d", { count: diff })}</span>;
   return <span style={{ color: "#6b7280", fontSize: 12 }}>{fmt.d(date)}</span>;
 }
 
@@ -184,7 +185,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
           </thead>
           <tbody>
             {assets.length === 0 && (
-              <tr><td colSpan={9} style={{ padding: 32, textAlign: "center", color: "var(--fg-muted)" }}>Nenhum ativo encontrado</td></tr>
+              <tr><td colSpan={9} style={{ padding: 32, textAlign: "center", color: "var(--fg-muted)" }}>{t("assets.none_found", "Nenhum ativo encontrado")}</td></tr>
             )}
             {assets.map(a => {
               const Icon = TYPE_ICON[a.asset_type] ?? Package;
@@ -227,45 +228,45 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
       {modal && (
         <div style={{ position: "fixed", inset: 0, background: "#0008", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }} onClick={() => setModal(null)}>
           <div style={{ background: "var(--card-bg)", borderRadius: 12, padding: 28, width: 560, maxHeight: "90vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: 16 }} onClick={e => e.stopPropagation()}>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--fg)" }}>{modal.id ? t("common.edit", "Editar") + " ativo" : t("common.create", "Criar") + " ativo"}</h2>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "var(--fg)" }}>{modal.id ? t("common.edit", "Editar") + " " + t("assets.asset", "ativo") : t("common.create", "Criar") + " " + t("assets.asset", "ativo")}</h2>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
               <div style={{ gridColumn: "1/-1" }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Nome *</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.name", "Nome")} *</label>
                 <input value={modal.name ?? ""} onChange={e => setModal(m => ({ ...m!, name: e.target.value }))}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)", boxSizing: "border-box" }} />
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Tipo *</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.type", "Tipo")} *</label>
                 <select value={modal.asset_type ?? "hardware"} onChange={e => setModal(m => ({ ...m!, asset_type: e.target.value as Asset["asset_type"] }))}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }}>
                   <option value="hardware">Hardware</option>
                   <option value="software">Software</option>
-                  <option value="license">Licença</option>
+                  <option value="license">{t("assets.type.license", "Licença")}</option>
                 </select>
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Status</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.status", "Status")}</label>
                 <select value={modal.status ?? "active"} onChange={e => setModal(m => ({ ...m!, status: e.target.value as Asset["status"] }))}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }}>
-                  <option value="active">Ativo</option>
-                  <option value="inactive">Inativo</option>
-                  <option value="retired">Aposentado</option>
-                  <option value="disposed">Descartado</option>
+                  <option value="active">{t("assets.status.active", "Ativo")}</option>
+                  <option value="inactive">{t("assets.status.inactive", "Inativo")}</option>
+                  <option value="retired">{t("assets.status.retired", "Aposentado")}</option>
+                  <option value="disposed">{t("assets.status.disposed", "Descartado")}</option>
                 </select>
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Categoria</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.category", "Categoria")}</label>
                 <input value={modal.category ?? ""} onChange={e => setModal(m => ({ ...m!, category: e.target.value }))}
                   placeholder={modal.asset_type === "hardware" ? "server, desktop, switch..." : modal.asset_type === "software" ? "antivirus, erp, os..." : "saas, perpetual..."}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
               </div>
 
               <div>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Localização</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.location", "Localização")}</label>
                 <input value={modal.location ?? ""} onChange={e => setModal(m => ({ ...m!, location: e.target.value }))}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
               </div>
@@ -273,27 +274,27 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
               {/* hardware fields */}
               {modal.asset_type === "hardware" && (<>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Fabricante</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.manufacturer", "Fabricante")}</label>
                   <input value={modal.manufacturer ?? ""} onChange={e => setModal(m => ({ ...m!, manufacturer: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Modelo</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.model", "Modelo")}</label>
                   <input value={modal.model ?? ""} onChange={e => setModal(m => ({ ...m!, model: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Número de série</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.serial", "Número de série")}</label>
                   <input value={modal.serial_number ?? ""} onChange={e => setModal(m => ({ ...m!, serial_number: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Garantia até</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.warranty", "Garantia até")}</label>
                   <input type="date" value={modal.warranty_expiry ?? ""} onChange={e => setModal(m => ({ ...m!, warranty_expiry: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Data de compra</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.purchase_date", "Data de compra")}</label>
                   <input type="date" value={modal.purchase_date ?? ""} onChange={e => setModal(m => ({ ...m!, purchase_date: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
@@ -302,12 +303,12 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
               {/* software fields */}
               {modal.asset_type === "software" && (<>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Versão</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.version", "Versão")}</label>
                   <input value={modal.version ?? ""} onChange={e => setModal(m => ({ ...m!, version: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Host instalado</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.installed_on", "Host instalado")}</label>
                   <input value={modal.installed_on ?? ""} onChange={e => setModal(m => ({ ...m!, installed_on: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
@@ -316,41 +317,41 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
               {/* license fields */}
               {modal.asset_type === "license" && (<>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Vendor</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.vendor", "Vendor")}</label>
                   <input value={modal.vendor ?? ""} onChange={e => setModal(m => ({ ...m!, vendor: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Chave de licença</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.license_key", "Chave de licença")}</label>
                   <input value={modal.license_key ?? ""} onChange={e => setModal(m => ({ ...m!, license_key: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Seats total</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.seats_total", "Seats total")}</label>
                   <input type="number" value={modal.seats_total ?? ""} onChange={e => setModal(m => ({ ...m!, seats_total: parseInt(e.target.value) || undefined }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Seats em uso</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.seats_used", "Seats em uso")}</label>
                   <input type="number" value={modal.seats_used ?? ""} onChange={e => setModal(m => ({ ...m!, seats_used: parseInt(e.target.value) || undefined }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
                 <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Validade</label>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.expiry", "Validade")}</label>
                   <input type="date" value={modal.expiry_date ?? ""} onChange={e => setModal(m => ({ ...m!, expiry_date: e.target.value }))}
                     style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)" }} />
                 </div>
               </>)}
 
               <div style={{ gridColumn: "1/-1" }}>
-                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>Observações</label>
+                <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)", marginBottom: 4 }}>{t("assets.form.notes", "Observações")}</label>
                 <textarea value={modal.notes ?? ""} onChange={e => setModal(m => ({ ...m!, notes: e.target.value }))} rows={2}
                   style={{ width: "100%", padding: "7px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)", resize: "vertical", boxSizing: "border-box" }} />
               </div>
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, marginTop: 4 }}>
-              <button onClick={() => setModal(null)} style={{ padding: "7px 16px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--fg)", cursor: "pointer" }}>Cancelar</button>
+              <button onClick={() => setModal(null)} style={{ padding: "7px 16px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--fg)", cursor: "pointer" }}>{t("common.cancel", "Cancelar")}</button>
               <button
                 onClick={() => saveMut.mutate(modal)}
                 disabled={saveMut.isPending || !modal.name}
@@ -359,7 +360,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
                 {saveMut.isPending ? t("common.saving", "Salvando...") : t("common.save", "Salvar")}
               </button>
             </div>
-            {saveMut.isError && <p style={{ color: "#ef4444", fontSize: 13, margin: 0 }}>Erro ao salvar. Verifique os dados.</p>}
+            {saveMut.isError && <p style={{ color: "#ef4444", fontSize: 13, margin: 0 }}>{t("assets.save_error", "Erro ao salvar. Verifique os dados.")}</p>}
           </div>
         </div>
       )}
@@ -372,9 +373,9 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
               <AlertTriangle size={20} color="#ef4444" />
               <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--fg)" }}>{t("common.delete", "Excluir")} {t("assets.asset", "ativo")}?</h3>
             </div>
-            <p style={{ margin: 0, fontSize: 14, color: "var(--fg-muted)" }}>Esta ação não pode ser desfeita.</p>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--fg-muted)" }}>{t("common.irreversible", "Esta ação não pode ser desfeita.")}</p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
-              <button onClick={() => setDeleting(null)} style={{ padding: "7px 16px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--fg)", cursor: "pointer" }}>Cancelar</button>
+              <button onClick={() => setDeleting(null)} style={{ padding: "7px 16px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--fg)", cursor: "pointer" }}>{t("common.cancel", "Cancelar")}</button>
               <button onClick={() => delMut.mutate(deleting!)} disabled={delMut.isPending}
                 style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "#ef4444", color: "#fff", cursor: "pointer", fontWeight: 600 }}>
                 {delMut.isPending ? t("assets.deleting", "Excluindo...") : t("common.delete", "Excluir")}

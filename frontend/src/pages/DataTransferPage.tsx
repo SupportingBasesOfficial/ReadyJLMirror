@@ -481,16 +481,16 @@ export function DataTransferPage({ tenantId }: Props) {
           {exports.length === 0 ? (
             <div className="text-center py-16 text-gray-500">
               <Download size={40} className="mx-auto mb-3 opacity-30" />
-              <p>Nenhuma exportação ainda</p>
+              <p>{t("datatransfer.no_exports", "Nenhuma exportação ainda")}</p>
             </div>
           ) : (
             <div className="bg-[var(--surface)] border border-[var(--border)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-[var(--surface)]/50 text-xs text-gray-500">
                   <tr>
-                    <th className="text-left px-4 py-3 font-medium">Entidade</th>
-                    <th className="text-left px-4 py-3 font-medium">Formato</th>
-                    <th className="text-left px-4 py-3 font-medium">Template</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("datatransfer.entity", "Entidade")}</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("datatransfer.format", "Formato")}</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("datatransfer.template", "Template")}</th>
                     <th className="text-left px-4 py-3 font-medium">Status</th>
                     <th className="text-right px-4 py-3 font-medium">Linhas</th>
                     <th className="text-right px-4 py-3 font-medium">Tamanho</th>
@@ -551,9 +551,9 @@ export function DataTransferPage({ tenantId }: Props) {
               <table className="w-full text-sm">
                 <thead className="bg-[var(--surface)]/50 text-xs text-gray-500">
                   <tr>
-                    <th className="text-left px-4 py-3 font-medium">Nome</th>
-                    <th className="text-left px-4 py-3 font-medium">Entidade</th>
-                    <th className="text-left px-4 py-3 font-medium">Formato</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("common.name", "Nome")}</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("datatransfer.entity", "Entidade")}</th>
+                    <th className="text-left px-4 py-3 font-medium">{t("datatransfer.format", "Formato")}</th>
                     <th className="text-left px-4 py-3 font-medium">Criado por</th>
                     <th className="text-left px-4 py-3 font-medium">Data</th>
                     <th className="px-4 py-3"></th>

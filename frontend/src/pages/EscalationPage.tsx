@@ -194,6 +194,7 @@ function LinkAlertPolicyModal({
   onClose: () => void;
 }) {
   const { toast } = useToast();
+  const { t: tLM } = useTranslation();
   const qc = useQueryClient();
   const [selectedPolicyId, setSelectedPolicyId] = useState("");
 
@@ -226,21 +227,21 @@ function LinkAlertPolicyModal({
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="w-full max-w-sm rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-2xl p-6 space-y-4">
-        <h3 className="text-sm font-semibold">Vincular a política de alerta</h3>
+        <h3 className="text-sm font-semibold">{tLM("escalation.link_modal.title", "Vincular a política de alerta")}</h3>
 
         {policiesQ.isLoading ? (
           <div className="flex justify-center py-4"><Spinner /></div>
         ) : uniquePolicies.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">Nenhuma política de alerta encontrada.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tLM("escalation.link_modal.none", "Nenhuma política de alerta encontrada.")}</p>
         ) : (
           <div className="space-y-1">
-            <label className="text-xs text-[var(--text-muted)]">Política de alerta</label>
+            <label className="text-xs text-[var(--text-muted)]">{tLM("escalation.link_modal.policy_label", "Política de alerta")}</label>
             <select
               value={selectedPolicyId}
               onChange={(e) => setSelectedPolicyId(e.target.value)}
               className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
             >
-              <option value="">Selecione…</option>
+              <option value="">{tLM("common.select_placeholder", "Selecione…")}</option>
               {uniquePolicies.map((p) => (
                 <option key={p.policy_id} value={p.policy_id}>{p.policy_id}</option>
               ))}
@@ -254,9 +255,9 @@ function LinkAlertPolicyModal({
             onClick={() => linkMut.mutate()}
             disabled={!selectedPolicyId || linkMut.isPending}
           >
-            {linkMut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Vincular
+            {linkMut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}{tLM("escalation.link_modal.link", "Vincular")}
           </Button>
-          <Button variant="secondary" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>{tLM("common.cancel", "Cancelar")}</Button>
         </div>
       </div>
     </div>

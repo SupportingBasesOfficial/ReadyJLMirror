@@ -236,7 +236,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
         <div className="flex gap-2 flex-wrap">
           <div className="flex items-center gap-1 px-2.5 py-1 rounded
             bg-[var(--surface-2)] border border-[var(--border)] text-xs">
-            <span className="text-[var(--text-muted)]">Total mês</span>
+            <span className="text-[var(--text-muted)]">{t("audit.total_month", "Total mês")}</span>
             <span className="font-semibold tabular-nums">{statsQ.data.total.toLocaleString()}</span>
           </div>
           {statsQ.data.by_domain.slice(0, 6).map((d) => (
@@ -323,7 +323,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
         >
-          <option value="">Tipo de ator</option>
+          <option value="">{t("audit.filter.actor_type", "Tipo de ator")}</option>
           {KNOWN_ACTOR_KINDS.map((k) => (
             <option key={k} value={k}>{k}</option>
           ))}
@@ -336,7 +336,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
         >
-          <option value="">Todos os actions</option>
+          <option value="">{t("audit.filter.all_actions", "Todos os actions")}</option>
           {actions.map((a) => (
             <option key={a} value={a}>{a}</option>
           ))}
@@ -349,7 +349,7 @@ export function AuditPage({ tenantId }: { tenantId: string }) {
           className="text-xs px-2 py-1 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] cursor-pointer"
         >
-          <option value="">Todos os subjects</option>
+          <option value="">{t("audit.filter.all_subjects", "Todos os subjects")}</option>
           {subjectTypes.map((s) => (
             <option key={s} value={s}>{s}</option>
           ))}

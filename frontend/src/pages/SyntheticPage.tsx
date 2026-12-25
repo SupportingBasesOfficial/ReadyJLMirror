@@ -39,9 +39,10 @@ interface CheckResult {
   error: string | null;
 }
 
-function statusBadge(check: SyntheticCheck) {
+function StatusBadge({ check }: { check: SyntheticCheck }) {
+  const { t: tSBadge } = useTranslation();
   if (check.last_checked_at === null)
-    return <Badge variant="muted">Pendente</Badge>;
+    return <Badge variant="muted">{tSBadge("synthetic.status.pending", "Pendente")}</Badge>;
   if (check.last_ok)
     return <Badge variant="success">OK</Badge>;
   return <Badge variant="danger">FAIL</Badge>;
@@ -164,12 +165,12 @@ function CheckForm({
         {isTcp ? (
           <>
             <div className="col-span-2 space-y-1">
-              <label className="text-xs text-[var(--text-muted)]">Host</label>
+              <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.host", "Host")}</label>
               <input className={inp} value={url} onChange={(e) => setUrl(e.target.value)}
                 placeholder="ex: meuservidor.com.br" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[var(--text-muted)]">Porta</label>
+              <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.port", "Porta")}</label>
               <input className={inp} type="number" min={1} max={65535}
                 value={port} onChange={(e) => setPort(e.target.value)}
                 placeholder="ex: 443" />
@@ -183,7 +184,7 @@ function CheckForm({
                 placeholder="https://exemplo.com/health" />
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[var(--text-muted)]">Método</label>
+              <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.method", "Método")}</label>
               <select className={inp} value={method} onChange={(e) => setMethod(e.target.value)}>
                 <option value="GET">GET</option>
                 <option value="HEAD">HEAD</option>
@@ -191,14 +192,14 @@ function CheckForm({
               </select>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-[var(--text-muted)]">Status esperado</label>
+              <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.expected_status", "Status esperado")}</label>
               <input className={inp} type="number" min={100} max={599}
                 value={expectedStatus} onChange={(e) => setExpectedStatus(Number(e.target.value))} />
             </div>
           </>
         )}
         <div className="space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Intervalo</label>
+          <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.interval", "Intervalo")}</label>
           <select className={inp} value={interval} onChange={(e) => setInterval_(Number(e.target.value))}>
             {INTERVAL_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
@@ -206,7 +207,7 @@ function CheckForm({
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Timeout (s)</label>
+          <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.timeout", "Timeout (s)")}</label>
           <input className={inp} type="number" min={1} max={30}
             value={timeout} onChange={(e) => setTimeout_(Number(e.target.value))} />
         </div>
@@ -222,7 +223,7 @@ function CheckForm({
           {showAuth && (
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="text-xs text-[var(--text-muted)]">Header</label>
+                <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form.header", "Header")}</label>
                 <input className={inp} value={authHeader} onChange={(e) => setAuthHeader(e.target.value)}
                   placeholder="Authorization" />
               </div>
@@ -247,7 +248,7 @@ function CheckForm({
           {isPending && <Spinner className="w-3 h-3 mr-1" />}
           Salvar
         </Button>
-        <Button variant="secondary" size="sm" onClick={onCancel}>Cancelar</Button>
+        <Button variant="secondary" size="sm" onClick={onCancel}>{tCF("common.cancel", "Cancelar")}</Button>
       </div>
     </Card>
   );
@@ -261,10 +262,10 @@ function ResultsTimeline({ checkId, tenantId: _tenantId }: { checkId: string; te
   });
 
   if (q.isLoading) return <div className="flex justify-center py-3"><Spinner /></div>;
-  if (q.isError) return <p className="text-[10px] text-[var(--red)]">Erro ao carregar resultados.</p>;
+  if (q.isError) return <p className="text-[10px] text-[var(--red)]">{tCR("synthetic.row.load_error", "Erro ao carregar resultados.")}</p>;
   const results = q.data ?? [];
   if (results.length === 0)
-    return <p className="text-[10px] text-[var(--text-muted)]">Sem resultados ainda.</p>;
+    return <p className="text-[10px] text-[var(--text-muted)]">{tCR("synthetic.row.no_results", "Sem resultados ainda.")}</p>;
 
   return (
     <div className="space-y-2">
@@ -365,7 +366,7 @@ function CheckRow({
         className="flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-[var(--surface-2)] transition-colors"
         onClick={() => setExpanded(!expanded)}
       >
-        <div className="flex-shrink-0">{statusBadge(check)}</div>
+        <div className="flex-shrink-0"><StatusBadge check={check} /></div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-[var(--text)] truncate">

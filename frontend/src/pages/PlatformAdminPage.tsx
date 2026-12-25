@@ -256,11 +256,11 @@ function OrgDetailPanel({ orgId, orgKind, onClose }: {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
-                    <th className="text-left py-1 font-medium">Usuário</th>
-                    <th className="text-left py-1 font-medium">E-mail</th>
-                    <th className="text-left py-1 font-medium">Workspace</th>
-                    <th className="text-left py-1 font-medium">Papel</th>
-                    <th className="text-left py-1 font-medium">Estado</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.user", "Usuário")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.email", "E-mail")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.workspace", "Workspace")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.role", "Papel")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.state", "Estado")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3256,7 +3256,7 @@ function AuditTab() {
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <CardHeader>
-          <span className="text-sm font-semibold">Audit Log</span>
+          <span className="text-sm font-semibold">{t("platform.audit.title", "Audit Log")}</span>
           <span className="text-xs text-[var(--text-muted)]">cross-tenant · atualiza a cada 15s</span>
         </CardHeader>
         {q.isFetching && <Spinner className="w-3 h-3" />}
@@ -3268,7 +3268,7 @@ function AuditTab() {
           value={filterTenant}
           onChange={(e) => setFilterTenant(e.target.value)}
         >
-          <option value="">Todos os tenants</option>
+          <option value="">{t("platform.audit.all_tenants", "Todos os tenants")}</option>
           {tenants.map((t) => (
             <option key={t.tenant_id} value={t.tenant_id}>
               {t.display_name || t.tenant_id}
@@ -3280,7 +3280,7 @@ function AuditTab() {
           value={filterCategory}
           onChange={(e) => { setFilterCategory(e.target.value); setFilterAction(""); }}
         >
-          <option value="">Todas categorias</option>
+          <option value="">{t("platform.audit.all_categories", "Todas categorias")}</option>
           {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -3305,20 +3305,20 @@ function AuditTab() {
       {q.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : q.isError ? (
-        <p className="text-xs text-[var(--red)]">Erro ao carregar audit log</p>
+        <p className="text-xs text-[var(--red)]">{t("platform.audit.load_error", "Erro ao carregar audit log")}</p>
       ) : events.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Nenhum evento encontrado.</p>
+        <p className="text-xs text-[var(--text-muted)]">{t("platform.audit.none", "Nenhum evento encontrado.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[700px]">
             <thead>
               <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                 <th className="text-left px-2 py-1.5 font-medium w-4"></th>
-                <th className="text-left px-2 py-1.5 font-medium">Quando</th>
-                <th className="text-left px-2 py-1.5 font-medium">Tenant</th>
-                <th className="text-left px-2 py-1.5 font-medium">Ação</th>
-                <th className="text-left px-2 py-1.5 font-medium">Actor</th>
-                <th className="text-left px-2 py-1.5 font-medium">Sujeito</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_when", "Quando")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_tenant", "Tenant")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_action", "Ação")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_actor", "Actor")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_subject", "Sujeito")}</th>
               </tr>
             </thead>
             <tbody>
@@ -3399,6 +3399,7 @@ function quotaUsage(key: string, health: TenantHealth): number {
 
 function QuotaHealthTab() {
   const fmt = useFmt();
+  const { t } = useTranslation();
   const q = useQuery<TenantHealth[]>({
     queryKey: ["platform-quota-health"],
     queryFn: () => api.get("/api/v1/platform/quota-health"),
@@ -3411,7 +3412,7 @@ function QuotaHealthTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-sm font-semibold">Quota Health</span>
+        <span className="text-sm font-semibold">{t("platform.quota.title", "Quota Health")}</span>
         <span className="text-xs text-[var(--text-muted)]">por tenant · atualiza a cada 30s</span>
         {q.isFetching && <Spinner className="w-3 h-3" />}
       </div>
@@ -3419,9 +3420,9 @@ function QuotaHealthTab() {
       {q.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : q.isError ? (
-        <p className="text-xs text-[var(--red)]">Erro ao carregar quota health</p>
+        <p className="text-xs text-[var(--red)]">{t("platform.quota.load_error", "Erro ao carregar quota health")}</p>
       ) : tenants.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Nenhum tenant ativo.</p>
+        <p className="text-xs text-[var(--text-muted)]">{t("platform.quota.none", "Nenhum tenant ativo.")}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {tenants.map((th) => (
@@ -3533,6 +3534,7 @@ interface BillingConfig {
 function StripeConfigPanel() {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t } = useTranslation();
 
   const cfg = useQuery<BillingConfig>({
     queryKey: ["platform-billing-config"],
@@ -3600,7 +3602,7 @@ function StripeConfigPanel() {
     <Card className="p-4 space-y-4">
       <div className="flex items-center gap-2">
         <Settings className="w-4 h-4 text-[var(--brand)]" />
-        <span className="text-sm font-semibold">Configuração do Provedor de Billing</span>
+        <span className="text-sm font-semibold">{t("platform.billing.title", "Configuração do Provedor de Billing")}</span>
         {cfg.isFetching && <Spinner className="w-3 h-3" />}
       </div>
 

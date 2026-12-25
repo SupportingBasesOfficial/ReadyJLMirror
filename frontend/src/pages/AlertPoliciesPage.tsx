@@ -220,7 +220,7 @@ function PolicyForm({
             className="w-full px-2 py-1.5 rounded border border-[var(--border)]
               bg-[var(--surface-2)] text-[var(--text)] text-xs cursor-pointer"
           >
-            <option value="">Todas as fontes</option>
+            <option value="">{t("alertpolicies.filter.all_sources", "Todas as fontes")}</option>
             {sources.map((s) => (
               <option key={s.monitoring_source_id} value={s.monitoring_source_id}>
                 {s.display_name} ({s.monitoring_source_id})
@@ -241,14 +241,14 @@ function PolicyForm({
       </div>
 
       <div>
-        <label className="block text-[var(--text-muted)] mb-1">Política de escalação (opcional)</label>
+        <label className="block text-[var(--text-muted)] mb-1">{t("alertpolicies.form.escalation", "Política de escalação (opcional)")}</label>
         <select
           value={form.escalation_policy_id}
           onChange={(e) => setForm((f) => ({ ...f, escalation_policy_id: e.target.value }))}
           className="w-full px-2 py-1.5 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] text-xs cursor-pointer"
         >
-          <option value="">Nenhuma</option>
+          <option value="">{t("common.none", "Nenhuma")}</option>
           {escalationPolicies.map((ep) => (
             <option key={ep.policy_id} value={ep.policy_id}>
               {ep.name ?? ep.policy_id}

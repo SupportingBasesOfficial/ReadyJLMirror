@@ -56,9 +56,10 @@ interface Delivery {
 
 /** Renders one or more emails from a comma-separated delivery_email string. */
 function EmailList({ value }: { value: string }) {
+  const { t: tEL } = useTranslation();
   const emails = value ? value.split(",").map(e => e.trim()).filter(Boolean) : [];
   if (emails.length === 0) {
-    return <span className="text-[var(--text-muted)]">Não configurado</span>;
+    return <span className="text-[var(--text-muted)]">{tEL("reports.not_configured", "Não configurado")}</span>;
   }
   return (
     <>
@@ -97,6 +98,7 @@ function EditTemplateForm({ tenantId, template, onDone }: {
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t: tET } = useTranslation();
   const [name, setName] = useState(template.name);
   const [email, setEmail] = useState(template.delivery_email);
   const [enabled, setEnabled] = useState(template.enabled);
@@ -117,15 +119,15 @@ function EditTemplateForm({ tenantId, template, onDone }: {
 
   return (
     <Card className="p-4 space-y-3">
-      <h3 className="text-sm font-medium">Editar template</h3>
+      <h3 className="text-sm font-medium">{tET("reports.edit_template.title", "Editar template")}</h3>
       <div className="flex gap-2">
         <div className="flex-1 space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Nome *</label>
+          <label className="text-xs text-[var(--text-muted)]">{tET("reports.form.name", "Nome")} *</label>
           <input value={name} onChange={e => setName(e.target.value)}
             className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
         </div>
         <div className="flex-1 space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">E-mail *</label>
+          <label className="text-xs text-[var(--text-muted)]">{tET("reports.form.email", "E-mail")} *</label>
           <input type="email" value={email} onChange={e => setEmail(e.target.value)}
             className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]" />
         </div>
@@ -140,7 +142,7 @@ function EditTemplateForm({ tenantId, template, onDone }: {
           disabled={mut.isPending || !name.trim() || !email.trim()}>
           {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
         </Button>
-        <Button variant="secondary" size="sm" onClick={onDone}>Cancelar</Button>
+        <Button variant="secondary" size="sm" onClick={onDone}>{tET("common.cancel", "Cancelar")}</Button>
       </div>
     </Card>
   );
@@ -195,6 +197,7 @@ function EditScheduleForm({ tenantId, schedule, onDone }: {
 }) {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t: tES } = useTranslation();
   const initMode: "interval" | "cron" = schedule.cron_expression ? "cron" : "interval";
   const [mode, setMode] = useState<"interval" | "cron">(initMode);
   const [intervalHours, setIntervalHours] = useState(
@@ -226,7 +229,7 @@ function EditScheduleForm({ tenantId, schedule, onDone }: {
 
   return (
     <Card className="p-4 space-y-3">
-      <h3 className="text-sm font-medium">Editar agendamento</h3>
+      <h3 className="text-sm font-medium">{tES("reports.edit_schedule.title", "Editar agendamento")}</h3>
       <div className="flex gap-3">
         {(["interval", "cron"] as const).map(m => (
           <label key={m} className="flex items-center gap-1.5 text-xs cursor-pointer">
@@ -250,7 +253,7 @@ function EditScheduleForm({ tenantId, schedule, onDone }: {
           disabled={mut.isPending || (mode === "interval" ? !intervalHours : !cronExpr)}>
           {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
         </Button>
-        <Button variant="secondary" size="sm" onClick={onDone}>Cancelar</Button>
+        <Button variant="secondary" size="sm" onClick={onDone}>{tES("common.cancel", "Cancelar")}</Button>
       </div>
     </Card>
   );
@@ -386,6 +389,7 @@ function AddScheduleForm({ tenantId, templates, onDone }: {
 function ScheduleSubscribersPanel({ scheduleId }: { scheduleId: string }) {
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t: tSS } = useTranslation();
   const [newEmail, setNewEmail] = useState("");
 
   const subscribers = useQuery({
@@ -420,14 +424,14 @@ function ScheduleSubscribersPanel({ scheduleId }: { scheduleId: string }) {
 
   return (
     <div className="px-4 py-3 bg-[var(--surface-2)] border-t border-[var(--border)] space-y-2">
-      <h4 className="text-xs font-medium text-[var(--text)]">Assinantes</h4>
+      <h4 className="text-xs font-medium text-[var(--text)]">{tSS("reports.subscribers.title", "Assinantes")}</h4>
 
       {subscribers.isLoading ? (
         <Spinner className="w-4 h-4" />
       ) : (
         <div className="flex flex-wrap gap-1.5 min-h-[1.5rem]">
           {(subscribers.data ?? []).length === 0 ? (
-            <span className="text-[10px] text-[var(--text-muted)]">Nenhum assinante.</span>
+            <span className="text-[10px] text-[var(--text-muted)]">{tSS("reports.subscribers.none", "Nenhum assinante.")}</span>
           ) : (
             (subscribers.data ?? []).map(email => (
               <span
@@ -488,6 +492,7 @@ function ReportPreviewModal({
   reportType: string;
   onClose: () => void;
 }) {
+  const { t: tRP } = useTranslation();
   const label = REPORT_TYPES.find((r) => r.value === reportType)?.label ?? reportType;
   const q = useQuery<PreviewData>({
     queryKey: ["report-preview", reportType],
@@ -526,9 +531,9 @@ function ReportPreviewModal({
           {q.isLoading ? (
             <div className="flex justify-center py-10"><Spinner /></div>
           ) : q.isError ? (
-            <p className="text-xs text-[var(--red)] p-4">Erro ao carregar preview.</p>
+            <p className="text-xs text-[var(--red)] p-4">{tRP("reports.preview.load_error", "Erro ao carregar preview.")}</p>
           ) : !q.data || q.data.rows.length === 0 ? (
-            <p className="text-xs text-[var(--text-muted)] p-4">Nenhum dado nos últimos 30 dias.</p>
+            <p className="text-xs text-[var(--text-muted)] p-4">{tRP("reports.preview.no_data", "Nenhum dado nos últimos 30 dias.")}</p>
           ) : (
             <table className="w-full text-xs">
               <thead className="bg-[var(--surface-2)] sticky top-0">
@@ -554,7 +559,7 @@ function ReportPreviewModal({
         </div>
 
         <div className="px-4 py-3 border-t border-[var(--border)] flex justify-end">
-          <Button variant="secondary" size="sm" onClick={onClose}>Fechar</Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>{tRP("common.close", "Fechar")}</Button>
         </div>
       </div>
     </div>

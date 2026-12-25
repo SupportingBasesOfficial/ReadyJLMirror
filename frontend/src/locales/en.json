@@ -181,7 +181,11 @@
     "saving": "Saving...",
     "view_arrow": "View →",
     "total": "Total",
-    "confirm_irreversible": "Are you sure? This action cannot be undone."
+    "confirm_irreversible": "Are you sure? This action cannot be undone.",
+    "by": "by",
+    "from": "from",
+    "select_placeholder": "Select…",
+    "understood": "Got it"
   },
   "auth": {
     "title": "Argos",
@@ -340,7 +344,26 @@
     "ackSuccess": "Alert acknowledged",
     "ackError": "Error acknowledging alert",
     "incidentCreated": "Incident created",
-    "noteLogged": "Note logged"
+    "noteLogged": "Note logged",
+    "acknowledged": "Acknowledged",
+    "timeline_title": "Action Timeline",
+    "timeline_load_error": "Failed to load timeline.",
+    "current_action": "Current action:",
+    "no_operator_actions": "No operator actions recorded.",
+    "action_assigned": "Action assigned",
+    "action_closed": "Action closed",
+    "acknowledged_by": "Acknowledged",
+    "visibility_required": "Visibility required",
+    "visibility_confirmed": "Visibility confirmed",
+    "operator_notes": "Operator notes",
+    "incident": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "none": "No linked incident."
+    },
+    "no_articles": "No articles found for this alert."
   },
   "alertPolicies": {
     "title": "Alert policies",
@@ -533,7 +556,13 @@
     "payloadRef": "Payload ref (optional)",
     "after": "after",
     "remove": "remove",
-    "delete": "delete"
+    "delete": "delete",
+    "link_modal": {
+      "title": "Link alert policy",
+      "none": "No alert policies found.",
+      "policy_label": "Alert policy",
+      "link": "Link"
+    }
   },
   "sla": {
     "title": "SLA Management",
@@ -566,7 +595,10 @@
     "noBreaches": "No SLA breaches recorded.",
     "colType": "Type",
     "colDeadline": "Deadline was",
-    "colBreachedAt": "Breached at"
+    "colBreachedAt": "Breached at",
+    "filter": {
+      "any_severity": "Any severity"
+    }
   },
   "automation": {
     "title": "Automation",
@@ -632,7 +664,30 @@
     "policyName": "Name",
     "reportType": "Report type",
     "deliveryEmail": "Delivery email",
-    "intervalHours": "Interval (hours, min 1)"
+    "intervalHours": "Interval (hours, min 1)",
+    "not_configured": "Not configured",
+    "edit_template": {
+      "title": "Edit template"
+    },
+    "edit_schedule": {
+      "title": "Edit schedule"
+    },
+    "subscribers": {
+      "title": "Subscribers",
+      "none": "No subscribers."
+    },
+    "preview": {
+      "load_error": "Error loading preview.",
+      "no_data": "No data in the last 30 days."
+    },
+    "form": {
+      "name": "Name",
+      "email": "Email",
+      "interval_hours": "Interval (hours)",
+      "cron_expression": "Cron expression",
+      "presets": "Presets…",
+      "timezone": "Timezone"
+    }
   },
   "ir": {
     "title": "Incident Response",
@@ -962,7 +1017,18 @@
     "confirmReactivate": "Reactivate user",
     "msgDelete": "This will remove {{name}} from the workspace and revoke access. The audit record is preserved.",
     "msgDeactivate": "{{name}} will not be able to log in until reactivated.",
-    "msgReactivate": "{{name}} will regain access to the workspace."
+    "msgReactivate": "{{name}} will regain access to the workspace.",
+    "tv_token": {
+      "new_title": "New TV token",
+      "token_label": "Token",
+      "label_field": "Label",
+      "default_view": "Default view",
+      "theme": "Theme",
+      "rotation": "Rotation",
+      "load_error": "Error loading tokens",
+      "none": "No active tokens.",
+      "col_label": "Label"
+    }
   },
   "companies": {
     "title": "Client Companies",
@@ -1198,7 +1264,37 @@
     "statusPageTitle": "Public Status Page",
     "pageEnabled": "enabled",
     "pageDisabled": "disabled",
-    "statusPageNotConfigured": "Not configured. Set up a public URL for customers to check service status."
+    "statusPageNotConfigured": "Not configured. Set up a public URL for customers to check service status.",
+    "audit": {
+      "title": "Audit Log",
+      "all_tenants": "All tenants",
+      "all_categories": "All categories",
+      "load_error": "Error loading audit log",
+      "no_events": "No events found",
+      "col_when": "When",
+      "col_tenant": "Tenant",
+      "col_action": "Action",
+      "col_actor": "Actor",
+      "col_subject": "Subject"
+    },
+    "quota": {
+      "title": "Quota Health",
+      "load_error": "Error loading quota health",
+      "no_active": "No active tenants."
+    },
+    "billing": {
+      "provider_config": "Billing Provider Configuration"
+    },
+    "org": {
+      "col_user": "User",
+      "col_email": "E-mail",
+      "col_workspace": "Workspace",
+      "col_role": "Role",
+      "col_state": "State"
+    },
+    "form": {
+      "slug": "Slug (URL)"
+    }
   },
   "infra": {
     "domainPlaceholder": "domain (e.g. api.example.com)",
@@ -2350,12 +2446,8 @@
       "create": "Create import",
       "doImport": "Import"
     },
-    "template": {
-      "new": "New template",
-      "edit": "Edit template",
-      "name": "Name",
-      "defaultFormat": "Default format"
-    }
+    "template": "Template",
+    "no_exports": "No exports yet"
   },
   "dashboard": {
     "subtitle": "Customizable widgets — drag to rearrange",
@@ -2704,7 +2796,33 @@
     "col_finished": "Finished",
     "col_type": "Type",
     "requires_reboot": "Requires reboot",
-    "reboot_allowed": "Reboot allowed"
+    "reboot_allowed": "Reboot allowed",
+    "subtitle": "Patch scan, approval and installation per host",
+    "no_patches": "No patches found",
+    "no_scans": "No scans performed yet",
+    "no_jobs": "No installation jobs created yet",
+    "filter": {
+      "all_severities": "All severities",
+      "all_statuses": "All statuses"
+    },
+    "action": {
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "scan_modal": {
+      "title": "Start Patch Scan",
+      "host_target": "Target host",
+      "type": "Type",
+      "single_host": "Single host",
+      "device_group": "Device group",
+      "all_hosts": "All hosts",
+      "start": "Start scan"
+    },
+    "job_modal": {
+      "title": "Create Installation Job",
+      "allow_reboot": "Allow automatic reboot",
+      "create": "Create job"
+    }
   },
   "assets": {
     "tab_licenses": "Licenses",
@@ -2718,7 +2836,44 @@
     "col_validity": "Validity",
     "col_owner": "Owner",
     "asset": "asset",
-    "deleting": "Deleting..."
+    "deleting": "Deleting...",
+    "expiry_badge": {
+      "expired": "Expired",
+      "expires_in": "Expires in {{diff}}d"
+    },
+    "no_assets": "No assets found",
+    "modal_title": "asset",
+    "save_error": "Error saving. Please check the data.",
+    "delete_warning": "This action cannot be undone.",
+    "form": {
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "category": "Category",
+      "location": "Location",
+      "manufacturer": "Manufacturer",
+      "model": "Model",
+      "serial": "Serial number",
+      "warranty_until": "Warranty until",
+      "purchase_date": "Purchase date",
+      "version": "Version",
+      "installed_host": "Installed host",
+      "vendor": "Vendor",
+      "license_key": "License key",
+      "seats_total": "Total seats",
+      "seats_in_use": "Seats in use",
+      "validity": "Validity",
+      "notes": "Notes"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "retired": "Retired",
+      "discarded": "Discarded"
+    },
+    "type": {
+      "license": "License"
+    }
   },
   "synthetic": {
     "subtitle": "Periodic HTTP checks to verify URL availability.",
@@ -2743,7 +2898,23 @@
     "hide_auth": "Hide authentication",
     "add_auth": "Add authentication token (optional)",
     "form_value": "Value",
-    "form_bearer_ph": "Bearer your-token"
+    "form_bearer_ph": "Bearer your-token",
+    "status": {
+      "pending": "Pending"
+    },
+    "form": {
+      "host": "Host",
+      "port": "Port",
+      "method": "Method",
+      "expected_status": "Expected status",
+      "interval": "Interval",
+      "timeout": "Timeout (s)",
+      "header": "Header"
+    },
+    "row": {
+      "load_error": "Error loading results.",
+      "no_results": "No results yet."
+    }
   },
   "tv": {
     "stat_alerts": "Alerts",

@@ -181,7 +181,11 @@
     "saving": "Salvando...",
     "view_arrow": "Ver →",
     "total": "Total",
-    "confirm_irreversible": "Tem certeza? Esta ação não pode ser desfeita."
+    "confirm_irreversible": "Tem certeza? Esta ação não pode ser desfeita.",
+    "by": "por",
+    "from": "de",
+    "select_placeholder": "Selecione…",
+    "understood": "Entendido"
   },
   "auth": {
     "title": "Argos",
@@ -340,7 +344,26 @@
     "ackSuccess": "Alerta reconhecido",
     "ackError": "Erro ao reconhecer alerta",
     "incidentCreated": "Incidente criado",
-    "noteLogged": "Nota registrada"
+    "noteLogged": "Nota registrada",
+    "acknowledged": "Reconhecido",
+    "timeline_title": "Timeline de Ações",
+    "timeline_load_error": "Falha ao carregar timeline.",
+    "current_action": "Ação atual:",
+    "no_operator_actions": "Nenhuma ação de operador registrada.",
+    "action_assigned": "Ação atribuída",
+    "action_closed": "Ação encerrada",
+    "acknowledged_by": "Reconhecido",
+    "visibility_required": "Visibilidade exigida",
+    "visibility_confirmed": "Visibilidade confirmada",
+    "operator_notes": "Notas do operador",
+    "incident": {
+      "open": "Aberto",
+      "in_progress": "Em andamento",
+      "resolved": "Resolvido",
+      "closed": "Fechado",
+      "none": "Nenhum incidente vinculado."
+    },
+    "no_articles": "Nenhum artigo encontrado para este alerta."
   },
   "alertPolicies": {
     "title": "Políticas de alerta",
@@ -533,7 +556,13 @@
     "payloadRef": "Ref. de payload (opcional)",
     "after": "após",
     "remove": "remover",
-    "delete": "excluir"
+    "delete": "excluir",
+    "link_modal": {
+      "title": "Vincular a política de alerta",
+      "none": "Nenhuma política de alerta encontrada.",
+      "policy_label": "Política de alerta",
+      "link": "Vincular"
+    }
   },
   "sla": {
     "title": "Gestão de SLA",
@@ -566,7 +595,10 @@
     "noBreaches": "Nenhuma violação de SLA registrada.",
     "colType": "Tipo",
     "colDeadline": "Prazo",
-    "colBreachedAt": "Violado em"
+    "colBreachedAt": "Violado em",
+    "filter": {
+      "any_severity": "Qualquer severidade"
+    }
   },
   "automation": {
     "title": "Automação",
@@ -632,7 +664,30 @@
     "policyName": "Nome",
     "reportType": "Tipo de relatório",
     "deliveryEmail": "E-mail de entrega",
-    "intervalHours": "Intervalo (horas, mín. 1)"
+    "intervalHours": "Intervalo (horas, mín. 1)",
+    "not_configured": "Não configurado",
+    "edit_template": {
+      "title": "Editar template"
+    },
+    "edit_schedule": {
+      "title": "Editar agendamento"
+    },
+    "subscribers": {
+      "title": "Assinantes",
+      "none": "Nenhum assinante."
+    },
+    "preview": {
+      "load_error": "Erro ao carregar preview.",
+      "no_data": "Nenhum dado nos últimos 30 dias."
+    },
+    "form": {
+      "name": "Nome",
+      "email": "E-mail",
+      "interval_hours": "Intervalo (horas)",
+      "cron_expression": "Cron expression",
+      "presets": "Presets…",
+      "timezone": "Fuso horário"
+    }
   },
   "ir": {
     "title": "Resposta a Incidentes",
@@ -964,7 +1019,18 @@
     "msgDeactivate": "{{name}} não conseguirá fazer login até ser reativado.",
     "msgReactivate": "{{name}} voltará a ter acesso ao workspace.",
     "search": "Buscar usuário…",
-    "colLastLogin": "Último login"
+    "colLastLogin": "Último login",
+    "tv_token": {
+      "new_title": "Novo token TV",
+      "token_label": "Token",
+      "label_field": "Rótulo",
+      "default_view": "Vista padrão",
+      "theme": "Tema",
+      "rotation": "Rotação",
+      "load_error": "Erro ao carregar tokens",
+      "none": "Nenhum token ativo.",
+      "col_label": "Rótulo"
+    }
   },
   "companies": {
     "title": "Empresas Clientes",
@@ -1200,7 +1266,37 @@
     "statusPageTitle": "Página de Status Pública",
     "pageEnabled": "ativa",
     "pageDisabled": "inativa",
-    "statusPageNotConfigured": "Não configurada. Configure uma URL pública para que clientes consultem o status."
+    "statusPageNotConfigured": "Não configurada. Configure uma URL pública para que clientes consultem o status.",
+    "audit": {
+      "title": "Audit Log",
+      "all_tenants": "Todos os tenants",
+      "all_categories": "Todas categorias",
+      "load_error": "Erro ao carregar audit log",
+      "no_events": "Nenhum evento encontrado",
+      "col_when": "Quando",
+      "col_tenant": "Tenant",
+      "col_action": "Ação",
+      "col_actor": "Actor",
+      "col_subject": "Sujeito"
+    },
+    "quota": {
+      "title": "Quota Health",
+      "load_error": "Erro ao carregar quota health",
+      "no_active": "Nenhum tenant ativo."
+    },
+    "billing": {
+      "provider_config": "Configuração do Provedor de Billing"
+    },
+    "org": {
+      "col_user": "Usuário",
+      "col_email": "E-mail",
+      "col_workspace": "Workspace",
+      "col_role": "Papel",
+      "col_state": "Estado"
+    },
+    "form": {
+      "slug": "Slug (URL)"
+    }
   },
   "infra": {
     "domainPlaceholder": "domínio (ex: api.example.com)",
@@ -2352,12 +2448,8 @@
       "create": "Criar importação",
       "doImport": "Importar"
     },
-    "template": {
-      "new": "Novo template",
-      "edit": "Editar template",
-      "name": "Nome",
-      "defaultFormat": "Formato padrão"
-    }
+    "template": "Template",
+    "no_exports": "Nenhuma exportação ainda"
   },
   "dashboard": {
     "subtitle": "Widgets personalizáveis — arraste para reorganizar",
@@ -2706,7 +2798,33 @@
     "col_finished": "Concluído",
     "col_type": "Tipo",
     "requires_reboot": "Requer reboot",
-    "reboot_allowed": "Reboot permitido"
+    "reboot_allowed": "Reboot permitido",
+    "subtitle": "Scan, aprovação e instalação de patches por host",
+    "no_patches": "Nenhum patch encontrado",
+    "no_scans": "Nenhum scan realizado ainda",
+    "no_jobs": "Nenhum job de instalação criado ainda",
+    "filter": {
+      "all_severities": "Todas as severidades",
+      "all_statuses": "Todos os status"
+    },
+    "action": {
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "scan_modal": {
+      "title": "Iniciar Scan de Patches",
+      "host_target": "Host alvo",
+      "type": "Tipo",
+      "single_host": "Host único",
+      "device_group": "Grupo de dispositivos",
+      "all_hosts": "Todos os hosts",
+      "start": "Iniciar scan"
+    },
+    "job_modal": {
+      "title": "Criar Job de Instalação",
+      "allow_reboot": "Permitir reboot automático",
+      "create": "Criar job"
+    }
   },
   "assets": {
     "tab_licenses": "Licenças",
@@ -2720,7 +2838,44 @@
     "col_validity": "Validade",
     "col_owner": "Responsável",
     "asset": "ativo",
-    "deleting": "Excluindo..."
+    "deleting": "Excluindo...",
+    "expiry_badge": {
+      "expired": "Expirado",
+      "expires_in": "Vence em {{diff}}d"
+    },
+    "no_assets": "Nenhum ativo encontrado",
+    "modal_title": "ativo",
+    "save_error": "Erro ao salvar. Verifique os dados.",
+    "delete_warning": "Esta ação não pode ser desfeita.",
+    "form": {
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Status",
+      "category": "Categoria",
+      "location": "Localização",
+      "manufacturer": "Fabricante",
+      "model": "Modelo",
+      "serial": "Número de série",
+      "warranty_until": "Garantia até",
+      "purchase_date": "Data de compra",
+      "version": "Versão",
+      "installed_host": "Host instalado",
+      "vendor": "Vendor",
+      "license_key": "Chave de licença",
+      "seats_total": "Seats total",
+      "seats_in_use": "Seats em uso",
+      "validity": "Validade",
+      "notes": "Observações"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "retired": "Aposentado",
+      "discarded": "Descartado"
+    },
+    "type": {
+      "license": "Licença"
+    }
   },
   "synthetic": {
     "subtitle": "Checks HTTP periódicos para verificar disponibilidade de URLs.",
@@ -2745,7 +2900,23 @@
     "hide_auth": "Ocultar autenticação",
     "add_auth": "Adicionar token de autenticação (opcional)",
     "form_value": "Valor",
-    "form_bearer_ph": "Bearer seu-token"
+    "form_bearer_ph": "Bearer seu-token",
+    "status": {
+      "pending": "Pendente"
+    },
+    "form": {
+      "host": "Host",
+      "port": "Porta",
+      "method": "Método",
+      "expected_status": "Status esperado",
+      "interval": "Intervalo",
+      "timeout": "Timeout (s)",
+      "header": "Header"
+    },
+    "row": {
+      "load_error": "Erro ao carregar resultados.",
+      "no_results": "Sem resultados ainda."
+    }
   },
   "tv": {
     "stat_alerts": "Alertas",
