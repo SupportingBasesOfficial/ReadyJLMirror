@@ -237,7 +237,7 @@ export function TVModePage() {
   function renderTvPanel(key: PanelKey) {
     if (key === "alerts") return (
       <div key="alerts" style={panelStyle}>
-        <div style={panelHeaderStyle}>Alertas Ativos ({alerts.length})</div>
+        <div style={panelHeaderStyle}>{t("tv.panel_alerts", "Alertas Ativos")} ({alerts.length})</div>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {alerts.length === 0 ? (
             <div style={{ padding: 32, textAlign: "center", color: "var(--green, #22c55e)", fontSize: 18, fontWeight: 500 }}>
@@ -260,7 +260,7 @@ export function TVModePage() {
 
     if (key === "sources") return (
       <div key="sources" style={panelStyle}>
-        <div style={panelHeaderStyle}>Fontes ({sources.length})</div>
+        <div style={panelHeaderStyle}>{t("tv.panel_sources", "Fontes")} ({sources.length})</div>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {sources.map((s) => (
             <div key={s.monitoring_source_id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 20px", borderBottom: "1px solid var(--border, #262c3a)" }}>

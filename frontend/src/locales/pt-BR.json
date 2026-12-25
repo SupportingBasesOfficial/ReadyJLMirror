@@ -2751,6 +2751,8 @@
     "stat_alerts": "Alertas",
     "stat_critical": "Críticos",
     "stat_warnings": "Avisos",
-    "stat_sources": "Fontes"
+    "stat_sources": "Fontes",
+    "panel_alerts": "Alertas Ativos",
+    "panel_sources": "Fontes"
   }
 }

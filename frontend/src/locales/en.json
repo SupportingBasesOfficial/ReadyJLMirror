@@ -2749,6 +2749,8 @@
     "stat_alerts": "Alerts",
     "stat_critical": "Critical",
     "stat_warnings": "Warnings",
-    "stat_sources": "Sources"
+    "stat_sources": "Sources",
+    "panel_alerts": "Active Alerts",
+    "panel_sources": "Sources"
   }
 }
