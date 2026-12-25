@@ -1049,7 +1049,62 @@
     "colPath": "Route",
     "colNotes": "Notes",
     "noResults": "No pages found for this filter.",
-    "footnote": "Permissions are managed by Keycloak and validated on the backend. This catalog is a navigation reference."
+    "footnote": "Permissions are managed by Keycloak and validated on the backend. This catalog is a navigation reference.",
+    "legend": "Legend:",
+    "readOnlyTooltip": "Read only",
+    "roles": {
+      "msp_operator": "MSP Operator",
+      "tenant_operator": "Operator"
+    },
+    "groups": {
+      "Operações": "Operations",
+      "ITSM": "ITSM",
+      "Inteligência": "Intelligence",
+      "Integrações": "Integrations",
+      "Infraestrutura": "Infrastructure",
+      "Notificações": "Notifications",
+      "Base de Conhecimento": "Knowledge Base",
+      "Equipe & Acesso": "Team & Access",
+      "MSP": "MSP",
+      "Plataforma": "Platform"
+    },
+    "routeNames": {
+      "Meu Dashboard": "My Dashboard",
+      "Alertas": "Alerts",
+      "Incidentes": "Incidents",
+      "Políticas de Alerta": "Alert Policies",
+      "Mudanças (ITSM)": "Changes (ITSM)",
+      "Automação": "Automation",
+      "Relatórios": "Reports",
+      "Resposta a Incidentes": "Incident Response",
+      "Monitoramento": "Monitoring",
+      "Inventário": "Inventory",
+      "Sintético": "Synthetic",
+      "Manutenção": "Maintenance",
+      "Configurações (Tenant)": "Settings (Tenant)",
+      "Página de Status": "Status Page",
+      "Canais de Notificação": "Notification Channels",
+      "Escalonamento": "Escalation",
+      "Plantão (On-call)": "On-call",
+      "Base de Conhecimento": "Knowledge Base",
+      "Usuários": "Users",
+      "Equipe": "Team",
+      "Auditoria": "Audit",
+      "Bugs Reportados": "Reported Bugs",
+      "Empresas / Clientes": "Companies / Clients",
+      "Administração da Plataforma": "Platform Administration",
+      "Catálogo de Permissões": "Permission Catalog",
+      "TV / NOC Display": "TV / NOC Display",
+      "Status Público": "Public Status"
+    },
+    "routeNotes": {
+      "viewerReadOnly": "Viewer: read only",
+      "editAdminsOnly": "Edit restricted to admins",
+      "requiresOperate": "Requires monitoring:operate permission",
+      "createAdminsOnly": "Create restricted to admins",
+      "requiresOperate2": "Requires monitoring:operate",
+      "publicPage": "Public page, no authentication"
+    }
   },
   "platformAdmin": {
     "subtitle": "Global Argos platform administration · requires platform:admin",
@@ -1892,5 +1947,55 @@
       "disk": "Disk",
       "network": "Network"
     }
+  },
+  "discovery": {
+    "modal": {
+      "editTitle": "Edit session",
+      "newTitle": "New discovery session",
+      "fieldName": "Name *",
+      "fieldScanType": "Scan type",
+      "fieldCidr": "CIDR ranges (one per line)",
+      "fieldSnmpVersion": "SNMP version",
+      "fieldSnmpPort": "SNMP port",
+      "fieldTimeout": "Timeout (ms)",
+      "fieldPorts": "Ports (comma-separated)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "detail": {
+      "tabDevices": "Devices ({{count}})",
+      "running": "Running...",
+      "scan": "Scan",
+      "emptyDevices": "No devices discovered yet.",
+      "emptyScanLogs": "No scans performed.",
+      "colHostname": "Hostname/SysName",
+      "colType": "Type",
+      "colPorts": "Ports",
+      "colSeenAt": "Last seen",
+      "isNew": "new",
+      "markImported": "Mark as imported",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colScanned": "Scanned",
+      "colNew": "New",
+      "colUpdated": "Updated",
+      "colError": "Error"
+    },
+    "newSession": "New session",
+    "stats": {
+      "activeSessions": "Active sessions",
+      "runningScans": "Running scans",
+      "totalDiscovered": "Total discovered",
+      "newDevices": "New devices",
+      "withSnmp": "With SNMP",
+      "pendingImport": "Pending import"
+    },
+    "loading": "Loading sessions...",
+    "empty": "No discovery sessions configured.",
+    "disabled": "disabled",
+    "devices": "{{count}} device",
+    "devices_plural": "{{count}} devices",
+    "deleteTitle": "Delete session",
+    "deleteMessage": "Are you sure? This action cannot be undone."
   }
 }

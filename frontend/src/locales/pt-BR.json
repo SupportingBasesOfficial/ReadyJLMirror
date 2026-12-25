@@ -1051,7 +1051,62 @@
     "colPath": "Rota",
     "colNotes": "Observações",
     "noResults": "Nenhuma tela encontrada para este filtro.",
-    "footnote": "As permissões são gerenciadas pelo Keycloak e validadas no backend. Este catálogo é uma referência de navegação."
+    "footnote": "As permissões são gerenciadas pelo Keycloak e validadas no backend. Este catálogo é uma referência de navegação.",
+    "legend": "Legenda:",
+    "readOnlyTooltip": "Apenas leitura",
+    "roles": {
+      "msp_operator": "MSP Operador",
+      "tenant_operator": "Operador"
+    },
+    "groups": {
+      "Operações": "Operações",
+      "ITSM": "ITSM",
+      "Inteligência": "Inteligência",
+      "Integrações": "Integrações",
+      "Infraestrutura": "Infraestrutura",
+      "Notificações": "Notificações",
+      "Base de Conhecimento": "Base de Conhecimento",
+      "Equipe & Acesso": "Equipe & Acesso",
+      "MSP": "MSP",
+      "Plataforma": "Plataforma"
+    },
+    "routeNames": {
+      "Meu Dashboard": "Meu Dashboard",
+      "Alertas": "Alertas",
+      "Incidentes": "Incidentes",
+      "Políticas de Alerta": "Políticas de Alerta",
+      "Mudanças (ITSM)": "Mudanças (ITSM)",
+      "Automação": "Automação",
+      "Relatórios": "Relatórios",
+      "Resposta a Incidentes": "Resposta a Incidentes",
+      "Monitoramento": "Monitoramento",
+      "Inventário": "Inventário",
+      "Sintético": "Sintético",
+      "Manutenção": "Manutenção",
+      "Configurações (Tenant)": "Configurações (Tenant)",
+      "Página de Status": "Página de Status",
+      "Canais de Notificação": "Canais de Notificação",
+      "Escalonamento": "Escalonamento",
+      "Plantão (On-call)": "Plantão (On-call)",
+      "Base de Conhecimento": "Base de Conhecimento",
+      "Usuários": "Usuários",
+      "Equipe": "Equipe",
+      "Auditoria": "Auditoria",
+      "Bugs Reportados": "Bugs Reportados",
+      "Empresas / Clientes": "Empresas / Clientes",
+      "Administração da Plataforma": "Administração da Plataforma",
+      "Catálogo de Permissões": "Catálogo de Permissões",
+      "TV / NOC Display": "TV / NOC Display",
+      "Status Público": "Status Público"
+    },
+    "routeNotes": {
+      "viewerReadOnly": "Viewer: apenas leitura",
+      "editAdminsOnly": "Edição restrita a admins",
+      "requiresOperate": "Requer permissão monitoring:operate",
+      "createAdminsOnly": "Criação restrita a admins",
+      "requiresOperate2": "Requer monitoring:operate",
+      "publicPage": "Página pública, sem autenticação"
+    }
   },
   "platformAdmin": {
     "subtitle": "Administração global da plataforma Argos · requer platform:admin",
@@ -1894,5 +1949,55 @@
       "disk": "Disco",
       "network": "Rede"
     }
+  },
+  "discovery": {
+    "modal": {
+      "editTitle": "Editar sessão",
+      "newTitle": "Nova sessão de discovery",
+      "fieldName": "Nome *",
+      "fieldScanType": "Tipo de scan",
+      "fieldCidr": "Ranges CIDR (um por linha)",
+      "fieldSnmpVersion": "Versão SNMP",
+      "fieldSnmpPort": "Porta SNMP",
+      "fieldTimeout": "Timeout (ms)",
+      "fieldPorts": "Portas (vírgula)",
+      "enabled": "Habilitada",
+      "saving": "Salvando…"
+    },
+    "detail": {
+      "tabDevices": "Dispositivos ({{count}})",
+      "running": "Executando...",
+      "scan": "Scan",
+      "emptyDevices": "Nenhum dispositivo descoberto ainda.",
+      "emptyScanLogs": "Nenhum scan realizado.",
+      "colHostname": "Hostname/SysName",
+      "colType": "Tipo",
+      "colPorts": "Portas",
+      "colSeenAt": "Visto em",
+      "isNew": "novo",
+      "markImported": "Marcar como importado",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colScanned": "Escaneados",
+      "colNew": "Novos",
+      "colUpdated": "Atualizados",
+      "colError": "Erro"
+    },
+    "newSession": "Nova sessão",
+    "stats": {
+      "activeSessions": "Sessões ativas",
+      "runningScans": "Scans em execução",
+      "totalDiscovered": "Total descobertos",
+      "newDevices": "Novos dispositivos",
+      "withSnmp": "Com SNMP",
+      "pendingImport": "Aguardando import"
+    },
+    "loading": "Carregando sessões...",
+    "empty": "Nenhuma sessão de discovery configurada.",
+    "disabled": "desabilitada",
+    "devices": "{{count}} dispositivo",
+    "devices_plural": "{{count}} dispositivos",
+    "deleteTitle": "Excluir sessão",
+    "deleteMessage": "Tem certeza? Esta ação não pode ser desfeita."
   }
 }
