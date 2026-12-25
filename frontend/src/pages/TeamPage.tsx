@@ -64,6 +64,7 @@ function CredentialCard({
   result: ProvisionResult;
   onClose: () => void;
 }) {
+  const { t: tCred } = useTranslation();
   const [copied, setCopied] = useState(false);
 
   function copyAll() {
@@ -77,44 +78,43 @@ function CredentialCard({
     <div className="border border-[var(--green)] bg-[var(--green)]/10 rounded-lg p-4 space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-semibold text-[var(--green)]">
-          Usuário criado com sucesso
+          {tCred("team.credCard.title", "Usuário criado com sucesso")}
         </span>
         <button
           onClick={onClose}
           className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer text-xs"
         >
-          ✕ Fechar
+          {tCred("team.credCard.close", "✕ Fechar")}
         </button>
       </div>
       <p className="text-xs text-[var(--text-muted)]">
-        Anote as credenciais abaixo — a senha temporária{" "}
-        <strong>não será exibida novamente</strong>. O usuário deve trocá-la no
-        primeiro acesso.
+        {tCred("team.credCard.notice1", "Anote as credenciais abaixo — a senha temporária")}{" "}
+        <strong>{tCred("team.credCard.notice2", "não será exibida novamente")}</strong>. {tCred("team.credCard.notice3", "O usuário deve trocá-la no primeiro acesso.")}
       </p>
       <div className="font-mono text-xs space-y-1.5 bg-[var(--surface-2)] rounded p-3 border border-[var(--border)]">
         <div className="flex gap-2">
-          <span className="text-[var(--text-muted)] w-32 shrink-0">Email</span>
+          <span className="text-[var(--text-muted)] w-32 shrink-0">{tCred("team.credCard.email", "Email")}</span>
           <span className="text-[var(--text)] break-all">{result.email}</span>
         </div>
         <div className="flex gap-2">
           <span className="text-[var(--text-muted)] w-32 shrink-0">
-            Senha temporária
+            {tCred("team.credCard.tempPwd", "Senha temporária")}
           </span>
           <span className="text-[var(--text)] break-all">
             {result.temp_password}
           </span>
         </div>
         <div className="flex gap-2">
-          <span className="text-[var(--text-muted)] w-32 shrink-0">Função</span>
+          <span className="text-[var(--text-muted)] w-32 shrink-0">{tCred("team.credCard.role", "Função")}</span>
           <Badge variant={roleVariant(result.role)}>{result.role}</Badge>
         </div>
         <div className="flex gap-2">
-          <span className="text-[var(--text-muted)] w-32 shrink-0">URL</span>
+          <span className="text-[var(--text-muted)] w-32 shrink-0">{tCred("team.credCard.url", "URL")}</span>
           <span className="text-[var(--text)]">{window.location.origin}</span>
         </div>
       </div>
       <Button size="sm" onClick={copyAll}>
-        {copied ? "Copiado!" : "Copiar credenciais"}
+        {copied ? tCred("team.credCard.copied", "Copiado!") : tCred("team.credCard.copyBtn", "Copiar credenciais")}
       </Button>
     </div>
   );
@@ -134,6 +134,7 @@ function CreateUserModal({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [role, setRole] = useState("viewer");
+  const { t: tCu } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProvisionResult | null>(null);
   const qc = useQueryClient();
@@ -172,7 +173,7 @@ function CreateUserModal({
   return (
     <div className="border border-[var(--border)] rounded-lg p-4 space-y-4">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold">Criar novo usuário</span>
+        <span className="text-sm font-semibold">{tCu("team.createUser.title", "Criar novo usuário")}</span>
         <button
           onClick={onClose}
           className="text-[var(--text-muted)] hover:text-[var(--text)] cursor-pointer text-xs"
@@ -184,7 +185,7 @@ function CreateUserModal({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="block text-xs text-[var(--text-muted)] mb-1">
-            Nome
+            {tCu("team.createUser.firstName", "Nome")}
           </label>
           <input
             value={firstName}
@@ -196,7 +197,7 @@ function CreateUserModal({
         </div>
         <div>
           <label className="block text-xs text-[var(--text-muted)] mb-1">
-            Sobrenome
+            {tCu("team.createUser.lastName", "Sobrenome")}
           </label>
           <input
             value={lastName}
@@ -210,7 +211,7 @@ function CreateUserModal({
 
       <div>
         <label className="block text-xs text-[var(--text-muted)] mb-1">
-          E-mail (será o login)
+          {tCu("team.createUser.email", "E-mail (será o login)")}
         </label>
         <input
           type="email"
@@ -224,7 +225,7 @@ function CreateUserModal({
 
       <div>
         <label className="block text-xs text-[var(--text-muted)] mb-1">
-          Função
+          {tCu("team.createUser.role", "Função")}
         </label>
         <select
           value={role}
@@ -232,10 +233,10 @@ function CreateUserModal({
           className="w-full px-2 py-1.5 rounded border border-[var(--border)]
             bg-[var(--surface-2)] text-[var(--text)] text-xs cursor-pointer"
         >
-          <option value="viewer">viewer — somente leitura (TV, monitor, stakeholder)</option>
-          <option value="operator">operator — operações (ack, assign, notas)</option>
-          <option value="admin">admin — administrador do tenant</option>
-          <option value="auditor">auditor — leitura + trilha de auditoria</option>
+          <option value="viewer">{tCu("team.createUser.roleViewer", "viewer — somente leitura (TV, monitor, stakeholder)")}</option>
+          <option value="operator">{tCu("team.createUser.roleOperator", "operator — operações (ack, assign, notas)")}</option>
+          <option value="admin">{tCu("team.createUser.roleAdmin", "admin — administrador do tenant")}</option>
+          <option value="auditor">{tCu("team.createUser.roleAuditor", "auditor — leitura + trilha de auditoria")}</option>
         </select>
       </div>
 
@@ -252,10 +253,10 @@ function CreateUserModal({
             provision.isPending
           }
         >
-          {provision.isPending ? <Spinner className="w-3 h-3" /> : "Criar usuário"}
+          {provision.isPending ? <Spinner className="w-3 h-3" /> : tCu("team.createUser.createBtn", "Criar usuário")}
         </Button>
         <Button size="sm" variant="ghost" onClick={onClose}>
-          Cancelar
+          {tCu("team.createUser.cancelBtn", "Cancelar")}
         </Button>
       </div>
     </div>
@@ -266,6 +267,7 @@ function CreateUserModal({
 // Members section
 // ---------------------------------------------------------------------------
 function MembersSection({ tenantId }: { tenantId: string }) {
+  const { t: tM } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -284,9 +286,9 @@ function MembersSection({ tenantId }: { tenantId: string }) {
       api.post(`/api/v1/tenant/members/${membership_id}/revoke`, {}),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["team-members"] });
-      toast("Acesso revogado", "success");
+      toast(tM("team.members.revokedToast", "Acesso revogado"), "success");
     },
-    onError: () => toast("Erro ao revogar acesso", "error"),
+    onError: () => tM("team.members.revokeError", "Erro ao revogar acesso"),
   });
 
   const changeRole = useMutation({
@@ -300,9 +302,9 @@ function MembersSection({ tenantId }: { tenantId: string }) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["team-members"] });
       setEditingRoleId(null);
-      toast("Função atualizada", "success");
+      toast(tM("team.members.roleUpdated", "Função atualizada"), "success");
     },
-    onError: () => toast("Erro ao atualizar função", "error"),
+    onError: () => tM("team.members.roleUpdateError", "Erro ao atualizar função"),
   });
 
   const { search, setSearch, deferred: q_lower } = useSearch();
@@ -318,16 +320,16 @@ function MembersSection({ tenantId }: { tenantId: string }) {
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <CardHeader>
-          <span className="text-sm font-semibold">Membros</span>
+          <span className="text-sm font-semibold">{tM("team.members.heading", "Membros")}</span>
           <span className="text-xs text-[var(--text-muted)]">
-            {active.length} ativo{active.length !== 1 ? "s" : ""}
+{tM("team.members.activeCount","{{n}} ativo{{s}}").replace("{{n}}",String(active.length)).replace("{{s}}",active.length!==1?"s":"")}
           </span>
         </CardHeader>
         <div className="flex items-center gap-2">
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Buscar membro…"
+            placeholder={tM("team.members.searchPlaceholder", "Buscar membro…")}
             className="w-48"
           />
           {q.isFetching && <Spinner className="w-3 h-3" />}
@@ -335,7 +337,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
             size="sm"
             onClick={() => setShowCreate((v) => !v)}
           >
-            {showCreate ? "Cancelar" : "Criar usuário"}
+            {showCreate ? tM("team.createUser.cancelBtn", "Cancelar") : tM("team.createUser.createBtn", "Criar usuário")}
           </Button>
         </div>
       </div>
@@ -351,18 +353,18 @@ function MembersSection({ tenantId }: { tenantId: string }) {
         <Spinner className="w-5 h-5" />
       ) : q.isError ? (
         <p className="text-xs text-[var(--red)]">
-          Não foi possível carregar membros.
+          {tM("team.members.loadError", "Não foi possível carregar membros.")}
         </p>
       ) : active.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Nenhum membro ativo.</p>
+        <p className="text-xs text-[var(--text-muted)]">{tM("team.members.empty", "Nenhum membro ativo.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[480px]">
             <thead>
               <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
-                <th className="text-left px-2 py-1.5 font-medium">Usuário</th>
-                <th className="text-left px-2 py-1.5 font-medium">Função</th>
-                <th className="text-left px-2 py-1.5 font-medium">Desde</th>
+                <th className="text-left px-2 py-1.5 font-medium">{tM("team.members.colUser", "Usuário")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{tM("team.members.colRole", "Função")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{tM("team.members.colSince", "Desde")}</th>
                 <th className="px-2 py-1.5" />
               </tr>
             </thead>
@@ -408,7 +410,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
                           {changeRole.isPending ? (
                             <Spinner className="w-3 h-3" />
                           ) : (
-                            "Salvar"
+                            tM("common.save", "Salvar")
                           )}
                         </button>
                         <button
@@ -430,7 +432,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
                           className="text-[10px] text-[var(--text-muted)]
                             hover:text-[var(--brand)] cursor-pointer underline"
                         >
-                          Alterar
+                          {tM("team.members.changeRole", "Alterar")}
                         </button>
                       </div>
                     )}
@@ -445,7 +447,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
                       className="text-[var(--red)] hover:underline text-xs
                         cursor-pointer disabled:opacity-50"
                     >
-                      Revogar
+                      {tM("team.members.revoke", "Revogar")}
                     </button>
                   </td>
                 </tr>
@@ -458,7 +460,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
       {revoked.length > 0 && (
         <details className="text-xs">
           <summary className="text-[var(--text-muted)] cursor-pointer select-none">
-            {revoked.length} revogado{revoked.length !== 1 ? "s" : ""}
+{tM("team.members.revokedCount","{{n}} revogado{{s}}").replace("{{n}}",String(revoked.length)).replace("{{s}}",revoked.length!==1?"s":"")}
           </summary>
           <div className="mt-1 space-y-0.5 pl-2">
             {revoked.map((m) => (
@@ -481,6 +483,7 @@ function MembersSection({ tenantId }: { tenantId: string }) {
 // Custom roles section
 // ---------------------------------------------------------------------------
 function RolesSection() {
+  const { t: tR } = useTranslation();
   const qc = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
   const [roleName, setRoleName] = useState("");
@@ -527,15 +530,15 @@ function RolesSection() {
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <CardHeader>
-          <span className="text-sm font-semibold">Funções personalizadas</span>
+          <span className="text-sm font-semibold">{tR("team.roles.heading", "Funções personalizadas")}</span>
           <span className="text-xs text-[var(--text-muted)]">
-            {customRoles.length} ativa{customRoles.length !== 1 ? "s" : ""}
+{tR("team.roles.activeCount","{{n}} ativa{{s}}").replace("{{n}}",String(customRoles.length)).replace("{{s}}",customRoles.length!==1?"s":"")}
           </span>
         </CardHeader>
         <div className="flex items-center gap-2">
           {q.isFetching && <Spinner className="w-3 h-3" />}
           <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
-            {showCreate ? "Cancelar" : "Criar função"}
+            {showCreate ? tR("team.createUser.cancelBtn", "Cancelar") : tR("team.roles.createBtn", "Criar função")}
           </Button>
         </div>
       </div>
@@ -544,7 +547,7 @@ function RolesSection() {
         <div className="border border-[var(--border)] rounded-lg p-3 space-y-3">
           <div>
             <label className="block text-xs text-[var(--text-muted)] mb-1">
-              Nome da função (slug)
+              {tR("team.roles.nameLabel", "Nome da função (slug)")}
             </label>
             <input
               value={roleName}
@@ -556,7 +559,7 @@ function RolesSection() {
           </div>
           <div>
             <label className="block text-xs text-[var(--text-muted)] mb-2">
-              Permissões
+              {tR("team.roles.permsLabel", "Permissões")}
             </label>
             <div className="grid grid-cols-2 gap-1.5">
               {ALL_PERMISSIONS.map((p) => (
@@ -586,13 +589,13 @@ function RolesSection() {
               create.isPending
             }
           >
-            {create.isPending ? <Spinner className="w-3 h-3" /> : "Criar"}
+            {create.isPending ? <Spinner className="w-3 h-3" /> : tR("team.roles.createRoleBtn", "Criar")}
           </Button>
         </div>
       )}
 
       <div className="text-xs">
-        <p className="text-[var(--text-muted)] mb-2">Funções padrão</p>
+        <p className="text-[var(--text-muted)] mb-2">{tR("team.roles.builtinLabel", "Funções padrão")}</p>
         <div className="flex gap-2 flex-wrap mb-4">
           {BUILTIN_ROLES.map((r) => (
             <Badge key={r} variant={roleVariant(r)}>
@@ -605,7 +608,7 @@ function RolesSection() {
           <Spinner className="w-4 h-4" />
         ) : customRoles.length > 0 ? (
           <>
-            <p className="text-[var(--text-muted)] mb-2">Personalizadas</p>
+            <p className="text-[var(--text-muted)] mb-2">{tR("team.roles.customLabel", "Personalizadas")}</p>
             <div className="space-y-2">
               {customRoles.map((r) => (
                 <div
@@ -631,7 +634,7 @@ function RolesSection() {
                     className="text-[var(--text-muted)] hover:text-[var(--red)]
                       text-xs cursor-pointer disabled:opacity-50 whitespace-nowrap"
                   >
-                    Aposentar
+                    {tR("team.roles.retire", "Aposentar")}
                   </button>
                 </div>
               ))}
@@ -639,14 +642,14 @@ function RolesSection() {
           </>
         ) : (
           <p className="text-[var(--text-muted)]">
-            Nenhuma função personalizada definida.
+            {tR("team.roles.empty", "Nenhuma função personalizada definida.")}
           </p>
         )}
 
         {retiredRoles.length > 0 && (
           <details className="mt-3">
             <summary className="text-[var(--text-muted)] cursor-pointer select-none">
-              {retiredRoles.length} aposentada{retiredRoles.length !== 1 ? "s" : ""}
+  {tR("team.roles.retiredCount","{{n}} aposentada{{s}}").replace("{{n}}",String(retiredRoles.length)).replace("{{s}}",retiredRoles.length!==1?"s":"")}
             </summary>
             <div className="mt-1 pl-2 space-y-0.5">
               {retiredRoles.map((r) => (
@@ -672,7 +675,7 @@ export function TeamPage({ tenantId }: { tenantId: string }) {
       <div>
         <h2 className="text-base font-semibold">{t("nav.team", "Equipe")}</h2>
         <p className="text-[10px] text-[var(--text-muted)] mt-0.5">
-          Escopo do tenant · requer tenant:admin
+          {t("team.subtitle", "Escopo do tenant · requer tenant:admin")}
         </p>
       </div>
       <MembersSection tenantId={tenantId} />

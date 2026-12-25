@@ -75,10 +75,12 @@ const IMPORT_STATUS: Record<ImportStatus, { label: string; cls: string; Icon: ty
 };
 
 function StatusBadge({ status, type }: { status: string; type: "export" | "import" }) {
+  const { t: tSB } = useTranslation();
   const map = type === "export" ? EXPORT_STATUS : IMPORT_STATUS;
   const cfg = (map as Record<string, { label: string; cls: string; Icon: typeof Clock }>)[status];
   if (!cfg) return <span>{status}</span>;
-  const { label, cls, Icon } = cfg;
+  const { cls, Icon } = cfg;
+  const label = tSB(`datatransfer.status.${status}`, cfg.label);
   const spin = status === "running" || status === "importing" || status === "validating";
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium ${cls}`}>
@@ -107,6 +109,7 @@ function ExportModal({ templates, onClose, onSave }: {
   onClose: () => void;
   onSave: (data: { entity_type: string; format: string; template_id?: string }) => void;
 }) {
+  const { t: tEM } = useTranslation();
   const [entityType, setEntityType] = useState(ENTITY_TYPES[0]);
   const [format, setFormat] = useState("csv");
   const [templateId, setTemplateId] = useState("");
@@ -114,25 +117,25 @@ function ExportModal({ templates, onClose, onSave }: {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">Nova Exportação</h2>
+        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">{tEM("datatransfer.export.title", "Nova Exportação")}</h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Template (opcional)</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tEM("datatransfer.export.templateLabel", "Template (opcional)")}</label>
             <select value={templateId} onChange={e => setTemplateId(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
-              <option value="">— sem template —</option>
+              <option value="">{tEM("datatransfer.export.noTemplate", "— sem template —")}</option>
               {templates.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tEM("datatransfer.entity", "Entidade")}</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tEM("datatransfer.format", "Formato")}</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
@@ -147,10 +150,10 @@ function ExportModal({ templates, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">{tEM("common.cancel", "Cancelar")}</button>
           <button onClick={() => onSave({ entity_type: entityType, format, template_id: templateId || undefined })}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
-            Iniciar exportação
+            {tEM("datatransfer.export.start", "Iniciar exportação")
           </button>
         </div>
       </div>
@@ -164,6 +167,7 @@ function ImportModal({ onClose, onSave }: {
   onClose: () => void;
   onSave: (data: { entity_type: string; format: string; file_name: string }) => void;
 }) {
+  const { t: tIM } = useTranslation();
   const [entityType, setEntityType] = useState(ENTITY_TYPES[0]);
   const [format, setFormat] = useState("csv");
   const [fileName, setFileName] = useState("");
@@ -171,17 +175,17 @@ function ImportModal({ onClose, onSave }: {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
-        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">Nova Importação</h2>
+        <h2 className="text-lg font-semibold text-[var(--text)] mb-4">{tIM("datatransfer.import.title", "Nova Importação")}</h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tIM("datatransfer.entity", "Entidade")}</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tIM("datatransfer.format", "Formato")}</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
@@ -195,17 +199,17 @@ function ImportModal({ onClose, onSave }: {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Nome do arquivo</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tIM("datatransfer.import.fileName", "Nome do arquivo")}</label>
             <input value={fileName} onChange={e => setFileName(e.target.value)} placeholder="devices_2026-11.csv"
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm" />
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">{tIM("common.cancel", "Cancelar")}</button>
           <button onClick={() => onSave({ entity_type: entityType, format, file_name: fileName })}
             disabled={!fileName}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-            Criar importação
+            {tIM("datatransfer.import.create", "Criar importação")}
           </button>
         </div>
       </div>
@@ -220,6 +224,7 @@ function TemplateModal({ initial, onClose, onSave }: {
   onClose: () => void;
   onSave: (data: { name: string; entity_type: string; format: string }) => void;
 }) {
+  const { t: tTM } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
   const [entityType, setEntityType] = useState(initial?.entity_type ?? ENTITY_TYPES[0]);
   const [format, setFormat] = useState(initial?.format ?? "csv");
@@ -228,23 +233,23 @@ function TemplateModal({ initial, onClose, onSave }: {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-md p-6">
         <h2 className="text-lg font-semibold text-[var(--text)] mb-4">
-          {initial ? "Editar template" : "Novo template"}
+          {initial ? tTM("datatransfer.template.edit", "Editar template") : tTM("datatransfer.template.new", "Novo template")}
         </h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Nome</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tTM("datatransfer.template.name", "Nome")}</label>
             <input value={name} onChange={e => setName(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Entidade</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tTM("datatransfer.entity", "Entidade")}</label>
             <select value={entityType} onChange={e => setEntityType(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm">
               {ENTITY_TYPES.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Formato padrão</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tTM("datatransfer.template.defaultFormat", "Formato padrão")}</label>
             <div className="flex gap-2">
               {FORMATS.map(f => (
                 <button key={f} onClick={() => setFormat(f)}
@@ -259,11 +264,11 @@ function TemplateModal({ initial, onClose, onSave }: {
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">{tTM("common.cancel", "Cancelar")}</button>
           <button onClick={() => onSave({ name, entity_type: entityType, format })}
             disabled={!name}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-            Salvar
+            {tTM("common.save", "Salvar")}
           </button>
         </div>
       </div>
@@ -278,6 +283,7 @@ function ImportRow({ job, onConfirm, onCancel }: {
   onConfirm: (id: string) => void;
   onCancel: (id: string) => void;
 }) {
+  const { t: tIR } = useTranslation();
   const fmt = useFmt();
   const [expanded, setExpanded] = useState(false);
   const hasErrors = job.errors && job.errors.length > 0;
@@ -295,32 +301,32 @@ function ImportRow({ job, onConfirm, onCancel }: {
         <StatusBadge status={job.status} type="import" />
         {job.row_count != null && (
           <span className="text-xs text-gray-500">
-            {job.imported_count ?? 0}/{job.row_count} linhas
+            {job.imported_count ?? 0}/{job.row_count} {tIR("datatransfer.rows", "linhas")}
           </span>
         )}
         {job.status === "validating" && (
           <button onClick={() => onConfirm(job.id)}
             className="flex items-center gap-1 px-2 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700">
-            <Play size={12} /> Importar
+            <Play size={12} /> {tIR("datatransfer.import.doImport", "Importar")}
           </button>
         )}
         {(job.status === "pending" || job.status === "validating") && (
           <button onClick={() => onCancel(job.id)}
             className="text-xs text-red-500 hover:text-red-700 px-2">
-            Cancelar
+            {tIR("common.cancel", "Cancelar")}
           </button>
         )}
       </div>
       {expanded && (
         <div className="border-t border-[var(--border)] p-3 bg-[var(--surface)]/50 text-xs space-y-1">
-          <p><span className="text-gray-500">Tamanho:</span> <span className="text-[var(--text)]">{fmtBytes(job.file_size_bytes)}</span></p>
+          <p><span className="text-gray-500">{tIR("datatransfer.fileSize", "Tamanho")}:</span> <span className="text-[var(--text)]">{fmtBytes(job.file_size_bytes)}</span></p>
           {job.error_message && <p className="text-red-600">{job.error_message}</p>}
           {hasErrors && (
             <div className="mt-2">
-              <p className="font-medium text-[var(--text)] mb-1">{job.error_count} erro(s):</p>
+              <p className="font-medium text-[var(--text)] mb-1">{job.error_count} {tIR("datatransfer.errors", "erro(s)")}:</p>
               <div className="max-h-40 overflow-y-auto space-y-1">
                 {job.errors.slice(0, 20).map((e, i) => (
-                  <p key={i} className="text-red-500">Linha {e.row}: {e.message}</p>
+                  <p key={i} className="text-red-500">{tIR("datatransfer.row", "Linha")} {e.row}: {e.message}</p>
                 ))}
               </div>
             </div>

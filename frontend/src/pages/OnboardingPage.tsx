@@ -4,6 +4,7 @@ import { api, logout } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Activity, Bell, Zap, CheckCircle, Building2, Wrench } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface Props {
   principalId: string;
@@ -79,7 +80,13 @@ const inputStyle: React.CSSProperties = {
 };
 
 export function OnboardingPage({ principalId: _principalId }: Props) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
+  const FEATURES_I18N = [
+    { Icon: Activity, title: t("onboarding.features.monitoring.title", FEATURES[0].title), desc: t("onboarding.features.monitoring.desc", FEATURES[0].desc) },
+    { Icon: Bell, title: t("onboarding.features.alerts.title", FEATURES[1].title), desc: t("onboarding.features.alerts.desc", FEATURES[1].desc) },
+    { Icon: Zap, title: t("onboarding.features.automation.title", FEATURES[2].title), desc: t("onboarding.features.automation.desc", FEATURES[2].desc) },
+  ];
   const [step, setStep] = useState<Step>("welcome");
   const [profile, setProfile] = useState<"msp" | "self-managed" | null>(null);
 
@@ -176,7 +183,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
         >
           <Spinner className="w-6 h-6 mx-auto mb-4" />
           <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-            {step === "creating" ? "Criando workspace…" : "Configurando sessão…"}
+            {step === "creating" ? t("onboarding.creating", "Criando workspace…") : t("onboarding.binding", "Configurando sessão…")}
           </p>
         </div>
       </div>
@@ -202,10 +209,10 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
             style={{ color: "var(--green)" }}
           />
           <p className="text-sm font-medium mb-1" style={{ color: "var(--text)" }}>
-            Workspace pronto!
+            {t("onboarding.done.title", "Workspace pronto!")}
           </p>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-            Carregando…
+            {t("onboarding.done.loading", "Carregando…")}
           </p>
         </div>
       </div>
@@ -226,12 +233,12 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               <span style={{ color: "var(--brand)" }}>Argos</span>
             </div>
             <p style={{ color: "var(--text-muted)", fontSize: 15 }}>
-              Plataforma de operações para MSPs e equipes de TI
+              {t("onboarding.welcome.subtitle", "Plataforma de operações para MSPs e equipes de TI")}
             </p>
           </div>
 
           <div className="space-y-3 mb-8">
-            {FEATURES.map(({ Icon, title, desc }) => (
+            {FEATURES_I18N.map(({ Icon, title, desc }) => (
               <div
                 key={title}
                 style={{
@@ -271,7 +278,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
           </div>
 
           <Button className="w-full" onClick={() => setStep("profile")}>
-            Criar meu workspace
+            {t("onboarding.welcome.createBtn", "Criar meu workspace")}
           </Button>
 
           <button
@@ -285,7 +292,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               cursor: "pointer",
             }}
           >
-            Sair
+            {t("onboarding.welcome.logout", "Sair")}
           </button>
         </div>
       </div>
@@ -320,14 +327,14 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               cursor: "pointer",
             }}
           >
-            ← Voltar
+            {t("common.back", "← Voltar")}
           </button>
 
           <h2 className="text-base font-semibold mb-1" style={{ color: "var(--text)" }}>
-            Como você usa o Argos?
+            {t("onboarding.profile.title", "Como você usa o Argos?")}
           </h2>
           <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>
-            Escolha o perfil que melhor descreve sua organização.
+            {t("onboarding.profile.subtitle", "Escolha o perfil que melhor descreve sua organização.")}
           </p>
 
           <div className="space-y-3 mb-6">
@@ -352,10 +359,10 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               </div>
               <div>
                 <div className="text-sm font-medium mb-0.5" style={{ color: "var(--text)" }}>
-                  Empresa com TI própria
+                  {t("onboarding.profile.selfManaged.title", "Empresa com TI própria")}
                 </div>
                 <div className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  Minha equipe gerencia o próprio ambiente, sem MSP externo.
+                  {t("onboarding.profile.selfManaged.desc", "Minha equipe gerencia o próprio ambiente, sem MSP externo.")}
                 </div>
               </div>
             </button>
@@ -381,10 +388,10 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               </div>
               <div>
                 <div className="text-sm font-medium mb-0.5" style={{ color: "var(--text)" }}>
-                  MSP / Provedor de serviços
+                  {t("onboarding.profile.msp.title", "MSP / Provedor de serviços")}
                 </div>
                 <div className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  Monitoro e opero ambientes de múltiplos clientes.
+                  {t("onboarding.profile.msp.desc", "Monitoro e opero ambientes de múltiplos clientes.")}
                 </div>
               </div>
             </button>
@@ -398,7 +405,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               else setStep("generic-name");
             }}
           >
-            Continuar
+            {t("common.continue", "Continuar")}
           </Button>
         </div>
       </div>
@@ -435,21 +442,21 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               cursor: "pointer",
             }}
           >
-            ← Voltar
+            {t("common.back", "← Voltar")}
           </button>
 
           <h2 className="text-base font-semibold mb-1" style={{ color: "var(--text)" }}>
-            Sua organização
+            {t("onboarding.selfManaged.orgTitle", "Sua organização")}
           </h2>
           <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>
-            Dados da empresa. Pode ser alterado depois nas configurações.
+            {t("onboarding.selfManaged.orgSubtitle", "Dados da empresa. Pode ser alterado depois nas configurações.")}
           </p>
 
           <div className="space-y-4">
             {/* Org name */}
             <div className="space-y-1.5">
               <label className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                Nome da empresa *
+                {t("onboarding.selfManaged.orgName", "Nome da empresa *")}
               </label>
               <input
                 type="text"
@@ -472,7 +479,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
             {/* Org slug */}
             <div className="space-y-1.5">
               <label className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                Identificador único (slug) *
+                {t("onboarding.selfManaged.orgSlug", "Identificador único (slug) *")}
               </label>
               <input
                 type="text"
@@ -500,11 +507,11 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               />
               {slugInvalid ? (
                 <p className="text-xs" style={{ color: "var(--red)" }}>
-                  Mínimo 3 caracteres: letras minúsculas, dígitos e hífens.
+                  {t("onboarding.selfManaged.slugInvalid", "Mínimo 3 caracteres: letras minúsculas, dígitos e hífens.")}
                 </p>
               ) : (
                 <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-                  Usado como identificador interno. Letras minúsculas, dígitos e hífens.
+                  {t("onboarding.selfManaged.slugHint", "Usado como identificador interno. Letras minúsculas, dígitos e hífens.")}
                 </p>
               )}
             </div>
@@ -512,8 +519,8 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
             {/* Workspace name (optional) */}
             <div className="space-y-1.5">
               <label className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-                Nome do workspace{" "}
-                <span style={{ fontWeight: 400 }}>(padrão: nome da empresa)</span>
+                {t("onboarding.selfManaged.workspaceName", "Nome do workspace")}{" "}
+                <span style={{ fontWeight: 400 }}>({t("onboarding.selfManaged.workspaceNameDefault", "padrão: nome da empresa")})</span>
               </label>
               <input
                 type="text"
@@ -545,7 +552,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
               {registerSelfManaged.isPending ? (
                 <Spinner className="w-4 h-4 mr-2" />
               ) : null}
-              Criar workspace
+              {t("onboarding.createWorkspaceBtn", "Criar workspace")}
             </Button>
           </div>
         </div>
@@ -580,20 +587,20 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
             cursor: "pointer",
           }}
         >
-          ← Voltar
+          {t("common.back", "← Voltar")}
         </button>
 
         <h2 className="text-base font-semibold mb-1" style={{ color: "var(--text)" }}>
-          Nomeie seu workspace
+          {t("onboarding.generic.title", "Nomeie seu workspace")}
         </h2>
         <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>
-          Use o nome da sua empresa ou equipe. Pode ser alterado depois.
+          {t("onboarding.generic.subtitle", "Use o nome da sua empresa ou equipe. Pode ser alterado depois.")}
         </p>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
             <label className="text-xs font-medium" style={{ color: "var(--text-muted)" }}>
-              Nome do workspace
+              {t("onboarding.generic.workspaceLabel", "Nome do workspace")}
             </label>
             <input
               type="text"
@@ -623,7 +630,7 @@ export function OnboardingPage({ principalId: _principalId }: Props) {
             {registerGeneric.isPending ? (
               <Spinner className="w-4 h-4 mr-2" />
             ) : null}
-            Criar workspace
+            {t("onboarding.createWorkspaceBtn", "Criar workspace")}
           </Button>
         </div>
       </div>

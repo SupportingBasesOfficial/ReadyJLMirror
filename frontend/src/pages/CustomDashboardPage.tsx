@@ -57,6 +57,7 @@ interface LayoutResponse {
 }
 
 function useLayoutApi(tenantId: string, deviceType: DeviceType) {
+  const { t: tLa } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -71,9 +72,9 @@ function useLayoutApi(tenantId: string, deviceType: DeviceType) {
       api.put(`/api/v1/layout?view_type=dashboard&view_key=${deviceType}`, { layout: { widgets } }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["custom-dashboard-layout", tenantId, deviceType] });
-      toast("Layout salvo.", "success");
+      toast(tLa("dashboard.layoutSaved", "Layout salvo."), "success");
     },
-    onError: () => toast("Erro ao salvar layout.", "error"),
+    onError: () => toast(tLa("dashboard.layoutError", "Erro ao salvar layout."), "error"),
   });
 
   const widgets: WidgetType[] =
@@ -106,6 +107,7 @@ interface RawAlert {
 }
 
 function AlertsSummaryWidget({ tenantId }: { tenantId: string }) {
+  const { t: tAs } = useTranslation();
   const { data, isLoading, refetch } = useQuery<RawAlert[]>({
     queryKey: ["dash-alerts-summary", tenantId],
     queryFn: () => api.get(`/api/v1/alerting/alerts?lifecycle_state=open&limit=200&tenant_id=${tenantId}`),
@@ -119,15 +121,15 @@ function AlertsSummaryWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-3 h-full">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Alertas abertos</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tAs("dashboard.alertsOpen", "Alertas abertos")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : (
         <div className="flex gap-4 flex-wrap">
-          <StatCard label="Total" value={alerts.length} />
-          <StatCard label="Críticos" value={critical} color={critical > 0 ? "#ef4444" : undefined} />
-          <StatCard label="Degradados" value={degraded} color={degraded > 0 ? "#f59e0b" : undefined} />
-          <StatCard label="Info" value={info} />
+          <StatCard label={tAs("dashboard.total", "Total")} value={alerts.length} />
+          <StatCard label={tAs("dashboard.critical", "Críticos")} value={critical} color={critical > 0 ? "#ef4444" : undefined} />
+          <StatCard label={tAs("dashboard.degraded", "Degradados")} value={degraded} color={degraded > 0 ? "#f59e0b" : undefined} />
+          <StatCard label={tAs("dashboard.info", "Info")} value={info} />
         </div>
       )}
     </div>
@@ -137,6 +139,7 @@ function AlertsSummaryWidget({ tenantId }: { tenantId: string }) {
 // ── Widget: incidents_open ────────────────────────────────────────────────────
 
 function IncidentsOpenWidget({ tenantId }: { tenantId: string }) {
+  const { t: tIo } = useTranslation();
   const { data, isLoading, refetch } = useQuery<{ incident_id: string; severity_class?: string }[]>({
     queryKey: ["dash-incidents-open", tenantId],
     queryFn: () => api.get(`/api/v1/alerting/incidents?state=open&limit=100&tenant_id=${tenantId}`),
@@ -147,13 +150,13 @@ function IncidentsOpenWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-3 h-full">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Incidentes abertos</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tIo("dashboard.incidentsOpen", "Incidentes abertos")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : (
         <div className="flex gap-4 flex-wrap">
-          <StatCard label="Total" value={incidents.length} />
-          <StatCard label="Críticos" value={critical} color={critical > 0 ? "#ef4444" : undefined} />
+          <StatCard label={tIo("dashboard.total", "Total")} value={incidents.length} />
+          <StatCard label={tIo("dashboard.critical", "Críticos")} value={critical} color={critical > 0 ? "#ef4444" : undefined} />
         </div>
       )}
     </div>
@@ -165,6 +168,7 @@ function IncidentsOpenWidget({ tenantId }: { tenantId: string }) {
 interface SlaBreach { breach_id: string; slo_name?: string; started_at?: string }
 
 function SlaBreachesWidget({ tenantId }: { tenantId: string }) {
+  const { t: tSl } = useTranslation();
   const { data, isLoading, refetch } = useQuery<SlaBreach[]>({
     queryKey: ["dash-sla-breaches", tenantId],
     queryFn: () => api.get(`/api/v1/sla/breaches?tenant_id=${tenantId}`),
@@ -174,11 +178,11 @@ function SlaBreachesWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-3 h-full">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Brechas de SLA</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tSl("dashboard.slaBreaches", "Brechas de SLA")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : (
-        <StatCard label="Brechas ativas" value={breaches.length} color={breaches.length > 0 ? "#ef4444" : "#10b981"} />
+        <StatCard label={tSl("dashboard.activeBreaches", "Brechas ativas")} value={breaches.length} color={breaches.length > 0 ? "#ef4444" : "#10b981"} />
       )}
     </div>
   );
@@ -189,6 +193,7 @@ function SlaBreachesWidget({ tenantId }: { tenantId: string }) {
 interface OncallEntry { schedule_name: string; display_name?: string; principal_id: string }
 
 function OncallNowWidget({ tenantId }: { tenantId: string }) {
+  const { t: tOn } = useTranslation();
   const { data, isLoading, refetch } = useQuery<OncallEntry[]>({
     queryKey: ["dash-oncall-now", tenantId],
     queryFn: () => api.get(`/api/v1/oncall/current?tenant_id=${tenantId}`),
@@ -198,11 +203,11 @@ function OncallNowWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-3 h-full">
       <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Plantão agora</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tOn("dashboard.oncallNow", "Plantão agora")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : entries.length === 0 ? (
-        <span className="text-[12px] text-[var(--text-muted)]">Ninguém em plantão</span>
+        <span className="text-[12px] text-[var(--text-muted)]">{tOn("dashboard.nobodyOncall", "Ninguém em plantão")}</span>
       ) : (
         <div className="flex flex-col gap-1">
           {entries.map(e => (
@@ -220,6 +225,7 @@ function OncallNowWidget({ tenantId }: { tenantId: string }) {
 // ── Widget: alerts_feed ───────────────────────────────────────────────────────
 
 function AlertsFeedWidget({ tenantId }: { tenantId: string }) {
+  const { t: tAf } = useTranslation();
   const fmt = useFmt();
   const { data, isLoading, refetch } = useQuery<RawAlert[]>({
     queryKey: ["dash-alerts-feed", tenantId],
@@ -235,19 +241,19 @@ function AlertsFeedWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-2 h-full">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Alertas recentes</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tAf("dashboard.recentAlerts", "Alertas recentes")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : alerts.length === 0 ? (
-        <span className="text-[12px] text-[var(--text-muted)]">Nenhum alerta aberto.</span>
+        <span className="text-[12px] text-[var(--text-muted)]">{tAf("dashboard.noAlertsOpen", "Nenhum alerta aberto.")}</span>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-[var(--text-muted)] border-b border-[var(--border)]">
-                <th className="text-left pb-1 font-medium">Recurso</th>
-                <th className="text-left pb-1 font-medium">Severidade</th>
-                <th className="text-left pb-1 font-medium">Aberto em</th>
+                <th className="text-left pb-1 font-medium">{tAf("dashboard.resource", "Recurso")}</th>
+                <th className="text-left pb-1 font-medium">{tAf("dashboard.severity", "Severidade")}</th>
+                <th className="text-left pb-1 font-medium">{tAf("dashboard.openedAt", "Aberto em")}</th>
               </tr>
             </thead>
             <tbody>
@@ -281,6 +287,7 @@ interface SyntheticCheck {
 }
 
 function SyntheticHealthWidget({ tenantId }: { tenantId: string }) {
+  const { t: tSh } = useTranslation();
   const { data, isLoading, refetch } = useQuery<SyntheticCheck[]>({
     queryKey: ["dash-synthetic", tenantId],
     queryFn: () => api.get(`/api/v1/synthetic/checks?tenant_id=${tenantId}`),
@@ -293,7 +300,7 @@ function SyntheticHealthWidget({ tenantId }: { tenantId: string }) {
     <div className="flex flex-col gap-2 h-full">
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-3">
-          <span className="text-[12px] font-medium text-[var(--text-muted)]">Saúde sintética</span>
+          <span className="text-[12px] font-medium text-[var(--text-muted)]">{tSh("dashboard.syntheticHealth", "Saúde sintética")}</span>
           {!isLoading && (
             <span className="text-[11px]">
               <span className="text-[#10b981] font-medium">{ok} OK</span>
@@ -304,7 +311,7 @@ function SyntheticHealthWidget({ tenantId }: { tenantId: string }) {
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : checks.length === 0 ? (
-        <span className="text-[12px] text-[var(--text-muted)]">Nenhum check sintético configurado.</span>
+        <span className="text-[12px] text-[var(--text-muted)]">{tSh("dashboard.noSyntheticChecks", "Nenhum check sintético configurado.")}</span>
       ) : (
         <div className="flex flex-wrap gap-2">
           {checks.map(c => (
@@ -332,6 +339,7 @@ interface Source {
 }
 
 function SourcesStatusWidget({ tenantId }: { tenantId: string }) {
+  const { t: tSs } = useTranslation();
   const { data, isLoading, refetch } = useQuery<Source[]>({
     queryKey: ["dash-sources", tenantId],
     queryFn: () => api.get(`/api/v1/monitoring/sources?tenant_id=${tenantId}`),
@@ -347,18 +355,18 @@ function SourcesStatusWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-2 h-full">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Fontes de monitoramento</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tSs("dashboard.monitoringSources", "Fontes de monitoramento")}</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : sources.length === 0 ? (
-        <span className="text-[12px] text-[var(--text-muted)]">Nenhuma fonte configurada.</span>
+        <span className="text-[12px] text-[var(--text-muted)]">{tSs("dashboard.noSources", "Nenhuma fonte configurada.")}</span>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[12px]">
             <thead>
               <tr className="text-[var(--text-muted)] border-b border-[var(--border)]">
-                <th className="text-left pb-1 font-medium">Nome</th>
-                <th className="text-left pb-1 font-medium">Estado</th>
+                <th className="text-left pb-1 font-medium">{tSs("common.name", "Nome")}</th>
+                <th className="text-left pb-1 font-medium">{tSs("dashboard.state", "Estado")}</th>
               </tr>
             </thead>
             <tbody>
@@ -386,6 +394,7 @@ function SourcesStatusWidget({ tenantId }: { tenantId: string }) {
 interface Rfc { rfc_id: string; title: string; state: string; risk?: string }
 
 function ChangesPendingWidget({ tenantId }: { tenantId: string }) {
+  const { t: tCp } = useTranslation();
   const { data, isLoading, refetch } = useQuery<Rfc[]>({
     queryKey: ["dash-changes-pending", tenantId],
     queryFn: () => api.get(`/api/v1/itsm/changes?tenant_id=${tenantId}`),
@@ -400,11 +409,11 @@ function ChangesPendingWidget({ tenantId }: { tenantId: string }) {
   return (
     <div className="flex flex-col gap-2 h-full">
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[12px] font-medium text-[var(--text-muted)]">Mudanças pendentes ({items.length})</span>
+        <span className="text-[12px] font-medium text-[var(--text-muted)]">{tCp("dashboard.changesPending", "Mudanças pendentes")} ({items.length})</span>
         <button onClick={() => refetch()} className="text-[var(--text-muted)] hover:text-[var(--text)]"><RefreshCw size={12} /></button>
       </div>
       {isLoading ? <Spinner className="w-4 h-4" /> : items.length === 0 ? (
-        <span className="text-[12px] text-[var(--text-muted)]">Nenhuma mudança pendente.</span>
+        <span className="text-[12px] text-[var(--text-muted)]">{tCp("dashboard.noChangesPending", "Nenhuma mudança pendente.")}</span>
       ) : (
         <div className="flex flex-col gap-1">
           {items.slice(0, 8).map(r => (
@@ -446,6 +455,7 @@ function WidgetGrid({ widgets, editMode, onRemove, onReorder, tenantId }: {
   onReorder: (newOrder: WidgetType[]) => void;
   tenantId: string;
 }) {
+  const { t: tWg } = useTranslation();
   const dragIdx = useRef<number | null>(null);
   const [dropIdx, setDropIdx] = useState<number | null>(null);
 
@@ -509,7 +519,7 @@ function WidgetGrid({ widgets, editMode, onRemove, onReorder, tenantId }: {
                   {editMode && (
                     <GripVertical size={14} className="text-[var(--text-muted)] flex-shrink-0" />
                   )}
-                  <span className="text-[12px] font-semibold">{meta.label}</span>
+                  <span className="text-[12px] font-semibold">{tWg(`dashboard.widget.${type}.label`, meta.label)}</span>
                 </div>
                 {editMode && (
                   <button
@@ -535,23 +545,24 @@ function CatalogPanel({ active, onAdd }: {
   active: WidgetType[];
   onAdd: (type: WidgetType) => void;
 }) {
+  const { t: tCat } = useTranslation();
   const all = Object.entries(CATALOG) as [WidgetType, WidgetMeta][];
-  const available = all.filter(([t]) => !active.includes(t));
+  const available = all.filter(([wt]) => !active.includes(wt));
   if (available.length === 0) return (
-    <div className="text-[12px] text-[var(--text-muted)] mt-2">Todos os widgets já estão ativos.</div>
+    <div className="text-[12px] text-[var(--text-muted)] mt-2">{tCat("dashboard.allWidgetsActive", "Todos os widgets já estão ativos.")}</div>
   );
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "8px", marginTop: "8px" }}>
-      {available.map(([type, meta]) => (
+      {available.map(([wType, meta]) => (
         <button
-          key={type}
-          onClick={() => onAdd(type)}
+          key={wType}
+          onClick={() => onAdd(wType)}
           className="flex items-center gap-2 border border-dashed border-[var(--border)] rounded-lg px-3 py-2 text-left hover:border-[var(--brand)] hover:bg-[var(--surface-hover)] transition-colors group"
         >
           <Plus size={14} className="text-[var(--brand)] flex-shrink-0" />
           <div>
-            <div className="text-[12px] font-medium">{meta.label}</div>
-            <div className="text-[10px] text-[var(--text-muted)]">{meta.description}</div>
+            <div className="text-[12px] font-medium">{tCat(`dashboard.widget.${wType}.label`, meta.label)}</div>
+            <div className="text-[10px] text-[var(--text-muted)]">{tCat(`dashboard.widget.${wType}.description`, meta.description)}</div>
           </div>
         </button>
       ))}
@@ -613,7 +624,7 @@ export function CustomDashboardPage({ tenantId }: Props) {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-semibold">{t("nav.custom_dashboard", "Meu Dashboard")}</h1>
-          <p className="text-[12px] text-[var(--text-muted)]">Widgets personalizáveis — arraste para reorganizar</p>
+          <p className="text-[12px] text-[var(--text-muted)]">{t("dashboard.subtitle", "Widgets personalizáveis — arraste para reorganizar")}</p>
         </div>
         <div className="flex items-center gap-2">
 
@@ -645,7 +656,7 @@ export function CustomDashboardPage({ tenantId }: Props) {
                 onClick={handleCancel}
                 className="text-[12px] text-[var(--text-muted)] hover:text-[var(--text)] px-3 py-1.5 rounded border border-[var(--border)] transition-colors"
               >
-                Cancelar
+                {t("common.cancel", "Cancelar")}
               </button>
               <button
                 onClick={handleSave}
@@ -653,7 +664,7 @@ export function CustomDashboardPage({ tenantId }: Props) {
                 className="flex items-center gap-1.5 text-[12px] bg-[var(--brand)] text-white px-3 py-1.5 rounded hover:opacity-90 transition-opacity disabled:opacity-50"
               >
                 {saving ? <Spinner className="w-4 h-4" /> : <Check size={13} />}
-                Salvar layout
+                {t("dashboard.saveLayout", "Salvar layout")}
               </button>
             </>
           ) : (
@@ -662,7 +673,7 @@ export function CustomDashboardPage({ tenantId }: Props) {
               className="flex items-center gap-1.5 text-[12px] border border-[var(--border)] px-3 py-1.5 rounded hover:bg-[var(--surface-hover)] transition-colors"
             >
               <LayoutGrid size={13} />
-              Personalizar
+              {t("dashboard.customize", "Personalizar")}
             </button>
           )}
         </div>

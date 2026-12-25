@@ -137,7 +137,7 @@
     "filter": "Filtrar",
     "export": "Exportar",
     "refresh": "Atualizar",
-    "back": "Voltar",
+    "back": "← Voltar",
     "next": "Próximo",
     "previous": "Anterior",
     "yes": "Sim",
@@ -173,7 +173,8 @@
     "collapse": "Recolher",
     "expand": "Expandir",
     "deactivate": "Desativar",
-    "reactivate": "Reativar"
+    "reactivate": "Reativar",
+    "continue": "Continuar"
   },
   "auth": {
     "title": "Argos",
@@ -339,7 +340,105 @@
     "history": "Histórico ({{count}})"
   },
   "itsm": {
-    "title": "Gestão de Mudanças"
+    "title": "Gestão de Mudanças",
+    "rfcCancelled": "RFC cancelado",
+    "states": {
+      "draft": "Rascunho",
+      "review": "Em revisão",
+      "approved": "Aprovado",
+      "scheduled": "Agendado",
+      "implementing": "Implementando",
+      "complete": "Concluído",
+      "cancelled": "Cancelado"
+    },
+    "categories": {
+      "standard": "Padrão",
+      "normal": "Normal",
+      "emergency": "Emergência"
+    },
+    "risks": {
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "critical": "Crítico"
+    },
+    "form": {
+      "newRFC": "Nova solicitação de mudança (RFC)",
+      "titleLabel": "Título *",
+      "titlePlaceholder": "Resumo breve da mudança",
+      "descLabel": "Descrição — impacto, plano de rollback, passos de teste *",
+      "descPlaceholder": "Descreva o impacto esperado, como reverter se necessário e os passos para validar...",
+      "category": "Categoria",
+      "risk": "Risco",
+      "plannedStart": "Início planejado",
+      "plannedEnd": "Fim planejado",
+      "createBtn": "Criar RFC",
+      "cancelBtn": "Cancelar",
+      "createError": "Erro ao criar RFC."
+    },
+    "detail": {
+      "backLink": "← Mudanças",
+      "riskLabel": "Risco",
+      "cancelRFC": "Cancelar RFC",
+      "createdBy": "Criado por",
+      "createdAt": "Em",
+      "until": "até",
+      "incident": "Incidente",
+      "submitReview": "Enviar para revisão →",
+      "start": "Início",
+      "end": "Fim",
+      "schedule": "Agendar →",
+      "startImpl": "Iniciar implementação →",
+      "completeRFC": "Concluir RFC"
+    },
+    "tasks": {
+      "heading": "Tarefas",
+      "tasksDone": "tarefas concluídas",
+      "empty": "Nenhuma tarefa. Adicione as etapas de execução.",
+      "newTask": "Nova tarefa…",
+      "assignee": "Responsável",
+      "states": {
+        "open": "Aberta",
+        "in_progress": "Em andamento",
+        "done": "Concluída",
+        "skipped": "Ignorada"
+      }
+    },
+    "approvals": {
+      "heading": "Aprovações",
+      "rejectedMsg": "RFC rejeitado — revise e reenvie para revisão se necessário.",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "pending": "Pendente",
+      "decide": "Registrar decisão",
+      "selectApprover": "Selecionar aprovador…",
+      "approverPlaceholder": "Nome ou ID do aprovador",
+      "notesPlaceholder": "Notas (opcional)",
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "cancel": {
+      "title": "Cancelar RFC",
+      "message": "Tem certeza que deseja cancelar esta RFC? Esta ação não pode ser desfeita.",
+      "confirm": "Cancelar RFC",
+      "back": "Voltar"
+    },
+    "list": {
+      "subtitle": "RFCs, aprovações e tarefas de mudança.",
+      "newRFC": "Nova RFC",
+      "tabActive": "Em andamento",
+      "tabDone": "Concluídos",
+      "tabAll": "Todos",
+      "colState": "Estado",
+      "colTitle": "Título",
+      "colCategory": "Categoria",
+      "colRisk": "Risco",
+      "colScheduled": "Agendado",
+      "colCreated": "Criado",
+      "emptyActive": "Nenhuma RFC em andamento. Crie uma para começar.",
+      "emptyCategory": "Nenhuma RFC nesta categoria.",
+      "loadError": "Falha ao carregar mudanças."
+    }
   },
   "incidents": {
     "title": "Incidentes",
@@ -1999,5 +2098,248 @@
     "devices_plural": "{{count}} dispositivos",
     "deleteTitle": "Excluir sessão",
     "deleteMessage": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "team": {
+    "subtitle": "Escopo do tenant · requer tenant:admin",
+    "credCard": {
+      "title": "Usuário criado com sucesso",
+      "close": "✕ Fechar",
+      "notice1": "Anote as credenciais abaixo — a senha temporária",
+      "notice2": "não será exibida novamente",
+      "notice3": "O usuário deve trocá-la no primeiro acesso.",
+      "email": "Email",
+      "tempPwd": "Senha temporária",
+      "role": "Função",
+      "url": "URL",
+      "copied": "Copiado!",
+      "copyBtn": "Copiar credenciais"
+    },
+    "createUser": {
+      "title": "Criar novo usuário",
+      "firstName": "Nome",
+      "lastName": "Sobrenome",
+      "email": "E-mail (será o login)",
+      "role": "Função",
+      "roleViewer": "viewer — somente leitura (TV, monitor, stakeholder)",
+      "roleOperator": "operator — operações (ack, assign, notas)",
+      "roleAdmin": "admin — administrador do tenant",
+      "roleAuditor": "auditor — leitura + trilha de auditoria",
+      "createBtn": "Criar usuário",
+      "cancelBtn": "Cancelar"
+    },
+    "members": {
+      "heading": "Membros",
+      "activeCount": "{{n}} ativo{{s}}",
+      "searchPlaceholder": "Buscar membro…",
+      "loadError": "Não foi possível carregar membros.",
+      "empty": "Nenhum membro ativo.",
+      "colUser": "Usuário",
+      "colRole": "Função",
+      "colSince": "Desde",
+      "changeRole": "Alterar",
+      "revoke": "Revogar",
+      "revokedToast": "Acesso revogado",
+      "revokeError": "Erro ao revogar acesso",
+      "roleUpdated": "Função atualizada",
+      "roleUpdateError": "Erro ao atualizar função",
+      "revokedCount": "{{n}} revogado{{s}}"
+    },
+    "roles": {
+      "heading": "Funções personalizadas",
+      "activeCount": "{{n}} ativa{{s}}",
+      "createBtn": "Criar função",
+      "nameLabel": "Nome da função (slug)",
+      "permsLabel": "Permissões",
+      "createRoleBtn": "Criar",
+      "builtinLabel": "Funções padrão",
+      "customLabel": "Personalizadas",
+      "empty": "Nenhuma função personalizada definida.",
+      "retire": "Aposentar",
+      "retiredCount": "{{n}} aposentada{{s}}"
+    }
+  },
+  "statuspage": {
+    "badge": {
+      "active": "Ativa",
+      "inactive": "Desativada"
+    },
+    "viewPublic": "Ver página pública",
+    "loadError": "Falha ao carregar configuração.",
+    "notConfigured": "Nenhuma página de status configurada ainda. Preencha os campos abaixo para criar.",
+    "generalConfig": "Configuração Geral",
+    "slugLabel": "Slug público",
+    "publicNameLabel": "Nome público",
+    "enabledLabel": "Página pública ativa",
+    "componentsHeading": "Componentes",
+    "noComponents": "Nenhum componente. Adicione serviços para exibir o status na página pública.",
+    "linkPreview": "Pré-visualização do Link",
+    "saveBtn": "Salvar alterações",
+    "createBtn": "Criar página de status",
+    "savedToast": "Página de status salva",
+    "saveError": "Erro ao salvar",
+    "componentRow": {
+      "namePlaceholder": "Nome do componente",
+      "descPlaceholder": "Descrição (opcional)"
+    },
+    "status": {
+      "operational": "Operacional",
+      "degraded": "Degradado",
+      "outage": "Interrupção",
+      "maintenance": "Manutenção"
+    }
+  },
+  "onboarding": {
+    "creating": "Criando workspace…",
+    "binding": "Configurando sessão…",
+    "done": {
+      "title": "Workspace pronto!",
+      "loading": "Carregando…"
+    },
+    "features": {
+      "monitoring": {
+        "title": "Monitoramento unificado",
+        "desc": "Zabbix integrado nativamente — alertas, inventário e métricas em tempo real."
+      },
+      "alerts": {
+        "title": "Alertas inteligentes",
+        "desc": "Políticas de alerta com supressão, escalonamento e resposta automática."
+      },
+      "automation": {
+        "title": "Automação e ITSM",
+        "desc": "Tickets, SLA, mudanças e automações integrados ao fluxo de operação."
+      }
+    },
+    "welcome": {
+      "subtitle": "Plataforma de operações para MSPs e equipes de TI",
+      "createBtn": "Criar meu workspace",
+      "logout": "Sair"
+    },
+    "profile": {
+      "title": "Como você usa o Argos?",
+      "subtitle": "Escolha o perfil que melhor descreve sua organização.",
+      "selfManaged": {
+        "title": "Empresa com TI própria",
+        "desc": "Minha equipe gerencia o próprio ambiente, sem MSP externo."
+      },
+      "msp": {
+        "title": "MSP / Provedor de serviços",
+        "desc": "Monitoro e opero ambientes de múltiplos clientes."
+      }
+    },
+    "selfManaged": {
+      "orgTitle": "Sua organização",
+      "orgSubtitle": "Dados da empresa. Pode ser alterado depois nas configurações.",
+      "orgName": "Nome da empresa *",
+      "orgSlug": "Identificador único (slug) *",
+      "slugInvalid": "Mínimo 3 caracteres: letras minúsculas, dígitos e hífens.",
+      "slugHint": "Usado como identificador interno. Letras minúsculas, dígitos e hífens.",
+      "workspaceName": "Nome do workspace",
+      "workspaceNameDefault": "padrão: nome da empresa"
+    },
+    "generic": {
+      "title": "Nomeie seu workspace",
+      "subtitle": "Use o nome da sua empresa ou equipe. Pode ser alterado depois.",
+      "workspaceLabel": "Nome do workspace"
+    },
+    "createWorkspaceBtn": "Criar workspace"
+  },
+  "datatransfer": {
+    "status": {
+      "pending": "Aguardando",
+      "running": "Exportando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "validating": "Validando",
+      "importing": "Importando",
+      "cancelled": "Cancelado"
+    },
+    "entity": "Entidade",
+    "format": "Formato",
+    "fileSize": "Tamanho",
+    "rows": "linhas",
+    "row": "Linha",
+    "errors": "erro(s)",
+    "export": {
+      "title": "Nova Exportação",
+      "templateLabel": "Template (opcional)",
+      "noTemplate": "— sem template —",
+      "start": "Iniciar exportação"
+    },
+    "import": {
+      "title": "Nova Importação",
+      "fileName": "Nome do arquivo",
+      "create": "Criar importação",
+      "doImport": "Importar"
+    },
+    "template": {
+      "new": "Novo template",
+      "edit": "Editar template",
+      "name": "Nome",
+      "defaultFormat": "Formato padrão"
+    }
+  },
+  "dashboard": {
+    "subtitle": "Widgets personalizáveis — arraste para reorganizar",
+    "saveLayout": "Salvar layout",
+    "customize": "Personalizar",
+    "layoutSaved": "Layout salvo.",
+    "layoutError": "Erro ao salvar layout.",
+    "alertsOpen": "Alertas abertos",
+    "total": "Total",
+    "critical": "Críticos",
+    "degraded": "Degradados",
+    "info": "Info",
+    "incidentsOpen": "Incidentes abertos",
+    "slaBreaches": "Brechas de SLA",
+    "activeBreaches": "Brechas ativas",
+    "oncallNow": "Plantão agora",
+    "nobodyOncall": "Ninguém em plantão",
+    "recentAlerts": "Alertas recentes",
+    "noAlertsOpen": "Nenhum alerta aberto.",
+    "resource": "Recurso",
+    "severity": "Severidade",
+    "openedAt": "Aberto em",
+    "syntheticHealth": "Saúde sintética",
+    "noSyntheticChecks": "Nenhum check sintético configurado.",
+    "monitoringSources": "Fontes de monitoramento",
+    "noSources": "Nenhuma fonte configurada.",
+    "state": "Estado",
+    "changesPending": "Mudanças pendentes",
+    "noChangesPending": "Nenhuma mudança pendente.",
+    "allWidgetsActive": "Todos os widgets já estão ativos.",
+    "widget": {
+      "alerts_summary": {
+        "label": "Alertas por Severidade",
+        "description": "Contagem de alertas abertos por nível"
+      },
+      "incidents_open": {
+        "label": "Incidentes Abertos",
+        "description": "Total de incidentes em andamento"
+      },
+      "sla_breaches": {
+        "label": "Brechas de SLA",
+        "description": "Violações de SLA nas últimas 24h"
+      },
+      "oncall_now": {
+        "label": "Plantão Agora",
+        "description": "Quem está de plantão neste momento"
+      },
+      "alerts_feed": {
+        "label": "Feed de Alertas",
+        "description": "Alertas mais recentes"
+      },
+      "synthetic_health": {
+        "label": "Saúde Sintética",
+        "description": "Status dos checks HTTP periódicos"
+      },
+      "sources_status": {
+        "label": "Status das Fontes",
+        "description": "Estado das fontes de monitoramento"
+      },
+      "changes_pending": {
+        "label": "Mudanças Pendentes",
+        "description": "RFCs aguardando aprovação ou em rascunho"
+      }
+    }
   }
 }

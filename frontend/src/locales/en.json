@@ -137,7 +137,7 @@
     "filter": "Filter",
     "export": "Export",
     "refresh": "Refresh",
-    "back": "Back",
+    "back": "← Back",
     "next": "Next",
     "previous": "Previous",
     "yes": "Yes",
@@ -173,7 +173,8 @@
     "collapse": "Collapse",
     "expand": "Expand",
     "deactivate": "Deactivate",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "continue": "Continue"
   },
   "auth": {
     "title": "Argos",
@@ -339,7 +340,105 @@
     "history": "History ({{count}})"
   },
   "itsm": {
-    "title": "Change Management"
+    "title": "Change Management",
+    "rfcCancelled": "RFC cancelled",
+    "states": {
+      "draft": "Draft",
+      "review": "In review",
+      "approved": "Approved",
+      "scheduled": "Scheduled",
+      "implementing": "Implementing",
+      "complete": "Complete",
+      "cancelled": "Cancelled"
+    },
+    "categories": {
+      "standard": "Standard",
+      "normal": "Normal",
+      "emergency": "Emergency"
+    },
+    "risks": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "form": {
+      "newRFC": "New change request (RFC)",
+      "titleLabel": "Title *",
+      "titlePlaceholder": "Brief change summary",
+      "descLabel": "Description — impact, rollback plan, test steps *",
+      "descPlaceholder": "Describe the expected impact, how to revert if needed, and validation steps...",
+      "category": "Category",
+      "risk": "Risk",
+      "plannedStart": "Planned start",
+      "plannedEnd": "Planned end",
+      "createBtn": "Create RFC",
+      "cancelBtn": "Cancel",
+      "createError": "Error creating RFC."
+    },
+    "detail": {
+      "backLink": "← Changes",
+      "riskLabel": "Risk",
+      "cancelRFC": "Cancel RFC",
+      "createdBy": "Created by",
+      "createdAt": "On",
+      "until": "until",
+      "incident": "Incident",
+      "submitReview": "Submit for review →",
+      "start": "Start",
+      "end": "End",
+      "schedule": "Schedule →",
+      "startImpl": "Start implementation →",
+      "completeRFC": "Complete RFC"
+    },
+    "tasks": {
+      "heading": "Tasks",
+      "tasksDone": "tasks completed",
+      "empty": "No tasks. Add execution steps.",
+      "newTask": "New task…",
+      "assignee": "Assignee",
+      "states": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done",
+        "skipped": "Skipped"
+      }
+    },
+    "approvals": {
+      "heading": "Approvals",
+      "rejectedMsg": "RFC rejected — review and resubmit if needed.",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "pending": "Pending",
+      "decide": "Record decision",
+      "selectApprover": "Select approver…",
+      "approverPlaceholder": "Approver name or ID",
+      "notesPlaceholder": "Notes (optional)",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "cancel": {
+      "title": "Cancel RFC",
+      "message": "Are you sure you want to cancel this RFC? This action cannot be undone.",
+      "confirm": "Cancel RFC",
+      "back": "Back"
+    },
+    "list": {
+      "subtitle": "RFCs, approvals and change tasks.",
+      "newRFC": "New RFC",
+      "tabActive": "In progress",
+      "tabDone": "Done",
+      "tabAll": "All",
+      "colState": "State",
+      "colTitle": "Title",
+      "colCategory": "Category",
+      "colRisk": "Risk",
+      "colScheduled": "Scheduled",
+      "colCreated": "Created",
+      "emptyActive": "No RFC in progress. Create one to get started.",
+      "emptyCategory": "No RFC in this category.",
+      "loadError": "Failed to load changes."
+    }
   },
   "incidents": {
     "title": "Incidents",
@@ -1997,5 +2096,248 @@
     "devices_plural": "{{count}} devices",
     "deleteTitle": "Delete session",
     "deleteMessage": "Are you sure? This action cannot be undone."
+  },
+  "team": {
+    "subtitle": "Tenant scope · requires tenant:admin",
+    "credCard": {
+      "title": "User created successfully",
+      "close": "✕ Close",
+      "notice1": "Note the credentials below — the temporary password",
+      "notice2": "will not be shown again",
+      "notice3": "The user must change it on first login.",
+      "email": "Email",
+      "tempPwd": "Temporary password",
+      "role": "Role",
+      "url": "URL",
+      "copied": "Copied!",
+      "copyBtn": "Copy credentials"
+    },
+    "createUser": {
+      "title": "Create new user",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email (will be the login)",
+      "role": "Role",
+      "roleViewer": "viewer — read-only (TV, monitor, stakeholder)",
+      "roleOperator": "operator — operations (ack, assign, notes)",
+      "roleAdmin": "admin — tenant administrator",
+      "roleAuditor": "auditor — read + audit trail",
+      "createBtn": "Create user",
+      "cancelBtn": "Cancel"
+    },
+    "members": {
+      "heading": "Members",
+      "activeCount": "{{n}} active{{s}}",
+      "searchPlaceholder": "Search member…",
+      "loadError": "Could not load members.",
+      "empty": "No active members.",
+      "colUser": "User",
+      "colRole": "Role",
+      "colSince": "Since",
+      "changeRole": "Change",
+      "revoke": "Revoke",
+      "revokedToast": "Access revoked",
+      "revokeError": "Error revoking access",
+      "roleUpdated": "Role updated",
+      "roleUpdateError": "Error updating role",
+      "revokedCount": "{{n}} revoked"
+    },
+    "roles": {
+      "heading": "Custom roles",
+      "activeCount": "{{n}} active{{s}}",
+      "createBtn": "Create role",
+      "nameLabel": "Role name (slug)",
+      "permsLabel": "Permissions",
+      "createRoleBtn": "Create",
+      "builtinLabel": "Built-in roles",
+      "customLabel": "Custom",
+      "empty": "No custom roles defined.",
+      "retire": "Retire",
+      "retiredCount": "{{n}} retired{{s}}"
+    }
+  },
+  "statuspage": {
+    "badge": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "viewPublic": "View public page",
+    "loadError": "Failed to load configuration.",
+    "notConfigured": "No status page configured yet. Fill in the fields below to create one.",
+    "generalConfig": "General Configuration",
+    "slugLabel": "Public slug",
+    "publicNameLabel": "Public name",
+    "enabledLabel": "Public page active",
+    "componentsHeading": "Components",
+    "noComponents": "No components. Add services to show their status on the public page.",
+    "linkPreview": "Link Preview",
+    "saveBtn": "Save changes",
+    "createBtn": "Create status page",
+    "savedToast": "Status page saved",
+    "saveError": "Error saving",
+    "componentRow": {
+      "namePlaceholder": "Component name",
+      "descPlaceholder": "Description (optional)"
+    },
+    "status": {
+      "operational": "Operational",
+      "degraded": "Degraded",
+      "outage": "Outage",
+      "maintenance": "Maintenance"
+    }
+  },
+  "onboarding": {
+    "creating": "Creating workspace…",
+    "binding": "Configuring session…",
+    "done": {
+      "title": "Workspace ready!",
+      "loading": "Loading…"
+    },
+    "features": {
+      "monitoring": {
+        "title": "Unified monitoring",
+        "desc": "Natively integrated Zabbix — alerts, inventory and real-time metrics."
+      },
+      "alerts": {
+        "title": "Smart alerts",
+        "desc": "Alert policies with suppression, escalation and automatic response."
+      },
+      "automation": {
+        "title": "Automation and ITSM",
+        "desc": "Tickets, SLA, changes and automations integrated into the operations flow."
+      }
+    },
+    "welcome": {
+      "subtitle": "Operations platform for MSPs and IT teams",
+      "createBtn": "Create my workspace",
+      "logout": "Sign out"
+    },
+    "profile": {
+      "title": "How do you use Argos?",
+      "subtitle": "Choose the profile that best describes your organization.",
+      "selfManaged": {
+        "title": "Company with in-house IT",
+        "desc": "My team manages its own environment, without an external MSP."
+      },
+      "msp": {
+        "title": "MSP / Service provider",
+        "desc": "I monitor and operate environments for multiple clients."
+      }
+    },
+    "selfManaged": {
+      "orgTitle": "Your organization",
+      "orgSubtitle": "Company data. Can be changed later in settings.",
+      "orgName": "Company name *",
+      "orgSlug": "Unique identifier (slug) *",
+      "slugInvalid": "Minimum 3 characters: lowercase letters, digits and hyphens.",
+      "slugHint": "Used as internal identifier. Lowercase letters, digits and hyphens.",
+      "workspaceName": "Workspace name",
+      "workspaceNameDefault": "default: company name"
+    },
+    "generic": {
+      "title": "Name your workspace",
+      "subtitle": "Use your company or team name. Can be changed later.",
+      "workspaceLabel": "Workspace name"
+    },
+    "createWorkspaceBtn": "Create workspace"
+  },
+  "datatransfer": {
+    "status": {
+      "pending": "Pending",
+      "running": "Exporting",
+      "completed": "Completed",
+      "failed": "Failed",
+      "validating": "Validating",
+      "importing": "Importing",
+      "cancelled": "Cancelled"
+    },
+    "entity": "Entity",
+    "format": "Format",
+    "fileSize": "Size",
+    "rows": "rows",
+    "row": "Row",
+    "errors": "error(s)",
+    "export": {
+      "title": "New Export",
+      "templateLabel": "Template (optional)",
+      "noTemplate": "— no template —",
+      "start": "Start export"
+    },
+    "import": {
+      "title": "New Import",
+      "fileName": "File name",
+      "create": "Create import",
+      "doImport": "Import"
+    },
+    "template": {
+      "new": "New template",
+      "edit": "Edit template",
+      "name": "Name",
+      "defaultFormat": "Default format"
+    }
+  },
+  "dashboard": {
+    "subtitle": "Customizable widgets — drag to rearrange",
+    "saveLayout": "Save layout",
+    "customize": "Customize",
+    "layoutSaved": "Layout saved.",
+    "layoutError": "Error saving layout.",
+    "alertsOpen": "Open alerts",
+    "total": "Total",
+    "critical": "Critical",
+    "degraded": "Degraded",
+    "info": "Info",
+    "incidentsOpen": "Open incidents",
+    "slaBreaches": "SLA Breaches",
+    "activeBreaches": "Active breaches",
+    "oncallNow": "On-call now",
+    "nobodyOncall": "Nobody on call",
+    "recentAlerts": "Recent alerts",
+    "noAlertsOpen": "No open alerts.",
+    "resource": "Resource",
+    "severity": "Severity",
+    "openedAt": "Opened at",
+    "syntheticHealth": "Synthetic health",
+    "noSyntheticChecks": "No synthetic checks configured.",
+    "monitoringSources": "Monitoring sources",
+    "noSources": "No sources configured.",
+    "state": "State",
+    "changesPending": "Pending changes",
+    "noChangesPending": "No pending changes.",
+    "allWidgetsActive": "All widgets are already active.",
+    "widget": {
+      "alerts_summary": {
+        "label": "Alerts by Severity",
+        "description": "Count of open alerts by level"
+      },
+      "incidents_open": {
+        "label": "Open Incidents",
+        "description": "Total incidents in progress"
+      },
+      "sla_breaches": {
+        "label": "SLA Breaches",
+        "description": "SLA violations in the last 24h"
+      },
+      "oncall_now": {
+        "label": "On-call Now",
+        "description": "Who is on call right now"
+      },
+      "alerts_feed": {
+        "label": "Alerts Feed",
+        "description": "Most recent alerts"
+      },
+      "synthetic_health": {
+        "label": "Synthetic Health",
+        "description": "Status of periodic HTTP checks"
+      },
+      "sources_status": {
+        "label": "Sources Status",
+        "description": "State of monitoring sources"
+      },
+      "changes_pending": {
+        "label": "Pending Changes",
+        "description": "RFCs awaiting approval or in draft"
+      }
+    }
   }
 }

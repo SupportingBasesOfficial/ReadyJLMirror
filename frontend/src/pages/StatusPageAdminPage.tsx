@@ -56,6 +56,7 @@ function ComponentRow({
   onChange: (idx: number, next: StatusComponent) => void;
   onRemove: (idx: number) => void;
 }) {
+  const { t: tCR } = useTranslation();
   const Icon = STATUS_ICON[comp.status];
   return (
     <div className="flex items-start gap-2 bg-[var(--surface-2)] rounded-lg px-3 py-2">
@@ -66,13 +67,13 @@ function ComponentRow({
         <input
           value={comp.name}
           onChange={e => onChange(idx, { ...comp, name: e.target.value })}
-          placeholder="Nome do componente"
+          placeholder={tCR("statuspage.componentRow.namePlaceholder", "Nome do componente")}
           className="text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] placeholder:text-[var(--text-muted)] px-2 py-1.5 focus:outline-none focus:border-[var(--brand)] transition-colors"
         />
         <input
           value={comp.description ?? ""}
           onChange={e => onChange(idx, { ...comp, description: e.target.value })}
-          placeholder="Descrição (opcional)"
+          placeholder={tCR("statuspage.componentRow.descPlaceholder", "Descrição (opcional)")}
           className="text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] placeholder:text-[var(--text-muted)] px-2 py-1.5 focus:outline-none focus:border-[var(--brand)] transition-colors"
         />
         <select
@@ -81,7 +82,7 @@ function ComponentRow({
           className="text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] px-2 py-1.5 focus:outline-none focus:border-[var(--brand)] transition-colors"
         >
           {STATUS_OPTIONS.map(o => (
-            <option key={o.value} value={o.value}>{o.label}</option>
+            <option key={o.value} value={o.value}>{tCR(`statuspage.status.${o.value}`, o.label)}</option>
           ))}
         </select>
       </div>
@@ -130,11 +131,11 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
         components: components.filter(c => c.name.trim()),
       }),
     onSuccess: () => {
-      toast("Página de status salva", "success");
+      toast(t("statuspage.savedToast", "Página de status salva"), "success");
       setDirty(false);
       qc.invalidateQueries({ queryKey: ["status-page-config", tenantId] });
     },
-    onError: (e: Error) => toast(e.message || "Erro ao salvar", "error"),
+    onError: (e: Error) => toast(e.message || t("statuspage.saveError", "Erro ao salvar"), "error"),
   });
 
   const mark = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setDirty(true); };
@@ -169,7 +170,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
         </div>
         {q.data?.configured && (
           <Badge variant={q.data.enabled ? "success" : "muted"}>
-            {q.data.enabled ? "Ativa" : "Desativada"}
+            {q.data.enabled ? t("statuspage.badge.active", "Ativa") : t("statuspage.badge.inactive", "Desativada")}
           </Badge>
         )}
         {publicUrl && q.data?.enabled && (
@@ -180,29 +181,29 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
             className="ml-auto flex items-center gap-1 text-xs text-[var(--brand)] hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
-            Ver página pública
+            {t("statuspage.viewPublic", "Ver página pública")}
           </a>
         )}
       </div>
 
       {q.isLoading && <div className="flex justify-center py-12"><Spinner /></div>}
-      {q.isError && <p className="text-xs text-[var(--red)]">Falha ao carregar configuração.</p>}
+      {q.isError && <p className="text-xs text-[var(--red)]">{t("statuspage.loadError", "Falha ao carregar configuração.")}</p>}
 
       {!q.isLoading && !q.isError && (
         <>
           {!q.data?.configured && (
             <div className="bg-[var(--surface-2)] border border-[var(--border)] rounded-lg px-4 py-3 text-xs text-[var(--text-muted)]">
-              Nenhuma página de status configurada ainda. Preencha os campos abaixo para criar.
+              {t("statuspage.notConfigured", "Nenhuma página de status configurada ainda. Preencha os campos abaixo para criar.")}
             </div>
           )}
 
           <Card>
-            <CardHeader><span className="text-sm font-medium">Configuração Geral</span></CardHeader>
+            <CardHeader><span className="text-sm font-medium">{t("statuspage.generalConfig", "Configuração Geral")}</span></CardHeader>
             <div className="px-4 pb-4 space-y-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] text-[var(--text-muted)] mb-1 uppercase tracking-wide">
-                    Slug público
+                    {t("statuspage.slugLabel", "Slug público")}
                   </label>
                   <div className="flex items-center rounded border border-[var(--border)] bg-[var(--surface-2)] overflow-hidden focus-within:border-[var(--brand)] transition-colors">
                     <span className="text-xs text-[var(--text-muted)] px-2 py-1.5 border-r border-[var(--border)] select-none">
@@ -218,7 +219,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
                 </div>
                 <div>
                   <label className="block text-[10px] text-[var(--text-muted)] mb-1 uppercase tracking-wide">
-                    Nome público
+                    {t("statuspage.publicNameLabel", "Nome público")}
                   </label>
                   <input
                     value={publicName}
@@ -235,7 +236,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
                   onChange={e => mark<boolean>(setEnabled)(e.target.checked)}
                   className="accent-[var(--brand)] w-3.5 h-3.5"
                 />
-                <span className="text-xs text-[var(--text)]">Página pública ativa</span>
+                <span className="text-xs text-[var(--text)]">{t("statuspage.enabledLabel", "Página pública ativa")}</span>
               </label>
             </div>
           </Card>
@@ -243,17 +244,17 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Componentes</span>
+                <span className="text-sm font-medium">{t("statuspage.componentsHeading", "Componentes")}</span>
                 <Button size="sm" variant="ghost" onClick={addComponent}>
                   <Plus className="w-3.5 h-3.5 mr-1" />
-                  Adicionar
+                  {t("common.add", "Adicionar")}
                 </Button>
               </div>
             </CardHeader>
             <div className="px-4 pb-4 space-y-2">
               {components.length === 0 ? (
                 <p className="text-xs text-[var(--text-muted)]">
-                  Nenhum componente. Adicione serviços para exibir o status na página pública.
+                  {t("statuspage.noComponents", "Nenhum componente. Adicione serviços para exibir o status na página pública.")}
                 </p>
               ) : (
                 components.map((comp, idx) => (
@@ -271,7 +272,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
 
           {publicUrl && (
             <Card>
-              <CardHeader><span className="text-sm font-medium">Pré-visualização do Link</span></CardHeader>
+              <CardHeader><span className="text-sm font-medium">{t("statuspage.linkPreview", "Pré-visualização do Link")}</span></CardHeader>
               <div className="px-4 pb-4">
                 <div className="flex items-center gap-2 bg-[var(--surface-2)] rounded-lg px-3 py-2">
                   <Globe className="w-3.5 h-3.5 text-[var(--brand)] flex-shrink-0" />
@@ -291,7 +292,7 @@ export function StatusPageAdminPage({ tenantId }: { tenantId: string }) {
               onClick={() => saveMut.mutate()}
             >
               {saveMut.isPending && <Spinner className="w-3 h-3 mr-1" />}
-              {q.data?.configured ? "Salvar alterações" : "Criar página de status"}
+              {q.data?.configured ? t("statuspage.saveBtn", "Salvar alterações") : t("statuspage.createBtn", "Criar página de status")}
             </Button>
           </div>
         </>
