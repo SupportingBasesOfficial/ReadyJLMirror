@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Literal, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from shared import access
@@ -52,7 +52,9 @@ class OrganizationCreate(BaseModel):
 
 
 @router.get("/organizations")
-async def list_organizations(request: Request) -> list[dict]:
+async def list_organizations(request: Request,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -68,7 +70,8 @@ async def list_organizations(request: Request) -> list[dict]:
             LEFT JOIN g1.tenants t ON t.organization_id = o.organization_id
             GROUP BY o.organization_id, o.display_name, o.state, o.created_at, o.org_kind
             ORDER BY o.organization_id
-            """)
+             LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"organization_id": r[0], "display_name": r[1],
                  "state": r[2],
                  "created_at": r[3].isoformat(),
@@ -120,14 +123,17 @@ class RelationshipCreate(BaseModel):
 
 
 @router.get("/relationships")
-async def list_relationships(request: Request) -> list[dict]:
+async def list_relationships(request: Request,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT relationship_id, family, source_organization_id, "
             "target_organization_id, state, effective_from, "
             "effective_until FROM g1.organization_relationships "
-            "ORDER BY family, source_organization_id")
+            "ORDER BY family, source_organization_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"relationship_id": r[0], "family": r[1],
                  "source_organization_id": r[2],
                  "target_organization_id": r[3], "state": r[4],
@@ -178,7 +184,9 @@ class GrantCreate(BaseModel):
 
 
 @router.get("/delegated-grants")
-async def list_grants(request: Request) -> list[dict]:
+async def list_grants(request: Request,
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -188,7 +196,8 @@ async def list_grants(request: Request) -> list[dict]:
                    effective_until
               FROM g1.delegated_grants
              ORDER BY created_at DESC
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"grant_id": r[0], "source_organization_id": r[1],
                  "target_tenant_id": r[2], "principal_id": r[3],
                  "permissions": r[4], "state": r[5],
@@ -510,7 +519,9 @@ class DisplayTokenCreate(BaseModel):
 
 
 @router.get("/display-principals")
-async def list_display_principals(request: Request) -> list[dict]:
+async def list_display_principals(request: Request,
+                                  limit: int = Query(default=200, ge=1, le=1000),
+                                  offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -520,7 +531,8 @@ async def list_display_principals(request: Request) -> list[dict]:
               FROM g1.display_tokens t
               JOIN g1.principals p USING (principal_id)
              ORDER BY t.created_at DESC
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"principal_id": r[0], "tenant_id": r[1],
                  "label": r[2], "created_at": r[3].isoformat(),
                  "expires_at": r[4].isoformat() if r[4] else None,
@@ -606,7 +618,9 @@ class CommercialAccountCreate(BaseModel):
 
 
 @router.get("/commercial-accounts")
-async def list_commercial_accounts(request: Request) -> list[dict]:
+async def list_commercial_accounts(request: Request,
+                                   limit: int = Query(default=200, ge=1, le=1000),
+                                   offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Return commercial accounts with nested contracts and entitlements.
 
     Field names are aligned with the frontend CommercialAccount interface:
@@ -623,7 +637,8 @@ async def list_commercial_accounts(request: Request) -> list[dict]:
               FROM g1.commercial_accounts ca
               LEFT JOIN g1.organizations o USING (organization_id)
              ORDER BY ca.account_id
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         accounts = [{"commercial_account_id": r[0], "name": r[1],
                      "org_id": r[2], "state": r[3],
                      "created_at": r[4].isoformat()}
@@ -712,13 +727,16 @@ class ContractCreate(BaseModel):
 
 
 @router.get("/contracts")
-async def list_contracts(request: Request) -> list[dict]:
+async def list_contracts(request: Request,
+                        limit: int = Query(default=200, ge=1, le=1000),
+                        offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT contract_id, account_id, plan_ref, state, "
             "effective_from, effective_until "
-            "FROM g1.contracts ORDER BY contract_id")
+            "FROM g1.contracts ORDER BY contract_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"contract_id": r[0], "account_id": r[1],
                  "plan_ref": r[2], "state": r[3],
                  "effective_from": r[4].isoformat(),
@@ -753,13 +771,16 @@ class EntitlementCreate(BaseModel):
 
 
 @router.get("/entitlements")
-async def list_entitlements(request: Request) -> list[dict]:
+async def list_entitlements(request: Request,
+                           limit: int = Query(default=200, ge=1, le=1000),
+                           offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT entitlement_id, contract_id, capability, "
             "assigned_organization_id, state "
-            "FROM g1.entitlements ORDER BY contract_id")
+            "FROM g1.entitlements ORDER BY contract_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"entitlement_id": r[0], "contract_id": r[1],
                  "capability": r[2],
                  "assigned_organization_id": r[3], "state": r[4]}
@@ -1075,7 +1096,9 @@ async def platform_teia(request: Request) -> list[dict]:
 
 
 @router.get("/tenants")
-async def list_tenants(request: Request) -> list[dict]:
+async def list_tenants(request: Request,
+                      limit: int = Query(default=200, ge=1, le=1000),
+                      offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Platform sovereign view of tenants (§14) — read-only."""
     await _require_platform_admin(request)
     async with db_connection() as conn:
@@ -1085,7 +1108,8 @@ async def list_tenants(request: Request) -> list[dict]:
                    t.organization_id,
                    t.stripe_customer_id, t.stripe_subscription_id
               FROM g1.tenants t ORDER BY t.tenant_id
-            """)
+             LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"tenant_id": r[0], "display_name": r[1],
                  "state": r[2], "organization_id": r[3],
                  "stripe_customer_id": r[4],

@@ -349,7 +349,9 @@ async def delete_hour_entry(request: Request, contract_id: str, entry_id: str) -
 # Endpoints — Closures
 
 @router.get("/{contract_id}/closures")
-async def list_closures(request: Request, contract_id: str) -> list[dict]:
+async def list_closures(request: Request, contract_id: str,
+                       limit: int = Query(default=200, ge=1, le=1000),
+                       offset: int = Query(default=0, ge=0)) -> list[dict]:
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -365,8 +367,9 @@ async def list_closures(request: Request, contract_id: str) -> list[dict]:
             FROM g1.contract_closure
             WHERE contract_id = %s
             ORDER BY period_start DESC
+             LIMIT %s OFFSET %s
             """,
-            (contract_id,),
+            (contract_id, limit, offset),
         )
         rows = await cur2.fetchall()
     keys = ["closure_id", "period_start", "period_end", "contracted_hours",
