@@ -40,14 +40,17 @@ def new_correlation_id() -> str:
 
 
 def extract_correlation_id(headers) -> str:
-    """traceparent trace-id > X-Correlation-Id > generate."""
+    """traceparent trace-id > X-Correlation-Id > X-Request-ID > generate."""
     tp = headers.get("traceparent") if headers else None
     if tp:
         m = _TRACEPARENT_RE.match(tp.strip().lower())
         if m:
             return m.group(1)
-    cid = headers.get("x-correlation-id") if headers else None
-    return cid.strip() if cid and cid.strip() else new_correlation_id()
+    for header in ("x-correlation-id", "x-request-id"):
+        cid = headers.get(header) if headers else None
+        if cid and cid.strip():
+            return cid.strip()
+    return new_correlation_id()
 
 
 def to_traceparent(corr_id: str) -> str:

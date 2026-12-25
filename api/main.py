@@ -256,6 +256,11 @@ try:
 except ImportError:
     _PoolTimeout = None  # type: ignore[assignment,misc]
 
+try:
+    from psycopg.errors import QueryCanceled as _QueryCanceled
+except ImportError:
+    _QueryCanceled = None  # type: ignore[assignment,misc]
+
 
 @app.exception_handler(Exception)
 async def _global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
@@ -266,6 +271,14 @@ async def _global_exception_handler(request: Request, exc: Exception) -> JSONRes
         return JSONResponse(
             status_code=503,
             content={"error": "service_unavailable", "detail": "Database pool exhausted"},
+        )
+    if _QueryCanceled is not None and isinstance(exc, _QueryCanceled):
+        logger.warning(
+            "Statement timeout: %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"error": "service_unavailable", "detail": "Query exceeded statement timeout"},
         )
     logger.error(
         "Unhandled exception: %s %s", request.method, request.url.path,
