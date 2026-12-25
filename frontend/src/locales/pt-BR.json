@@ -2753,6 +2753,14 @@
     "stat_warnings": "Avisos",
     "stat_sources": "Fontes",
     "panel_alerts": "Alertas Ativos",
-    "panel_sources": "Fontes"
+    "panel_sources": "Fontes",
+    "rfc_state": {
+      "draft": "Rascunho",
+      "review": "Em revisão",
+      "approved": "Aprovado",
+      "scheduled": "Agendado",
+      "implementing": "Implementando",
+      "complete": "Concluído"
+    }
   }
 }

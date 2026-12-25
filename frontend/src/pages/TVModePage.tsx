@@ -312,7 +312,7 @@ export function TVModePage() {
                 {r.title}
               </span>
               <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-                {rfcStateLabel(r.state)}
+                {t(`tv.rfc_state.${r.state}`, rfcStateLabel(r.state))}
               </span>
             </div>
           ))}
