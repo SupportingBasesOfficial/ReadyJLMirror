@@ -62,6 +62,7 @@ class Settings:
 
     environment: str = field(default_factory=lambda: _env("APP_ENVIRONMENT", "development"))
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+    log_format: str = field(default_factory=lambda: _env("LOG_FORMAT", "json"))
 
     # Database
     db_host: str = field(default_factory=lambda: _env("DB_HOST", "localhost"))

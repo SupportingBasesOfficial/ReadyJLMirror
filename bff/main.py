@@ -45,8 +45,9 @@ from bff.identity import (
 )
 from bff.sessions import PgSessionStore, digest_handle, digest_token
 
+from shared.logging_config import configure_logging
+configure_logging(level=settings.log_level, fmt=settings.log_format)
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=settings.log_level)
 
 # Shell index.html cached in memory — nonce is injected per-request at serve time.
 SESSION_COOKIE = "jl_session"

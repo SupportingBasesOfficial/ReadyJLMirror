@@ -99,8 +99,9 @@ from api.routers import (
     portal_invites,
 )
 
+from shared.logging_config import configure_logging
+configure_logging(level=settings.log_level, fmt=settings.log_format)
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=settings.log_level)
 
 _CONTEXT_MAX_SKEW_SECONDS = 60
 
