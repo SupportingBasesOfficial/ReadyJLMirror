@@ -39,6 +39,7 @@ const STATUS_COLOR: Record<BugReport["status"], string> = {
 };
 
 function StatusBadge({ status }: { status: BugReport["status"] }) {
+  const { t: tSB } = useTranslation();
   const Icon = STATUS_ICON[status];
   return (
     <span className="flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full border"
@@ -48,7 +49,7 @@ function StatusBadge({ status }: { status: BugReport["status"] }) {
         background: `color-mix(in srgb, ${STATUS_COLOR[status]} 10%, transparent)`,
       }}>
       <Icon size={10} />
-      {STATUS_LABEL[status]}
+      {tSB(`bugs.status.${status}`, STATUS_LABEL[status])}
     </span>
   );
 }
@@ -59,6 +60,7 @@ interface DetailModalProps {
 }
 
 function DetailModal({ report, onClose }: DetailModalProps) {
+  const { t: tDM } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [status, setStatus] = useState<BugReport["status"]>(report.status);
@@ -111,16 +113,16 @@ function DetailModal({ report, onClose }: DetailModalProps) {
               className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[var(--brand,#6366f1)]"
             >
               {Object.entries(STATUS_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>{l}</option>
+                <option key={v} value={v}>{tDM(`bugs.status.${v}`, l)}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-xs text-[var(--text-muted)] mb-1">Resolução (opcional)</label>
+            <label className="block text-xs text-[var(--text-muted)] mb-1">{tDM("bugs.resolution_label", "Resolução (opcional)")}</label>
             <textarea
               value={resolution}
               onChange={(e) => setResolution(e.target.value)}
-              placeholder="Descreva como foi tratado ou por que não será corrigido..."
+              placeholder={tDM("bugs.resolution_ph", "Descreva como foi tratado ou por que não será corrigido...")}
               rows={3}
               className="w-full rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm resize-none focus:outline-none focus:ring-1 focus:ring-[var(--brand,#6366f1)]"
             />
@@ -128,17 +130,17 @@ function DetailModal({ report, onClose }: DetailModalProps) {
           <div className="flex justify-end gap-2">
             <button onClick={onClose}
               className="text-xs px-3 py-1.5 rounded-md border border-[var(--border)] hover:bg-[var(--surface-2)]">
-              Cancelar
+              {tDM("common.cancel", "Cancelar")}
             </button>
             <button
               onClick={() => mut.mutate()}
               disabled={mut.isPending}
               className="text-xs px-3 py-1.5 rounded-md bg-[var(--brand,#6366f1)] text-white hover:opacity-90 disabled:opacity-50"
             >
-              {mut.isPending ? "Salvando…" : "Salvar"}
+              {mut.isPending ? tDM("common.saving", "Salvando…") : tDM("common.save", "Salvar")}
             </button>
           </div>
-          {mut.isError && <p className="text-[11px] text-[var(--red,#ef4444)]">Erro ao salvar.</p>}
+          {mut.isError && <p className="text-[11px] text-[var(--red,#ef4444)]">{tDM("bugs.save_error", "Erro ao salvar.")}</p>}
         </div>
       </div>
     </div>
@@ -174,9 +176,9 @@ export function BugReportsPage({ tenantId }: Props) {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="text-xs rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 focus:outline-none"
           >
-            <option value="">Todos</option>
+            <option value="">{t("common.all", "Todos")}</option>
             {Object.entries(STATUS_LABEL).map(([v, l]) => (
-              <option key={v} value={v}>{l}</option>
+              <option key={v} value={v}>{t(`bugs.status.${v}`, l)}</option>
             ))}
           </select>
         </div>

@@ -129,22 +129,22 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
   const assets = assetsQ.data ?? [];
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "all", label: "Todos" },
+    { id: "all", label: t("common.all", "Todos") },
     { id: "hardware", label: "Hardware" },
     { id: "software", label: "Software" },
-    { id: "license", label: "Licenças" },
+    { id: "license", label: t("assets.tab_licenses", "Licenças") },
   ];
 
   return (
     <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 24 }}>
       {/* stat cards */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12 }}>
-        <StatCard label="Total" value={stats?.total ?? 0} color="#6b7280" icon={Package} />
+        <StatCard label={t("common.total", "Total")} value={stats?.total ?? 0} color="#6b7280" icon={Package} />
         <StatCard label="Hardware" value={stats?.hardware ?? 0} color="#3b82f6" icon={Monitor} />
         <StatCard label="Software" value={stats?.software ?? 0} color="#8b5cf6" icon={AppWindow} />
-        <StatCard label="Licenças" value={stats?.licenses ?? 0} color="#06b6d4" icon={KeyRound} />
-        <StatCard label="A vencer (30d)" value={stats?.expiring_soon ?? 0} color="#eab308" icon={Clock} />
-        <StatCard label="Expiradas" value={stats?.expired ?? 0} color="#ef4444" icon={XCircle} />
+        <StatCard label={t("assets.tab_licenses", "Licenças")} value={stats?.licenses ?? 0} color="#06b6d4" icon={KeyRound} />
+        <StatCard label={t("assets.stat_expiring", "A vencer (30d)")} value={stats?.expiring_soon ?? 0} color="#eab308" icon={Clock} />
+        <StatCard label={t("assets.stat_expired", "Expiradas")} value={stats?.expired ?? 0} color="#ef4444" icon={XCircle} />
       </div>
 
       {/* toolbar */}
@@ -161,7 +161,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
         <input
           value={search}
           onChange={e => setSearch(e.target.value)}
-          placeholder="Buscar nome, serial, chave..."
+          placeholder={t("assets.search_ph", "Buscar nome, serial, chave...")}
           style={{ flex: 1, minWidth: 200, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--fg)", fontSize: 13 }}
         />
         <button
@@ -177,7 +177,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead>
             <tr style={{ background: "var(--table-head-bg)", borderBottom: "1px solid var(--border)" }}>
-              {["Tipo", "Nome", "Categoria", "Fabricante / Vendor", "Serial / Chave", "Status", "Validade", "Responsável", ""].map(h => (
+              {[t("assets.col_type", "Tipo"), t("common.name", "Nome"), t("assets.col_category", "Categoria"), t("assets.col_vendor", "Fabricante / Vendor"), t("assets.col_serial", "Serial / Chave"), "Status", t("assets.col_validity", "Validade"), t("assets.col_owner", "Responsável"), ""].map(h => (
                 <th key={h} style={{ padding: "10px 12px", textAlign: "left", fontWeight: 600, color: "var(--fg-muted)", whiteSpace: "nowrap" }}>{h}</th>
               ))}
             </tr>
@@ -212,8 +212,8 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
                   <td style={{ padding: "10px 12px", color: "var(--fg-muted)" }}>{a.assigned_to_name || "—"}</td>
                   <td style={{ padding: "10px 12px" }}>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <button onClick={() => setModal(a)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--fg-muted)", padding: 4, borderRadius: 4 }} title="Editar"><Pencil size={14} /></button>
-                      <button onClick={() => setDeleting(a.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#ef4444", padding: 4, borderRadius: 4 }} title="Excluir"><Trash2 size={14} /></button>
+                      <button onClick={() => setModal(a)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--fg-muted)", padding: 4, borderRadius: 4 }} title={t("common.edit", "Editar")}><Pencil size={14} /></button>
+                      <button onClick={() => setDeleting(a.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#ef4444", padding: 4, borderRadius: 4 }} title={t("common.delete", "Excluir")}><Trash2 size={14} /></button>
                     </div>
                   </td>
                 </tr>
@@ -356,7 +356,7 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
                 disabled={saveMut.isPending || !modal.name}
                 style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "var(--accent)", color: "#fff", cursor: "pointer", fontWeight: 600 }}
               >
-                {saveMut.isPending ? "Salvando..." : "Salvar"}
+                {saveMut.isPending ? t("common.saving", "Salvando...") : t("common.save", "Salvar")}
               </button>
             </div>
             {saveMut.isError && <p style={{ color: "#ef4444", fontSize: 13, margin: 0 }}>Erro ao salvar. Verifique os dados.</p>}
@@ -370,14 +370,14 @@ export function AssetsPage({ tenantId }: { tenantId: string }) {
           <div style={{ background: "var(--card-bg)", borderRadius: 12, padding: 28, width: 360, display: "flex", flexDirection: "column", gap: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <AlertTriangle size={20} color="#ef4444" />
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--fg)" }}>{t("common.delete", "Excluir")} ativo?</h3>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "var(--fg)" }}>{t("common.delete", "Excluir")} {t("assets.asset", "ativo")}?</h3>
             </div>
             <p style={{ margin: 0, fontSize: 14, color: "var(--fg-muted)" }}>Esta ação não pode ser desfeita.</p>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
               <button onClick={() => setDeleting(null)} style={{ padding: "7px 16px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent", color: "var(--fg)", cursor: "pointer" }}>Cancelar</button>
               <button onClick={() => delMut.mutate(deleting!)} disabled={delMut.isPending}
                 style={{ padding: "7px 16px", borderRadius: 6, border: "none", background: "#ef4444", color: "#fff", cursor: "pointer", fontWeight: 600 }}>
-                {delMut.isPending ? "Excluindo..." : "Excluir"}
+                {delMut.isPending ? t("assets.deleting", "Excluindo...") : t("common.delete", "Excluir")}
               </button>
             </div>
           </div>

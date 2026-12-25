@@ -5,6 +5,7 @@
  * redirects here.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useSession } from "@/hooks/useSession";
@@ -122,6 +123,7 @@ const panelHeaderStyle: React.CSSProperties = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function TVModePage() {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const { data: session } = useSession();
   const [alerts, setAlerts] = useState<RawAlert[]>([]);
@@ -203,22 +205,22 @@ export function TVModePage() {
   type KpiDef = { label: string; value: string | number; color: string };
   const kpiMap: Record<StatKey, KpiDef> = {
     stat_alerts: {
-      label: "Alertas",
+      label: t("tv.stat_alerts", "Alertas"),
       value: alerts.length,
       color: alerts.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },
     stat_critical: {
-      label: "Críticos",
+      label: t("tv.stat_critical", "Críticos"),
       value: critical.length,
       color: critical.length > 0 ? "var(--red, #ef4444)" : "var(--green, #22c55e)",
     },
     stat_degraded: {
-      label: "Avisos",
+      label: t("tv.stat_warnings", "Avisos"),
       value: degraded.length,
       color: degraded.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },
     stat_sources: {
-      label: "Fontes",
+      label: t("tv.stat_sources", "Fontes"),
       value: `${sourcesOk.length}/${sources.length}`,
       color: sourcesOk.length < sources.length && sources.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },

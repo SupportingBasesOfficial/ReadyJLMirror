@@ -14,10 +14,11 @@ const SEVERITY_COLOR: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
+  const { t: tSB } = useTranslation();
   const cfg = {
-    operational: { icon: CheckCircle, color: "var(--green, #22c55e)", label: "Operacional" },
-    degraded: { icon: AlertTriangle, color: "#f97316", label: "Degradado" },
-    outage: { icon: XCircle, color: "var(--red, #ef4444)", label: "Interrupção" },
+    operational: { icon: CheckCircle, color: "var(--green, #22c55e)", label: tSB("portal.operational", "Operacional") },
+    degraded: { icon: AlertTriangle, color: "#f97316", label: tSB("portal.degraded", "Degradado") },
+    outage: { icon: XCircle, color: "var(--red, #ef4444)", label: tSB("portal.outage", "Interrupção") },
   }[status] ?? { icon: CheckCircle, color: "#6b7280", label: status };
   const Icon = cfg.icon;
   return (
@@ -129,7 +130,7 @@ export function ClientPortalPage() {
           </span>
           <button
             onClick={() => { overview.refetch(); statusQ.refetch(); alertsQ.refetch(); incidentsQ.refetch(); slaQ.refetch(); }}
-            title="Atualizar agora"
+            title={t("portal.refresh_now", "Atualizar agora")}
             className="p-1.5 rounded-lg hover:bg-[var(--surface-2)] transition-colors"
             style={{ color: "var(--text-muted)" }}
           >
@@ -225,7 +226,7 @@ export function ClientPortalPage() {
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    {["Título", "Severidade", "Ativo desde"].map((h) => (
+                    {[t("portal.col_title", "Título"), t("portal.col_severity", "Severidade"), t("portal.col_since", "Ativo desde")].map((h) => (
                       <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                         {h}
                       </th>
@@ -269,7 +270,7 @@ export function ClientPortalPage() {
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    {["Título", "Severidade", "Detectado em", "Estado"].map((h) => (
+                    {[t("portal.col_title", "Título"), t("portal.col_severity", "Severidade"), t("portal.col_detected", "Detectado em"), t("portal.col_state", "Estado")].map((h) => (
                       <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                         {h}
                       </th>
@@ -313,7 +314,7 @@ export function ClientPortalPage() {
               <table className="w-full text-sm border-collapse">
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)" }}>
-                    {["Política", "Severidade", "Resposta", "Resolução", "Conformidade (30d)"].map((h) => (
+                    {[t("portal.col_policy", "Política"), t("portal.col_severity", "Severidade"), t("portal.col_response", "Resposta"), t("portal.col_resolution", "Resolução"), t("portal.col_compliance", "Conformidade (30d)")].map((h) => (
                       <th key={h} className="px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
                         {h}
                       </th>

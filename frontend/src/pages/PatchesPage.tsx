@@ -201,11 +201,11 @@ export function PatchesPage({ tenantId }: Props) {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatCard label="Disponíveis" value={stats?.available_count ?? 0} icon={PackageCheck} />
-        <StatCard label="Críticos" value={stats?.critical_available ?? 0} icon={AlertTriangle} color="#ef4444" />
-        <StatCard label="Aprovados" value={stats?.approved_count ?? 0} icon={CheckCircle} color="#3b82f6" />
-        <StatCard label="Instalados" value={stats?.installed_count ?? 0} icon={CheckCircle} color="#22c55e" />
-        <StatCard label="Jobs ativos" value={stats?.active_jobs ?? 0} icon={Zap} color="#f97316" />
+        <StatCard label={t("patches.stat_available", "Disponíveis")} value={stats?.available_count ?? 0} icon={PackageCheck} />
+        <StatCard label={t("patches.stat_critical", "Críticos")} value={stats?.critical_available ?? 0} icon={AlertTriangle} color="#ef4444" />
+        <StatCard label={t("patches.stat_approved", "Aprovados")} value={stats?.approved_count ?? 0} icon={CheckCircle} color="#3b82f6" />
+        <StatCard label={t("patches.stat_installed", "Instalados")} value={stats?.installed_count ?? 0} icon={CheckCircle} color="#22c55e" />
+        <StatCard label={t("patches.stat_active_jobs", "Jobs ativos")} value={stats?.active_jobs ?? 0} icon={Zap} color="#f97316" />
         <StatCard label="Scans" value={stats?.total_scans ?? 0} icon={Server} />
       </div>
 
@@ -245,7 +245,7 @@ export function PatchesPage({ tenantId }: Props) {
                   <th className="px-3 py-2 text-left w-8">
                     <input type="checkbox" onChange={e => setSelected(e.target.checked ? patches.filter((p: any) => p.status === "available").map((p: any) => p.id) : [])} checked={selected.length > 0 && selected.length === patches.filter((p: any) => p.status === "available").length} />
                   </th>
-                  {["Sev", "Pacote", "Host", "Versão", "CVEs", "Reboot", "Status", ""].map(h => (
+                  {[t("patches.col_sev", "Sev"), t("patches.col_package", "Pacote"), t("patches.col_host", "Host"), t("patches.col_version", "Versão"), "CVEs", "Reboot", "Status", ""].map(h => (
                     <th key={h} className="px-3 py-2 text-left text-xs font-semibold" style={{ color: "var(--text-muted)" }}>{h}</th>
                   ))}
                 </tr>
@@ -274,7 +274,7 @@ export function PatchesPage({ tenantId }: Props) {
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      {p.requires_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title="Requer reboot" />}
+                      {p.requires_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title={t("patches.requires_reboot", "Requer reboot")} />}
                     </td>
                     <td className="px-3 py-2"><StatusBadge status={p.status} /></td>
                     <td className="px-3 py-2">
@@ -307,7 +307,7 @@ export function PatchesPage({ tenantId }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr style={{ background: "var(--surface-2)", borderBottom: "1px solid var(--border)" }}>
-                {["Host", "Tipo", "Status", "Patches", "Críticos", "Iniciado", "Concluído"].map(h => (
+                {[t("patches.col_host", "Host"), t("patches.col_type", "Tipo"), "Status", "Patches", t("patches.col_critical", "Críticos"), t("patches.col_started", "Iniciado"), t("patches.col_finished", "Concluído")].map(h => (
                   <th key={h} className="px-3 py-2 text-left text-xs font-semibold" style={{ color: "var(--text-muted)" }}>{h}</th>
                 ))}
               </tr>
@@ -349,7 +349,7 @@ export function PatchesPage({ tenantId }: Props) {
                   <span className="text-xs" style={{ color: "var(--text-muted)" }}>{j.patch_ids?.length ?? 0} patches</span>
                   {j.installed_count != null && <span className="text-xs" style={{ color: "#22c55e" }}>✓ {j.installed_count}</span>}
                   {j.failed_count > 0 && <span className="text-xs" style={{ color: "#ef4444" }}>✗ {j.failed_count}</span>}
-                  {j.allow_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title="Reboot permitido" />}
+                  {j.allow_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title={t("patches.reboot_allowed", "Reboot permitido")} />}
                   <span className="text-xs" style={{ color: "var(--text-dim)" }}>{fmtDate(j.created_at)}</span>
                   {j.status === "pending" && (
                     <button onClick={e => { e.stopPropagation(); cancelJobMut.mutate(j.id); }} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>Cancelar</button>

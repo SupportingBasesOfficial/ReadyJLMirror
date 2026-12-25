@@ -99,6 +99,7 @@ function TableTree({ onInsert }: { onInsert: (text: string) => void }) {
 // ── Results table ─────────────────────────────────────────────────────────────
 
 function ResultsTable({ result }: { result: QueryResult }) {
+  const { t: tRT } = useTranslation();
   if (result.status === "failed") {
     return (
       <div className="p-4 flex items-start gap-2 text-red-600 dark:text-red-400">
@@ -109,7 +110,7 @@ function ResultsTable({ result }: { result: QueryResult }) {
   }
 
   if (!result.columns.length) {
-    return <div className="p-4 text-sm text-gray-500">Consulta executada — 0 linhas retornadas.</div>;
+    return <div className="p-4 text-sm text-gray-500">{tRT("sql.no_rows", "Consulta executada — 0 linhas retornadas.")}</div>;
   }
 
   return (
@@ -261,7 +262,7 @@ export function SqlConsolePage({ tenantId }: Props) {
               {t("nav.sql_console", "SQL Console")}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-xs text-gray-400">Ctrl+Enter para executar</span>
+              <span className="text-xs text-gray-400">{t("sql.ctrl_enter", "Ctrl+Enter para executar")}</span>
               <button
                 onClick={() => execute.mutate(sql)}
                 disabled={execute.isPending || !sql.trim()}
@@ -270,7 +271,7 @@ export function SqlConsolePage({ tenantId }: Props) {
                 {execute.isPending
                   ? <Loader2 size={12} className="animate-spin" />
                   : <Play size={12} />}
-                Executar
+                {t("sql.execute", "Executar")}
               </button>
             </div>
           </div>
@@ -303,11 +304,11 @@ export function SqlConsolePage({ tenantId }: Props) {
                     <span>{result.duration_ms}ms</span>
                     {(result.row_count ?? 0) >= 500 && (
                       <span className="text-amber-600 dark:text-amber-400 flex items-center gap-1">
-                        <AlertTriangle size={11} /> Resultado limitado a 500 linhas
+                        <AlertTriangle size={11} /> {tRT("sql.limited_rows", "Resultado limitado a 500 linhas")}
                       </span>
                     )}
                   </>
-                : <span>Erro de execução</span>}
+                : <span>{tRT("sql.exec_error", "Erro de execução")}</span>}
             </div>
           )}
           {/* Results or placeholder */}

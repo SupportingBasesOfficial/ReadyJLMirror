@@ -93,6 +93,7 @@ function WorkspaceModal({ initial, onClose, onSave }: {
     bot_token_ref: string; inbound_secret: string;
   }) => void;
 }) {
+  const { t: tWM } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
   const [platform, setPlatform] = useState<Platform>(initial?.platform ?? "slack");
   const [webhookUrl, setWebhookUrl] = useState(initial?.webhook_url ?? "");
@@ -103,16 +104,16 @@ function WorkspaceModal({ initial, onClose, onSave }: {
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-[var(--surface)] rounded-xl shadow-xl w-full max-w-lg p-6">
         <h2 className="text-lg font-semibold text-[var(--text)] mb-4">
-          {initial ? "Editar workspace" : "Novo workspace"}
+          {initial ? tWM("chatops.edit_workspace", "Editar workspace") : tWM("chatops.new_workspace", "Novo workspace")}
         </h2>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Nome</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tWM("common.name", "Nome")}</label>
             <input value={name} onChange={e => setName(e.target.value)}
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-[var(--text)] mb-1">Plataforma</label>
+            <label className="block text-sm font-medium text-[var(--text)] mb-1">{tWM("chatops.platform", "Plataforma")}</label>
             <div className="flex gap-2">
               {PLATFORMS.map(p => (
                 <button key={p} onClick={() => setPlatform(p)}
@@ -135,7 +136,7 @@ function WorkspaceModal({ initial, onClose, onSave }: {
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--text)] mb-1">
-              Referência do Bot Token (credential_ref)
+              {tWM("chatops.bot_token_ref", "Referência do Bot Token (credential_ref)")}
             </label>
             <input value={botTokenRef} onChange={e => setBotTokenRef(e.target.value)}
               placeholder="cred-slack-bot-1"
@@ -143,20 +144,20 @@ function WorkspaceModal({ initial, onClose, onSave }: {
           </div>
           <div>
             <label className="block text-sm font-medium text-[var(--text)] mb-1">
-              Secret do Webhook Inbound (para validar comandos recebidos)
+              {tWM("chatops.inbound_secret", "Secret do Webhook Inbound (para validar comandos recebidos)")}
             </label>
             <input value={inboundSecret} onChange={e => setInboundSecret(e.target.value)}
-              placeholder={initial ? "Deixe em branco para manter o atual" : "token secreto"}
+              placeholder={initial ? tWM("chatops.keep_current", "Deixe em branco para manter o atual") : tWM("chatops.secret_token", "token secreto")}
               type="password"
               className="w-full border border-[var(--border)] rounded-lg px-3 py-2 bg-[var(--surface-2)] text-[var(--text)] text-sm font-mono" />
           </div>
         </div>
         <div className="flex justify-end gap-2 mt-6">
-          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 text-sm text-[var(--text-muted)] hover:text-gray-800">{tWM("common.cancel", "Cancelar")}</button>
           <button onClick={() => onSave({ name, platform, webhook_url: webhookUrl, bot_token_ref: botTokenRef, inbound_secret: inboundSecret })}
             disabled={!name}
             className="px-4 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50">
-            Salvar
+            {tWM("common.save", "Salvar")}
           </button>
         </div>
       </div>
@@ -242,6 +243,7 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
   onDelete: () => void;
   onPing: () => void;
 }) {
+  const { t: tWC } = useTranslation();
   const fmt = useFmt();
   const [expanded, setExpanded] = useState(false);
   const [bindingModal, setBindingModal] = useState(false);
@@ -281,7 +283,7 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
           </p>
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button onClick={onPing} title="Testar webhook"
+          <button onClick={onPing} title={tWC("chatops.test_webhook", "Testar webhook")}
             className="p-1.5 text-gray-400 hover:text-blue-600 rounded hover:bg-blue-50 dark:hover:bg-blue-900/20">
             <Zap size={15} />
           </button>
@@ -310,7 +312,7 @@ function WorkspaceCard({ ws, onEdit, onDelete, onPing }: {
             </button>
           </div>
           {bindings.length === 0 ? (
-            <p className="text-xs text-gray-400">Nenhum canal vinculado ainda.</p>
+            <p className="text-xs text-gray-400">{tWC("chatops.no_bindings", "Nenhum canal vinculado ainda.")}</p>
           ) : (
             <div className="space-y-2">
               {bindings.map(b => (
@@ -401,8 +403,8 @@ export function ChatOpsPage({ tenantId }: Props) {
 
   const TABS: { id: Tab; label: string }[] = [
     { id: "workspaces", label: "Workspaces" },
-    { id: "messages", label: "Mensagens enviadas" },
-    { id: "commands", label: "Comandos recebidos" },
+    { id: "messages", label: t("chatops.tab_messages", "Mensagens enviadas") },
+    { id: "commands", label: t("chatops.tab_commands", "Comandos recebidos") },
   ];
 
   const MSG_STATUS: Record<string, { cls: string; icon: typeof CheckCircle }> = {
@@ -420,7 +422,7 @@ export function ChatOpsPage({ tenantId }: Props) {
         {tab === "workspaces" && (
           <button onClick={() => setModal("new")}
             className="flex items-center gap-2 px-3 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700">
-            <Plus size={16} /> Novo workspace
+            <Plus size={16} /> {t("chatops.new_workspace", "Novo workspace")}
           </button>
         )}
       </div>
@@ -429,23 +431,23 @@ export function ChatOpsPage({ tenantId }: Props) {
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           <StatCard icon={MessageSquare} label="Workspaces" value={stats.total_workspaces} color="bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300" />
-          <StatCard icon={CheckCircle} label="Ativos" value={stats.active_workspaces} color="bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300" />
-          <StatCard icon={Link2} label="Canais vinculados" value={stats.total_bindings} color="bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-300" />
-          <StatCard icon={Send} label="Mensagens enviadas" value={stats.messages_sent} color="bg-teal-100 text-teal-600 dark:bg-teal-900 dark:text-teal-300" />
-          <StatCard icon={AlertTriangle} label="Mensagens falharam" value={stats.messages_failed} color="bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300" />
-          <StatCard icon={Terminal} label="Comandos recebidos" value={stats.commands_received} color="bg-gray-100 text-gray-600" />
+          <StatCard icon={CheckCircle} label={t("chatops.stat_active", "Ativos")} value={stats.active_workspaces} color="bg-green-100 text-green-600 dark:bg-green-900 dark:text-green-300" />
+          <StatCard icon={Link2} label={t("chatops.stat_bindings", "Canais vinculados")} value={stats.total_bindings} color="bg-purple-100 text-purple-600 dark:bg-purple-900 dark:text-purple-300" />
+          <StatCard icon={Send} label={t("chatops.tab_messages", "Mensagens enviadas")} value={stats.messages_sent} color="bg-teal-100 text-teal-600 dark:bg-teal-900 dark:text-teal-300" />
+          <StatCard icon={AlertTriangle} label={t("chatops.stat_failed", "Mensagens falharam")} value={stats.messages_failed} color="bg-red-100 text-red-600 dark:bg-red-900 dark:text-red-300" />
+          <StatCard icon={Terminal} label={t("chatops.tab_commands", "Comandos recebidos")} value={stats.commands_received} color="bg-gray-100 text-gray-600" />
         </div>
       )}
 
       {/* Tabs */}
       <div className="border-b border-[var(--border)] flex gap-6">
-        {TABS.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)}
+        {TABS.map(tabItem => (
+          <button key={tabItem.id} onClick={() => setTab(tabItem.id)}
             className={`pb-3 text-sm font-medium transition-colors
-              ${tab === t.id
+              ${tab === tabItem.id
                 ? "border-b-2 border-blue-600 text-blue-600"
                 : "text-gray-500 hover:text-gray-700"}`}>
-            {t.label}
+            {tabItem.label}
           </button>
         ))}
       </div>
@@ -456,8 +458,8 @@ export function ChatOpsPage({ tenantId }: Props) {
           {workspaces.length === 0 ? (
             <div className="text-center py-16 text-gray-500">
               <MessageSquare size={40} className="mx-auto mb-3 opacity-30" />
-              <p>Nenhum workspace configurado</p>
-              <p className="text-xs mt-1 text-gray-400">Adicione um workspace do Slack ou Microsoft Teams para começar.</p>
+              <p>{t("chatops.no_workspaces", "Nenhum workspace configurado")}</p>
+              <p className="text-xs mt-1 text-gray-400">{t("chatops.no_workspaces_hint", "Adicione um workspace do Slack ou Microsoft Teams para começar.")}</p>
             </div>
           ) : workspaces.map(ws => (
             <WorkspaceCard key={ws.id} ws={ws}
@@ -474,7 +476,7 @@ export function ChatOpsPage({ tenantId }: Props) {
           {messages.length === 0 ? (
             <div className="text-center py-16 text-gray-500">
               <Send size={36} className="mx-auto mb-3 opacity-30" />
-              <p>Nenhuma mensagem enviada ainda</p>
+              <p>{t("chatops.no_messages", "Nenhuma mensagem enviada ainda")}</p>
             </div>
           ) : (
             <table className="w-full text-sm">
@@ -525,8 +527,8 @@ export function ChatOpsPage({ tenantId }: Props) {
           {commands.length === 0 ? (
             <div className="text-center py-16 text-gray-500">
               <Terminal size={36} className="mx-auto mb-3 opacity-30" />
-              <p>Nenhum comando recebido ainda</p>
-              <p className="text-xs mt-1 text-gray-400">Configure o endpoint de webhook inbound no seu app do Slack/Teams.</p>
+              <p>{t("chatops.no_commands", "Nenhum comando recebido ainda")}</p>
+              <p className="text-xs mt-1 text-gray-400">{t("chatops.no_commands_hint", "Configure o endpoint de webhook inbound no seu app do Slack/Teams.")}</p>
             </div>
           ) : (
             <table className="w-full text-sm">
@@ -578,9 +580,9 @@ export function ChatOpsPage({ tenantId }: Props) {
       )}
       <ConfirmModal
         open={!!deleteWsId}
-        title="Excluir workspace"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("chatops.delete_workspace", "Excluir workspace")}
+        message={t("common.confirm_irreversible", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete", "Excluir")}
         onConfirm={() => { deleteWorkspace.mutate(deleteWsId!); setDeleteWsId(null); }}
         onCancel={() => setDeleteWsId(null)}
       />

@@ -96,6 +96,7 @@ function CheckForm({
   onCancel: () => void;
   isPending: boolean;
 }) {
+  const { t: tCF } = useTranslation();
   const [name, setName] = useState(initial?.name ?? "");
   const [checkType, setCheckType] = useState<CheckType>(initial?.check_type ?? "http");
   const [url, setUrl] = useState(initial?.url ?? "");
@@ -150,15 +151,15 @@ function CheckForm({
           </button>
         ))}
         <span className="text-[10px] text-[var(--text-muted)] self-center ml-1">
-          {isTcp ? "Verifica conectividade TCP em host:porta" : "Verifica resposta HTTP de uma URL"}
+          {isTcp ? tCF("synthetic.form_desc_tcp", "Verifica conectividade TCP em host:porta") : tCF("synthetic.form_desc_http", "Verifica resposta HTTP de uma URL")}
         </span>
       </div>
 
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2 space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Nome</label>
+          <label className="text-xs text-[var(--text-muted)]">{tCF("common.name", "Nome")}</label>
           <input className={inp} value={name} onChange={(e) => setName(e.target.value)}
-            placeholder="ex: Site principal" />
+            placeholder={tCF("synthetic.form_name_ph", "ex: Site principal")} />
         </div>
         {isTcp ? (
           <>
@@ -216,7 +217,7 @@ function CheckForm({
         <div className="space-y-2">
           <button onClick={() => setShowAuth(!showAuth)}
             className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text)] flex items-center gap-1">
-            {showAuth ? "▾" : "▸"} {showAuth ? "Ocultar autenticação" : "Adicionar token de autenticação (opcional)"}
+            {showAuth ? "▾" : "▸"} {showAuth ? tCF("synthetic.hide_auth", "Ocultar autenticação") : tCF("synthetic.add_auth", "Adicionar token de autenticação (opcional)")}
           </button>
           {showAuth && (
             <div className="grid grid-cols-2 gap-2">
@@ -226,9 +227,9 @@ function CheckForm({
                   placeholder="Authorization" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-[var(--text-muted)]">Valor</label>
+                <label className="text-xs text-[var(--text-muted)]">{tCF("synthetic.form_value", "Valor")}</label>
                 <input className={inp} value={authToken} onChange={(e) => setAuthToken(e.target.value)}
-                  placeholder="Bearer seu-token" />
+                  placeholder={tCF("synthetic.form_bearer_ph", "Bearer seu-token")} />
               </div>
             </div>
           )}
@@ -306,6 +307,7 @@ function CheckRow({
   canOperate: boolean;
   onDelete: () => void;
 }) {
+  const { t: tCR } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [expanded, setExpanded] = useState(false);
@@ -321,7 +323,7 @@ function CheckRow({
       qc.invalidateQueries({ queryKey: ["synthetic-checks"] });
       qc.invalidateQueries({ queryKey: ["synthetic-results", check.check_id] });
     },
-    onError: () => toast("Erro ao executar check.", "error"),
+    onError: () => toast(tCR("synthetic.run_error", "Erro ao executar check."), "error"),
   });
 
   const toggleMut = useMutation({
@@ -330,19 +332,19 @@ function CheckRow({
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["synthetic-checks"] });
     },
-    onError: () => toast("Erro ao atualizar check.", "error"),
+    onError: () => toast(tCR("synthetic.update_error", "Erro ao atualizar check."), "error"),
   });
 
   const updateMut = useMutation({
     mutationFn: (data: Partial<SyntheticCheck>) =>
       api.patch(`/api/v1/synthetic/checks/${check.check_id}`, data),
     onSuccess: () => {
-      toast("Check atualizado.", "success");
+      toast(tCR("synthetic.updated", "Check atualizado."), "success");
       qc.invalidateQueries({ queryKey: ["synthetic-checks"] });
       setEditing(false);
     },
     onError: (e: unknown) => {
-      toast((e as { detail?: string })?.detail ?? "Erro ao atualizar.", "error");
+      toast((e as { detail?: string })?.detail ?? tCR("synthetic.update_fallback_error", "Erro ao atualizar."), "error");
     },
   });
 
@@ -459,23 +461,23 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
     mutationFn: (data: Omit<SyntheticCheck, "check_id" | "last_checked_at" | "last_ok" | "last_status_code" | "last_response_ms" | "last_error" | "created_at">) =>
       api.post("/api/v1/synthetic/checks", data),
     onSuccess: () => {
-      toast("Check criado.", "success");
+      toast(t("synthetic.created", "Check criado."), "success");
       qc.invalidateQueries({ queryKey: ["synthetic-checks"] });
       setAdding(false);
     },
     onError: (e: unknown) => {
-      toast((e as { detail?: string })?.detail ?? "Erro ao criar check.", "error");
+      toast((e as { detail?: string })?.detail ?? t("synthetic.create_error", "Erro ao criar check."), "error");
     },
   });
 
   const deleteMut = useMutation({
     mutationFn: (id: string) => api.delete(`/api/v1/synthetic/checks/${id}`),
     onSuccess: () => {
-      toast("Check removido.", "success");
+      toast(t("synthetic.deleted", "Check removido."), "success");
       qc.invalidateQueries({ queryKey: ["synthetic-checks"] });
       setDeletingId(null);
     },
-    onError: () => toast("Erro ao remover.", "error"),
+    onError: () => toast(t("synthetic.delete_error", "Erro ao remover."), "error"),
   });
 
   const checks = q.data ?? [];
@@ -488,9 +490,9 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
     <div className="space-y-4">
       {deletingId && deletingCheck && (
         <ConfirmModal
-          title="Remover check"
-          description={`Remover "${deletingCheck.name}"? Os resultados históricos também serão excluídos.`}
-          confirmLabel="Remover"
+          title={t("synthetic.remove_title", "Remover check")}
+          description={`${t("synthetic.remove_prefix", "Remover")} "${deletingCheck.name}"? ${t("synthetic.remove_history", "Os resultados históricos também serão excluídos.")}`}
+          confirmLabel={t("common.remove", "Remover")}
           destructive
           isPending={deleteMut.isPending}
           onConfirm={() => deleteMut.mutate(deletingId)}
@@ -502,7 +504,7 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
         <div>
           <h2 className="text-base font-semibold">{t("nav.synthetic", "Monitoramento Sintético")}</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Checks HTTP periódicos para verificar disponibilidade de URLs.
+            {t("synthetic.subtitle", "Checks HTTP periódicos para verificar disponibilidade de URLs.")}
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -518,7 +520,7 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
           )}
           {canOperate && !adding && (
             <Button size="sm" onClick={() => setAdding(true)}>
-              Novo check
+              {t("synthetic.new_check", "Novo check")}
             </Button>
           )}
         </div>
@@ -535,14 +537,14 @@ export function SyntheticPage({ tenantId }: { tenantId: string }) {
       {q.isLoading ? (
         <div className="flex justify-center py-8"><Spinner /></div>
       ) : q.isError ? (
-        <p className="text-xs text-[var(--red)]">Erro ao carregar checks.</p>
+        <p className="text-xs text-[var(--red)]">{t("synthetic.load_error", "Erro ao carregar checks.")}</p>
       ) : checks.length === 0 && !adding ? (
         <Card className="p-6 text-center">
           <p className="text-sm text-[var(--text-muted)]">
-            Nenhum check configurado.
+            {t("synthetic.empty", "Nenhum check configurado.")}
           </p>
           <p className="text-xs text-[var(--text-muted)] mt-1">
-            Adicione um check HTTP para monitorar a disponibilidade de sites e APIs.
+            {t("synthetic.empty_hint", "Adicione um check HTTP para monitorar a disponibilidade de sites e APIs.")}
           </p>
         </Card>
       ) : (

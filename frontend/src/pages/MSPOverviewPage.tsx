@@ -110,26 +110,26 @@ export function MSPOverviewPage({ tenantId: _tenantId, onSelectTenant }: {
       <div>
         <h1 className="text-base font-semibold">{t("nav.msp", "Visão MSP — Clientes")}</h1>
         <p className="text-xs text-[var(--text-muted)]">
-          Resumo agregado de todos os tenants sob gestão
+          {t("msp.subtitle", "Resumo agregado de todos os tenants sob gestão")}
         </p>
       </div>
 
       {/* Summary tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <StatTile label="Clientes" value={totals.tenant_count} />
+        <StatTile label={t("msp.stat_clients", "Clientes")} value={totals.tenant_count} />
         <StatTile
-          label="Alertas ativos"
+          label={t("msp.stat_active_alerts", "Alertas ativos")}
           value={totals.active_alerts}
-          sub={`${totals.critical_alerts} críticos`}
+          sub={`${totals.critical_alerts} ${t("msp.critical_plural", "críticos")}`}
           variant={totals.critical_alerts > 0 ? "danger" : totals.active_alerts > 0 ? "warning" : undefined}
         />
         <StatTile
-          label="Incidentes abertos"
+          label={t("msp.stat_open_incidents", "Incidentes abertos")}
           value={totals.open_incidents}
           variant={totals.open_incidents > 0 ? "warning" : undefined}
         />
         <StatTile
-          label="Em andamento"
+          label={t("msp.stat_in_progress", "Em andamento")}
           value={totals.in_progress_incidents}
           variant={totals.in_progress_incidents > 0 ? "muted" : undefined}
         />
@@ -139,7 +139,7 @@ export function MSPOverviewPage({ tenantId: _tenantId, onSelectTenant }: {
       {tenants.length === 0 ? (
         <Card>
           <p className="text-xs text-[var(--text-muted)] px-4 py-8 text-center">
-            Nenhum cliente MSP configurado. Crie relacionamentos MSP em Plataforma → MSP / Grants.
+            {t("msp.empty", "Nenhum cliente MSP configurado. Crie relacionamentos MSP em Plataforma → MSP / Grants.")}
           </p>
         </Card>
       ) : (
@@ -192,7 +192,7 @@ export function MSPOverviewPage({ tenantId: _tenantId, onSelectTenant }: {
 
                   {onSelectTenant && (
                     <span className="text-[10px] text-[var(--brand)] opacity-0 group-hover:opacity-100 transition-opacity">
-                      Ver →
+                      {t("common.view_arrow", "Ver →")}
                     </span>
                   )}
                 </div>
