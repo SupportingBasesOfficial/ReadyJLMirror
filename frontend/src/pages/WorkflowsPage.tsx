@@ -109,6 +109,7 @@ const STEP_LABELS: Record<string, string> = {
 };
 
 function StatusBadge({ status, map, labels }: { status: string; map: Record<string, string>; labels: Record<string, string> }) {
+  const { t } = useTranslation();
   return (
     <span style={{
       display: "inline-flex", alignItems: "center", gap: 4,
@@ -116,7 +117,7 @@ function StatusBadge({ status, map, labels }: { status: string; map: Record<stri
       background: (map[status] || "#6b7280") + "22",
       color: map[status] || "#6b7280",
     }}>
-      {labels[status] || status}
+      {t(`workflows.status.${status}`, labels[status] || status)}
     </span>
   );
 }
@@ -132,6 +133,7 @@ function StepEditorModal({
   steps: WorkflowStep[];
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({ name: "", description: "", step_type: "manual", approval_required: false });
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -164,11 +166,11 @@ function StepEditorModal({
         border: "1px solid var(--border)",
       }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ fontWeight: 600 }}>Passos do fluxo</span>
+          <span style={{ fontWeight: 600 }}>{t("workflows.stepsModal.title","Passos do fluxo")}</span>
           <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--fg-muted)", fontSize: 20 }}>×</button>
         </div>
         <div style={{ overflow: "auto", flex: 1, padding: 20 }}>
-          {steps.length === 0 && <p style={{ color: "var(--fg-muted)", textAlign: "center", marginBottom: 24 }}>Nenhum passo. Adicione abaixo.</p>}
+          {steps.length === 0 && <p style={{ color: "var(--fg-muted)", textAlign: "center", marginBottom: 24 }}>{t("workflows.stepsModal.empty","Nenhum passo. Adicione abaixo.")}</p>}
           {steps.map((s, idx) => (
             <div key={s.id} style={{
               display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 10,
@@ -181,7 +183,7 @@ function StepEditorModal({
                     defaultValue={s.name}
                     id={`edit-name-${s.id}`}
                     style={inputStyle}
-                    placeholder="Nome do passo"
+                    placeholder={t("workflows.stepsModal.namePlaceholder","Nome do passo")}
                   />
                   <div style={{ display: "flex", gap: 8 }}>
                     <select defaultValue={s.step_type} id={`edit-type-${s.id}`} style={inputStyle}>
@@ -191,7 +193,7 @@ function StepEditorModal({
                     </select>
                     <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
                       <input type="checkbox" defaultChecked={s.approval_required} id={`edit-approval-${s.id}`} />
-                      Requer aprovação
+                      {t("workflows.stepsModal.requireApproval","Requer aprovação")}
                     </label>
                   </div>
                   <div style={{ display: "flex", gap: 8 }}>
@@ -205,8 +207,8 @@ function StepEditorModal({
                         },
                       })}
                       style={btnPrimary}
-                    >Salvar</button>
-                    <button onClick={() => setEditingId(null)} style={btnSecondary}>Cancelar</button>
+                    >{t("common.save","Salvar")}</button>
+                    <button onClick={() => setEditingId(null)} style={btnSecondary}>{t("common.cancel","Cancelar")}</button>
                   </div>
                 </div>
               ) : (
@@ -214,7 +216,7 @@ function StepEditorModal({
                   <div style={{ fontWeight: 500 }}>{s.name}</div>
                   <div style={{ fontSize: 12, color: "var(--fg-muted)", display: "flex", gap: 8, marginTop: 2 }}>
                     <span>{s.step_type}</span>
-                    {s.approval_required && <span style={{ color: "#d97706" }}>Requer aprovação</span>}
+                    {s.approval_required && <span style={{ color: "#d97706" }}>{t("workflows.stepsModal.requireApproval","Requer aprovação")}</span>}
                   </div>
                 </div>
               )}
@@ -228,12 +230,12 @@ function StepEditorModal({
           ))}
 
           <div style={{ marginTop: 16, padding: 12, borderRadius: 8, border: "1px dashed var(--border)" }}>
-            <div style={{ fontWeight: 500, marginBottom: 10, fontSize: 13 }}>+ Novo passo</div>
+            <div style={{ fontWeight: 500, marginBottom: 10, fontSize: 13 }}>{t("workflows.stepsModal.newStep","+ Novo passo")}</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input
                 value={form.name}
                 onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                placeholder="Nome do passo"
+                placeholder={t("workflows.stepsModal.namePlaceholder","Nome do passo")}
                 style={inputStyle}
               />
               <div style={{ display: "flex", gap: 8 }}>
@@ -252,7 +254,7 @@ function StepEditorModal({
                     checked={form.approval_required}
                     onChange={e => setForm(f => ({ ...f, approval_required: e.target.checked }))}
                   />
-                  Requer aprovação
+                  {t("workflows.stepsModal.requireApproval","Requer aprovação")}
                 </label>
               </div>
               <button
@@ -260,7 +262,7 @@ function StepEditorModal({
                 disabled={!form.name.trim() || addMut.isPending}
                 style={btnPrimary}
               >
-                {addMut.isPending ? "Adicionando…" : "Adicionar passo"}
+                {addMut.isPending ? t("workflows.stepsModal.adding","Adicionando…") : t("workflows.stepsModal.addStep","Adicionar passo")}
               </button>
             </div>
           </div>
@@ -269,9 +271,9 @@ function StepEditorModal({
 
       {confirmDeleteId && (
         <ConfirmModal
-          title="Remover passo"
-          message="Remover este passo permanentemente?"
-          confirmLabel="Remover"
+          title={t("workflows.stepsModal.removeStep","Remover passo")}
+          message={t("workflows.stepsModal.removeConfirm","Remover este passo permanentemente?")}
+          confirmLabel={t("common.remove","Remover")}
           onConfirm={() => deleteMut.mutate(confirmDeleteId)}
           onCancel={() => setConfirmDeleteId(null)}
         />
@@ -291,6 +293,7 @@ function RunDetailPanel({
   tenantId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const { data: run, isLoading } = useQuery<RunDetail>({
@@ -334,7 +337,7 @@ function RunDetailPanel({
       }}>
         <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div>
-            <span style={{ fontWeight: 600 }}>Detalhes da execução</span>
+            <span style={{ fontWeight: 600 }}>{t("workflows.runDetail.title","Detalhes da execução")}</span>
             {run && (
               <span style={{ marginLeft: 10 }}>
                 <StatusBadge status={run.status} map={RUN_VARIANTS} labels={RUN_LABELS} />
@@ -343,7 +346,7 @@ function RunDetailPanel({
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {run && ["running", "waiting_approval"].includes(run.status) && (
-              <button onClick={() => cancelMut.mutate()} style={{ ...btnSecondary, fontSize: 12 }}>Cancelar execução</button>
+              <button onClick={() => cancelMut.mutate()} style={{ ...btnSecondary, fontSize: 12 }}>{t("workflows.runDetail.cancelRun","Cancelar execução")}</button>
             )}
             <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--fg-muted)", fontSize: 20 }}>×</button>
           </div>
@@ -353,9 +356,9 @@ function RunDetailPanel({
           {run && (
             <>
               <div style={{ display: "flex", gap: 24, marginBottom: 20, fontSize: 13, color: "var(--fg-muted)" }}>
-                <span>Início: {fmt.dt(run.started_at)}</span>
-                {run.finished_at && <span>Fim: {fmt.dt(run.finished_at)}</span>}
-                <span>Passos: {run.done_steps}/{run.total_steps}</span>
+                <span>{t("workflows.runDetail.start","Início:")} {fmt.dt(run.started_at)}</span>
+                {run.finished_at && <span>{t("workflows.runDetail.end","Fim:")} {fmt.dt(run.finished_at)}</span>}
+                <span>{t("workflows.runDetail.stepsProgress","Passos:")} {run.done_steps}/{run.total_steps}</span>
               </div>
               {run.step_runs.map((sr, idx) => (
                 <div key={sr.id} style={{
@@ -370,19 +373,19 @@ function RunDetailPanel({
                   </div>
                   {sr.step_type !== "noop" && (
                     <div style={{ fontSize: 12, color: "var(--fg-muted)", marginLeft: 30, marginBottom: 6 }}>
-                      Tipo: {sr.step_type}
-                      {sr.approval_required && " · Requer aprovação"}
+                      {t("workflows.runDetail.type","Tipo:")} {sr.step_type}
+                      {sr.approval_required && ` · ${t("workflows.stepsModal.requireApproval","Requer aprovação")}`}
                     </div>
                   )}
                   {sr.rejection_reason && (
                     <div style={{ marginLeft: 30, fontSize: 12, color: "#dc2626", marginBottom: 6 }}>
-                      Motivo de rejeição: {sr.rejection_reason}
+                      {t("workflows.runDetail.rejectionReason","Motivo de rejeição:")} {sr.rejection_reason}
                     </div>
                   )}
                   {sr.status === "running" && (
                     <div style={{ marginLeft: 30, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
                       <input
-                        placeholder="Output (opcional)"
+                        placeholder={t("workflows.runDetail.outputOptional","Output (opcional)")}
                         value={outputInput[sr.id] || ""}
                         onChange={e => setOutputInput(o => ({ ...o, [sr.id]: e.target.value }))}
                         style={{ ...inputStyle, flex: 1, minWidth: 160 }}
@@ -391,7 +394,7 @@ function RunDetailPanel({
                         onClick={() => completeMut.mutate({ stepRunId: sr.id, output: outputInput[sr.id] })}
                         disabled={completeMut.isPending}
                         style={btnPrimary}
-                      >Concluir passo</button>
+                      >{t("workflows.runDetail.completeStep","Concluir passo")}</button>
                     </div>
                   )}
                   {sr.status === "waiting_approval" && (
@@ -400,11 +403,11 @@ function RunDetailPanel({
                         onClick={() => approveMut.mutate(sr.id)}
                         disabled={approveMut.isPending}
                         style={{ ...btnPrimary, background: "#16a34a" }}
-                      >Aprovar</button>
+                      >{t("workflows.runDetail.approve","Aprovar")}</button>
                       <button
                         onClick={() => setRejectId(sr.id)}
                         style={{ ...btnSecondary, color: "#dc2626", borderColor: "#dc2626" }}
-                      >Rejeitar</button>
+                      >{t("workflows.runDetail.reject","Rejeitar")}</button>
                     </div>
                   )}
                 </div>
@@ -416,20 +419,20 @@ function RunDetailPanel({
 
       {rejectId && (
         <ConfirmModal
-          title="Rejeitar passo"
+          title={t("workflows.runDetail.rejectStep","Rejeitar passo")}
           message={
             <div>
-              <div style={{ marginBottom: 8 }}>Informe o motivo da rejeição:</div>
+              <div style={{ marginBottom: 8 }}>{t("workflows.runDetail.rejectReason","Informe o motivo da rejeição:")}</div>
               <input
                 autoFocus
                 value={rejectReason}
                 onChange={e => setRejectReason(e.target.value)}
-                placeholder="Motivo (opcional)"
+                placeholder={t("workflows.runDetail.reasonOptional","Motivo (opcional)")}
                 style={inputStyle}
               />
             </div>
           }
-          confirmLabel="Rejeitar"
+          confirmLabel={t("workflows.runDetail.reject","Rejeitar")}
           onConfirm={() => rejectMut.mutate({ stepRunId: rejectId, reason: rejectReason })}
           onCancel={() => { setRejectId(null); setRejectReason(""); }}
         />
@@ -458,7 +461,7 @@ function CloneModal({ workflow, onClose }: { workflow: Workflow; onClose: () => 
       message={
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div>
-            <label style={{ fontSize: 13, fontWeight: 500 }}>Tenant de destino (UUID)</label>
+            <label style={{ fontSize: 13, fontWeight: 500 }}>{t("workflows.clone.tenantLabel","Tenant de destino (UUID)")}</label>
             <input
               autoFocus
               value={targetTenantId}
@@ -468,7 +471,7 @@ function CloneModal({ workflow, onClose }: { workflow: Workflow; onClose: () => 
             />
           </div>
           <div>
-            <label style={{ fontSize: 13, fontWeight: 500 }}>Novo nome (opcional)</label>
+            <label style={{ fontSize: 13, fontWeight: 500 }}>{t("workflows.clone.newNameLabel","Novo nome (opcional)")}</label>
             <input
               value={newName}
               onChange={e => setNewName(e.target.value)}
@@ -476,10 +479,10 @@ function CloneModal({ workflow, onClose }: { workflow: Workflow; onClose: () => 
               style={{ ...inputStyle, marginTop: 4 }}
             />
           </div>
-          {cloneMut.isError && <div style={{ color: "#dc2626", fontSize: 13 }}>Erro ao clonar. Verifique o UUID do tenant.</div>}
+          {cloneMut.isError && <div style={{ color: "#dc2626", fontSize: 13 }}>{t("workflows.clone.error","Erro ao clonar. Verifique o UUID do tenant.")}</div>}
         </div>
       }
-      confirmLabel="Clonar"
+      confirmLabel={t("workflows.clone.confirm","Clonar")}
       onConfirm={() => targetTenantId.trim() && cloneMut.mutate()}
       onCancel={onClose}
     />
@@ -575,27 +578,27 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20 }}>
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 700, margin: 0 }}>{t("nav.workflows", "Workflows")}</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--fg-muted)" }}>Fluxos sequenciais com aprovação por etapa</p>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--fg-muted)" }}>{t("workflows.subtitle","Fluxos sequenciais com aprovação por etapa")}</p>
         </div>
         {tab === "flows" && (
           <button onClick={() => setShowNew(true)} style={btnPrimary}>
             <Plus size={14} style={{ verticalAlign: "middle", marginRight: 4 }} />
-            Novo fluxo
+            {t("workflows.newFlow","Novo fluxo")}
           </button>
         )}
       </div>
 
       {/* Tabs */}
       <div style={{ display: "flex", gap: 0, borderBottom: "1px solid var(--border)", marginBottom: 24 }}>
-        {(["flows", "runs"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)} style={{
+        {(["flows", "runs"] as const).map(tabKey => (
+          <button key={tabKey} onClick={() => setTab(tabKey)} style={{
             padding: "8px 18px", border: "none", background: "none", cursor: "pointer",
-            fontWeight: tab === t ? 600 : 400,
-            color: tab === t ? "var(--accent)" : "var(--fg-muted)",
-            borderBottom: tab === t ? "2px solid var(--accent)" : "2px solid transparent",
+            fontWeight: tab === tabKey ? 600 : 400,
+            color: tab === tabKey ? "var(--accent)" : "var(--fg-muted)",
+            borderBottom: tab === tabKey ? "2px solid var(--accent)" : "2px solid transparent",
             marginBottom: -1, fontSize: 14,
           }}>
-            {t === "flows" ? "Fluxos" : "Execuções"}
+            {tabKey === "flows" ? t("workflows.tab.flows","Fluxos") : t("workflows.tab.runs","Execuções")}
           </button>
         ))}
       </div>
@@ -603,15 +606,15 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
       {/* New workflow form */}
       {tab === "flows" && showNew && (
         <div style={{ padding: 16, borderRadius: 10, border: "1px solid var(--border)", background: "var(--bg-subtle)", marginBottom: 20 }}>
-          <div style={{ fontWeight: 600, marginBottom: 12 }}>Novo fluxo</div>
+          <div style={{ fontWeight: 600, marginBottom: 12 }}>{t("workflows.newFlow","Novo fluxo")}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <input value={newName} onChange={e => setNewName(e.target.value)} placeholder="Nome do fluxo *" style={inputStyle} />
-            <input value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder="Descrição" style={inputStyle} />
+            <input value={newName} onChange={e => setNewName(e.target.value)} placeholder={t("workflows.form.namePlaceholder","Nome do fluxo *")} style={inputStyle} />
+            <input value={newDesc} onChange={e => setNewDesc(e.target.value)} placeholder={t("workflows.form.descPlaceholder","Descrição")} style={inputStyle} />
             <div style={{ display: "flex", gap: 8 }}>
               <button onClick={() => newName.trim() && createMut.mutate({ name: newName, description: newDesc })} style={btnPrimary} disabled={!newName.trim() || createMut.isPending}>
-                {createMut.isPending ? "Criando…" : "Criar"}
+                {createMut.isPending ? t("workflows.form.creating","Criando…") : t("common.create","Criar")}
               </button>
-              <button onClick={() => { setShowNew(false); setNewName(""); setNewDesc(""); }} style={btnSecondary}>Cancelar</button>
+              <button onClick={() => { setShowNew(false); setNewName(""); setNewDesc(""); }} style={btnSecondary}>{t("common.cancel","Cancelar")}</button>
             </div>
           </div>
         </div>
@@ -620,10 +623,10 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
       {/* Flows tab */}
       {tab === "flows" && (
         <>
-          {isLoading && <div style={{ textAlign: "center", padding: 40, color: "var(--fg-muted)" }}>Carregando…</div>}
+          {isLoading && <div style={{ textAlign: "center", padding: 40, color: "var(--fg-muted)" }}>{t("common.loading","Carregando…")}</div>}
           {!isLoading && active.length === 0 && !showNew && (
             <div style={{ textAlign: "center", padding: 48, color: "var(--fg-muted)" }}>
-              Nenhum fluxo criado. Clique em <strong>Novo fluxo</strong> para começar.
+              {t("workflows.empty","Nenhum fluxo criado. Clique em Novo fluxo para começar.")}
             </div>
           )}
           {active.length > 0 && (
@@ -631,7 +634,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                    {["Nome", "Passos", "Último run", "Ações"].map(h => (
+                    {[t("workflows.tableHeaders.name","Nome"), t("workflows.tableHeaders.steps","Passos"), t("workflows.tableHeaders.lastRun","Último run"), t("workflows.tableHeaders.actions","Ações")].map(h => (
                       <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)" }}>{h}</th>
                     ))}
                   </tr>
@@ -642,7 +645,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
                       <td style={{ padding: "12px 14px" }}>
                         <div style={{ fontWeight: 500 }}>{w.name}</div>
                         {w.description && <div style={{ fontSize: 12, color: "var(--fg-muted)" }}>{w.description}</div>}
-                        {w.cloned_from && <div style={{ fontSize: 11, color: "#6b7280" }}>Clonado</div>}
+                        {w.cloned_from && <div style={{ fontSize: 11, color: "#6b7280" }}>{t("workflows.cloned","Clonado")}</div>}
                       </td>
                       <td style={{ padding: "12px 14px", fontSize: 13 }}>{w.step_count}</td>
                       <td style={{ padding: "12px 14px" }}>
@@ -655,15 +658,15 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
                           <button
                             onClick={() => startRunMut.mutate(w.id)}
                             disabled={w.step_count === 0 || startRunMut.isPending}
-                            title={w.step_count === 0 ? "Adicione passos primeiro" : "Executar"}
+                            title={w.step_count === 0 ? t("workflows.addStepsFirst","Adicione passos primeiro") : t("workflows.execute","Executar")}
                             style={{ ...btnPrimary, fontSize: 12, padding: "4px 10px" }}
                           >
                             <Play size={12} style={{ verticalAlign: "middle", marginRight: 3 }} />
-                            Executar
+                            {t("workflows.execute","Executar")}
                           </button>
-                          <button onClick={() => setStepEditorId(w.id)} title="Passos" style={{ ...btnSecondary, fontSize: 12, padding: "4px 10px" }}>
+                          <button onClick={() => setStepEditorId(w.id)} title={t("workflows.steps","Passos")} style={{ ...btnSecondary, fontSize: 12, padding: "4px 10px" }}>
                             <Settings size={12} style={{ verticalAlign: "middle", marginRight: 3 }} />
-                            Passos
+                            {t("workflows.steps","Passos")}
                           </button>
                           <button onClick={() => setCloneWorkflow(w)} title="Clonar para outro tenant" style={{ ...btnSecondary, fontSize: 12, padding: "4px 10px" }}>
                             <Copy size={12} style={{ verticalAlign: "middle" }} />
@@ -682,7 +685,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
           {archived.length > 0 && (
             <details style={{ marginTop: 8 }}>
               <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--fg-muted)", marginBottom: 10 }}>
-                Arquivados ({archived.length})
+                {t("workflows.archived","Arquivados ({{count}})", {count: archived.length})}
               </summary>
               {archived.map(w => (
                 <div key={w.id} style={{ padding: "8px 14px", borderRadius: 6, background: "var(--bg-subtle)", marginBottom: 6, fontSize: 13, color: "var(--fg-muted)" }}>
@@ -699,7 +702,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
         <>
           {runs.length === 0 && (
             <div style={{ textAlign: "center", padding: 48, color: "var(--fg-muted)" }}>
-              Nenhuma execução registrada.
+              {t("workflows.noRuns","Nenhuma execução registrada.")}
             </div>
           )}
           {runs.length > 0 && (
@@ -707,7 +710,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ borderBottom: "1px solid var(--border)", background: "var(--bg-subtle)" }}>
-                    {["Fluxo", "Status", "Progresso", "Início", ""].map(h => (
+                    {[t("workflows.tableHeaders.flow","Fluxo"), t("workflows.tableHeaders.status","Status"), t("workflows.tableHeaders.progress","Progresso"), t("workflows.tableHeaders.start","Início"), ""].map(h => (
                       <th key={h} style={{ padding: "10px 14px", textAlign: "left", fontSize: 12, fontWeight: 600, color: "var(--fg-muted)" }}>{h}</th>
                     ))}
                   </tr>
@@ -736,7 +739,7 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
                       <td style={{ padding: "12px 14px", fontSize: 13, color: "var(--fg-muted)" }}>{fmt.dt(r.started_at)}</td>
                       <td style={{ padding: "12px 14px" }}>
                         <button onClick={() => setViewingRunId(r.id)} style={{ ...btnSecondary, fontSize: 12, padding: "4px 10px" }}>
-                          Ver detalhes
+                          {t("workflows.viewDetails","Ver detalhes")}
                         </button>
                       </td>
                     </tr>
@@ -771,9 +774,9 @@ export function WorkflowsPage({ tenantId }: { tenantId: string }) {
 
       {confirmArchiveId && (
         <ConfirmModal
-          title="Arquivar fluxo"
-          message="Arquivar este fluxo? Execuções em andamento não são afetadas."
-          confirmLabel="Arquivar"
+          title={t("workflows.archiveTitle","Arquivar fluxo")}
+          message={t("workflows.archiveConfirm","Arquivar este fluxo? Execuções em andamento não são afetadas.")}
+          confirmLabel={t("workflows.archive","Arquivar")}
           onConfirm={() => archiveMut.mutate(confirmArchiveId)}
           onCancel={() => setConfirmArchiveId(null)}
         />

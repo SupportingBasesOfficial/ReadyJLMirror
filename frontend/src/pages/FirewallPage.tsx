@@ -162,6 +162,7 @@ function RuleModal({
   tenantId: string;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     position: rule?.position ?? 100,
@@ -207,7 +208,7 @@ function RuleModal({
         onChange={(e) => setForm((p) => ({ ...p, [key]: e.target.value }))}
         className="w-full px-3 py-2 rounded border border-[var(--border)] bg-[var(--surface)] text-sm text-[var(--text)] focus:outline-none focus:ring-2 focus:ring-blue-500"
       >
-        {options.map((o) => <option key={o} value={o}>{o || "(qualquer)"}</option>)}
+        {options.map((o) => <option key={o} value={o}>{o || t("firewall.ruleModal.anyOption","(qualquer)")}</option>)}
       </select>
     </div>
   );
@@ -230,27 +231,27 @@ function RuleModal({
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
           <h3 className="text-base font-semibold text-[var(--text)]">
-            {rule ? "Editar regra" : "Nova regra"}
+{rule ? t("firewall.ruleModal.editTitle","Editar regra") : t("firewall.ruleModal.newTitle","Nova regra")}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
         </div>
         <div className="p-5 flex flex-col gap-3">
           <div className="grid grid-cols-3 gap-3">
-            {sel("action", "Ação", ACTIONS)}
-            {sel("direction", "Direção", DIRECTIONS)}
-            {sel("protocol", "Protocolo", PROTOCOLS)}
+            {sel("action", t("firewall.ruleModal.action","Ação"), ACTIONS)}
+            {sel("direction", t("firewall.ruleModal.direction","Direção"), DIRECTIONS)}
+            {sel("protocol", t("firewall.ruleModal.protocol","Protocolo"), PROTOCOLS)}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {txt("src_ip", "IP origem", "0.0.0.0/0")}
-            {txt("src_port", "Porta origem", "80")}
+            {txt("src_ip", t("firewall.ruleModal.srcIp","IP origem"), "0.0.0.0/0")}
+            {txt("src_port", t("firewall.ruleModal.srcPort","Porta origem"), "80")}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {txt("dst_ip", "IP destino", "0.0.0.0/0")}
-            {txt("dst_port", "Porta destino", "443")}
+            {txt("dst_ip", t("firewall.ruleModal.dstIp","IP destino"), "0.0.0.0/0")}
+            {txt("dst_port", t("firewall.ruleModal.dstPort","Porta destino"), "443")}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Posição</label>
+              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{t("firewall.ruleModal.position","Posição")}</label>
               <input
                 type="number"
                 value={form.position}
@@ -266,21 +267,21 @@ function RuleModal({
                   onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))}
                   className="rounded"
                 />
-                <span className="text-sm text-[var(--text)]">Habilitada</span>
+                <span className="text-sm text-[var(--text)]">{t("firewall.ruleModal.enabled","Habilitada")}</span>
               </label>
             </div>
           </div>
-          {txt("comment", "Comentário", "ex: Permite HTTP de qualquer origem")}
+          {txt("comment", t("firewall.ruleModal.comment","Comentário"), "ex: Permite HTTP de qualquer origem")}
           {save.isError && <p className="text-xs text-red-500">{String(save.error)}</p>}
         </div>
         <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">{t("common.cancel","Cancelar")}</button>
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending}
             className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {save.isPending ? "Salvando…" : "Salvar"}
+            {save.isPending ? t("firewall.ruleModal.saving","Salvando…") : t("common.save","Salvar")}
           </button>
         </div>
       </div>
@@ -297,6 +298,7 @@ function RulesetModal({
   onClose: () => void;
   tenantId: string;
 }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: ruleset?.name ?? "",
@@ -343,20 +345,20 @@ function RulesetModal({
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
           <h3 className="text-base font-semibold text-[var(--text)]">
-            {ruleset ? "Editar ruleset" : "Novo ruleset"}
+{ruleset ? t("firewall.rulesetModal.editTitle","Editar ruleset") : t("firewall.rulesetModal.newTitle","Novo ruleset")}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
         </div>
         <div className="p-5 flex flex-col gap-3">
-          {fld("name", "Nome *")}
-          {fld("description", "Descrição")}
+          {fld("name", t("firewall.rulesetModal.nameLabel","Nome *"))}
+          {fld("description", t("firewall.rulesetModal.descLabel","Descrição"))}
           <div className="grid grid-cols-3 gap-3">
-            {fld("target_host", "Host SSH")}
-            {fld("target_port", "Porta", "number")}
-            {fld("target_user", "Usuário")}
+            {fld("target_host", t("firewall.rulesetModal.hostLabel","Host SSH"))}
+            {fld("target_port", t("firewall.rulesetModal.portLabel","Porta"), "number")}
+            {fld("target_user", t("firewall.rulesetModal.userLabel","Usuário"))}
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Backend</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{t("firewall.rulesetModal.backendLabel","Backend")}</label>
             <select
               value={form.backend}
               onChange={(e) => setForm((p) => ({ ...p, backend: e.target.value }))}
@@ -365,17 +367,17 @@ function RulesetModal({
               {BACKENDS.map((b) => <option key={b} value={b}>{b}</option>)}
             </select>
           </div>
-          {fld("credential_ref", "Referência de credencial (opcional)", "text", { placeholder: "ex: cred-ssh-prod-1" })}
+          {fld("credential_ref", t("firewall.rulesetModal.credentialLabel","Referência de credencial (opcional)"), "text", { placeholder: "ex: cred-ssh-prod-1" })}
           <label className="flex items-center gap-2 cursor-pointer">
             <input type="checkbox" checked={form.enabled} onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))} className="rounded" />
-            <span className="text-sm text-[var(--text)]">Habilitado</span>
+            <span className="text-sm text-[var(--text)]">{t("firewall.rulesetModal.enabled","Habilitado")}</span>
           </label>
           {save.isError && <p className="text-xs text-red-500">{String(save.error)}</p>}
         </div>
         <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">{t("common.cancel","Cancelar")}</button>
           <button onClick={() => save.mutate()} disabled={save.isPending || !form.name.trim()} className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
-            {save.isPending ? "Salvando…" : "Salvar"}
+            {save.isPending ? t("firewall.rulesetModal.saving","Salvando…") : t("common.save","Salvar")}
           </button>
         </div>
       </div>
@@ -386,6 +388,7 @@ function RulesetModal({
 type PanelView = "rules" | "deployments" | "versions";
 
 function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [panel, setPanel] = useState<PanelView>("rules");
   const [ruleModal, setRuleModal] = useState<{ open: boolean; rule?: FirewallRule | null }>({ open: false });
@@ -458,16 +461,16 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
     <div className="border-t border-gray-100 bg-gray-50/50">
       {/* panel nav */}
       <div className="flex items-center gap-1 px-4 py-2 border-b border-gray-100">
-        {tabBtn("rules", `Regras (${rules.length})`)}
-        {tabBtn("deployments", "Deploys")}
-        {tabBtn("versions", "Versões")}
+        {tabBtn("rules", t("firewall.detail.rulesTab","Regras ({{count}})", {count: rules.length}))}
+        {tabBtn("deployments", t("firewall.detail.deploysTab","Deploys"))}
+        {tabBtn("versions", t("firewall.detail.versionsTab","Versões"))}
         <div className="flex-1" />
         {panel === "rules" && (
           <button
             onClick={() => setRuleModal({ open: true, rule: null })}
             className="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-[var(--surface-2)] text-[var(--text)] hover:bg-gray-300"
           >
-            <Plus size={12} /> Regra
+            <Plus size={12} /> {t("firewall.detail.addRule","+ Regra")}
           </button>
         )}
         <button
@@ -482,19 +485,19 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
       {/* Rules panel */}
       {panel === "rules" && (
         rules.length === 0 ? (
-          <div className="p-4 text-xs text-gray-400 text-center">Nenhuma regra. Clique em "+ Regra" para adicionar.</div>
+          <div className="p-4 text-xs text-gray-400 text-center">{t("firewall.detail.noRules","Nenhuma regra. Clique em \"+ Regra\" para adicionar.")}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-gray-500 bg-[var(--surface-2)]">
                   <th className="px-2 py-1.5 text-right font-medium w-10">#</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Ação</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Direção</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Protocolo</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Origem</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Destino</th>
-                  <th className="px-2 py-1.5 text-left font-medium">Comentário</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colAction","Ação")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colDirection","Direção")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colProtocol","Protocolo")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colSrc","Origem")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colDst","Destino")}</th>
+                  <th className="px-2 py-1.5 text-left font-medium">{t("firewall.detail.colComment","Comentário")}</th>
                   <th className="px-2 py-1.5 text-left font-medium"></th>
                   <th className="px-2 py-1.5 w-24"></th>
                 </tr>
@@ -520,16 +523,16 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
       {/* Deployments panel */}
       {panel === "deployments" && (
         deployments.length === 0 ? (
-          <div className="p-4 text-xs text-gray-400 text-center">Nenhum deploy realizado.</div>
+          <div className="p-4 text-xs text-gray-400 text-center">{t("firewall.detail.noDeploys","Nenhum deploy realizado.")}</div>
         ) : (
           <table className="w-full text-xs">
             <thead>
               <tr className="text-gray-500 bg-[var(--surface-2)]">
-                <th className="px-3 py-1.5 text-left font-medium">Status</th>
-                <th className="px-3 py-1.5 text-left font-medium">Iniciado</th>
-                <th className="px-3 py-1.5 text-left font-medium">Duração</th>
-                <th className="px-3 py-1.5 text-left font-medium">Trigger</th>
-                <th className="px-3 py-1.5 text-left font-medium">Erro</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colStatus","Status")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colStarted","Iniciado")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colDuration","Duração")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colTrigger","Trigger")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colError","Erro")}</th>
               </tr>
             </thead>
             <tbody>
@@ -556,15 +559,15 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
       {/* Versions panel */}
       {panel === "versions" && (
         versions.length === 0 ? (
-          <div className="p-4 text-xs text-gray-400 text-center">Nenhuma versão. Realize um deploy para criar um snapshot.</div>
+          <div className="p-4 text-xs text-gray-400 text-center">{t("firewall.detail.noVersions","Nenhuma versão. Realize um deploy para criar um snapshot.")}</div>
         ) : (
           <table className="w-full text-xs">
             <thead>
               <tr className="text-gray-500 bg-[var(--surface-2)]">
-                <th className="px-3 py-1.5 text-left font-medium">Data</th>
-                <th className="px-3 py-1.5 text-left font-medium">Regras</th>
-                <th className="px-3 py-1.5 text-left font-medium">Por</th>
-                <th className="px-3 py-1.5 text-left font-medium">Comentário</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colDate","Data")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colRules","Regras")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colBy","Por")}</th>
+                <th className="px-3 py-1.5 text-left font-medium">{t("firewall.detail.colCommentV","Comentário")}</th>
               </tr>
             </thead>
             <tbody>
@@ -593,17 +596,17 @@ function RulesetDetail({ ruleset, tenantId }: { ruleset: Ruleset; tenantId: stri
       )}
       <ConfirmModal
         open={showDeployConfirm}
-        title="Confirmar deploy"
-        message="Fazer deploy das regras atuais para o host?"
-        confirmLabel="Deploy"
+        title={t("firewall.detail.deployTitle","Confirmar deploy")}
+        message={t("firewall.detail.deployConfirm","Fazer deploy das regras atuais para o host?")}
+        confirmLabel={t("firewall.detail.deployLabel","Deploy")}
         onConfirm={() => { deploy.mutate(); setShowDeployConfirm(false); }}
         onCancel={() => setShowDeployConfirm(false)}
       />
       <ConfirmModal
         open={!!deleteRuleId}
-        title="Excluir regra"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("firewall.detail.deleteRuleTitle","Excluir regra")}
+        message={t("firewall.deleteConfirm","Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete","Excluir")}
         onConfirm={() => { deleteRule.mutate(deleteRuleId!); setDeleteRuleId(null); }}
         onCancel={() => setDeleteRuleId(null)}
       />
@@ -649,16 +652,16 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
           onClick={() => setModal({ open: true, ruleset: null })}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
         >
-          <Plus size={15} /> Novo ruleset
+          <Plus size={15} /> {t("firewall.newRuleset","Novo ruleset")}
         </button>
       </div>
 
       {isLoading ? (
-        <div className="text-sm text-gray-400">Carregando rulesets...</div>
+        <div className="text-sm text-gray-400">{t("firewall.loading","Carregando rulesets...")}</div>
       ) : rulesets.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <ShieldCheck size={32} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Nenhum ruleset configurado.</p>
+          <p className="text-sm">{t("firewall.empty","Nenhum ruleset configurado.")}</p>
         </div>
       ) : (
         <div className="bg-[var(--surface)] rounded-xl border border-[var(--border)] overflow-hidden">
@@ -674,10 +677,10 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm text-[var(--text)]">{rs.name}</span>
                       <span className="text-xs text-gray-400 bg-[var(--surface-2)] px-1.5 py-0.5 rounded font-mono">{rs.backend}</span>
-                      {!rs.enabled && <span className="text-xs text-gray-400 italic">desabilitado</span>}
+                      {!rs.enabled && <span className="text-xs text-gray-400 italic">{t("firewall.disabled","desabilitado")}</span>}
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5 font-mono">
-                      {rs.target_user}@{rs.target_host}:{rs.target_port} · {rs.rule_count} regra{rs.rule_count !== 1 ? "s" : ""}
+                      {rs.target_user}@{rs.target_host}:{rs.target_port} · {rs.rule_count} {rs.rule_count !== 1 ? t("firewall.rules_plural","regras") : t("firewall.rule","regra")}
                     </p>
                   </div>
                   <div className="flex-shrink-0 text-right">
@@ -689,20 +692,20 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
                         </span>
                       </div>
                     ) : (
-                      <span className="text-xs text-gray-400">sem deploy</span>
+                      <span className="text-xs text-gray-400">{t("firewall.noDeploy","sem deploy")}</span>
                     )}
                   </div>
                   <div className="flex-shrink-0 flex items-center gap-1">
                     <button
                       onClick={() => setModal({ open: true, ruleset: rs })}
-                      title="Editar"
+                      title={t("common.edit","Editar")}
                       className="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-[var(--surface-2)]"
                     >
                       <Edit2 size={14} />
                     </button>
                     <button
                       onClick={() => setDeleteRulesetId(rs.ruleset_id)}
-                      title="Excluir"
+                      title={t("common.delete","Excluir")}
                       className="p-1.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
                       <Trash2 size={14} />
@@ -725,9 +728,9 @@ export function FirewallPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!deleteRulesetId}
-        title="Excluir ruleset"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("firewall.deleteTitle","Excluir ruleset")}
+        message={t("firewall.deleteConfirm","Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete","Excluir")}
         onConfirm={() => { deleteRuleset.mutate(deleteRulesetId!); setDeleteRulesetId(null); }}
         onCancel={() => setDeleteRulesetId(null)}
       />

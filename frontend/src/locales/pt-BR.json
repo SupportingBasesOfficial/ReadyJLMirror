@@ -515,7 +515,72 @@
   "ir": {
     "title": "Resposta a Incidentes",
     "tabEvents": "Eventos",
-    "tabPolicy": "Política"
+    "tabPolicy": "Política",
+    "eventDetail": {
+      "title": "Evento de Erro — Detalhes",
+      "actions": "Ações",
+      "back": "Voltar",
+      "ticketCreated": "Ticket ITSM criado com sucesso.",
+      "ticketError": "Erro ao criar ticket ITSM.",
+      "markedProcessed": "Evento marcado como processado.",
+      "markProcessedError": "Erro ao marcar evento como processado.",
+      "assignError": "Erro ao atribuir evento.",
+      "colApp": "Aplicação",
+      "colCode": "Código do erro",
+      "colMsg": "Mensagem",
+      "colOccurredAt": "Ocorreu em",
+      "colReceivedAt": "Recebido em",
+      "colOperation": "Operação",
+      "colPrincipal": "Principal",
+      "openTicket": "Abrir ticket ITSM",
+      "ticketCreateFail": "Falha ao criar ticket.",
+      "ticketCreatedShort": "Ticket criado.",
+      "markProcessed": "Marcar como processado",
+      "markProcessedFail": "Falha ao atualizar status.",
+      "assignTo": "Atribuir a…",
+      "assignPlaceholder": "Nome ou e-mail do responsável",
+      "assign": "Atribuir",
+      "assignFail": "Falha ao atribuir."
+    },
+    "events": {
+      "description": "Eventos de erro de aplicações integradas via webhook G11.",
+      "loadError": "Falha ao carregar eventos.",
+      "empty": "Nenhum evento de erro registrado.",
+      "colSeverity": "Severidade",
+      "colApp": "Aplicação",
+      "colCode": "Código",
+      "colMsg": "Mensagem",
+      "colStatus": "Status",
+      "colOccurredAt": "Ocorreu em"
+    },
+    "policy": {
+      "description": "Define o comportamento automático ao receber eventos de erro de aplicações.",
+      "title": "Política de Resposta a Incidentes",
+      "updatedAt": "atualizado em ",
+      "loadError": "Falha ao carregar política.",
+      "severityLabel": "Severidade mínima para acionar",
+      "autoTicketLabel": "Abrir ticket automaticamente",
+      "autoTicketDesc": "Cria um ticket ITSM quando o limiar de severidade for atingido.",
+      "manualLabel": "Apenas ação manual",
+      "manualDesc": "Desativa todas as ações automáticas — requer intervenção manual.",
+      "channelsLabel": "Canais de notificação",
+      "selectHint": "(selecione um ou mais)",
+      "scriptsLabel": "Scripts de automação a disparar",
+      "save": "Salvar política",
+      "saveFail": "Falha ao salvar. Tente novamente.",
+      "saveSuccess": "Política salva com sucesso.",
+      "toastSuccess": "Política salva com sucesso."
+    },
+    "channels": {
+      "loading": "Carregando canais…",
+      "empty": "Nenhum canal configurado. ",
+      "configure": "Adicione em Canais de Notificação."
+    },
+    "scripts": {
+      "loading": "Carregando scripts…",
+      "empty": "Nenhum script de automação ativo. ",
+      "configure": "Crie em Automação."
+    }
   },
   "kb": {
     "title": "Base de Conhecimento",
@@ -647,7 +712,8 @@
       "activeAlerts": "Alertas ativos",
       "critical": "Críticos",
       "degraded": "Degradados",
-      "activeSources": "Fontes ativas"
+      "activeSources": "Fontes ativas",
+      "maintenance": "manutenção"
     },
     "tableHeaders": {
       "severity": "Severidade",
@@ -666,7 +732,21 @@
     "noOpenIncidents": "Nenhum incidente aberto.",
     "viewAll": "Ver todos →",
     "noChanges": "Nenhuma mudança em andamento.",
-    "viewAllChanges": "Ver todas →"
+    "viewAllChanges": "Ver todas →",
+    "templateSaved": "✓ Template salvo!",
+    "followingTemplate": "Seguindo template do administrador",
+    "restoreTemplate": "Restaurar template do administrador",
+    "tvModeNote": "TV Mode e novos usuários seguirão este template.",
+    "incidentState": {
+      "inProgress": "em andamento",
+      "open": "aberto"
+    },
+    "rfcState": {
+      "implementing": "implementando",
+      "review": "em revisão",
+      "approved": "aprovado",
+      "scheduled": "agendado"
+    }
   },
   "users": {
     "title": "Usuários",
@@ -1470,5 +1550,349 @@
     "path": "Path",
     "count": "Req",
     "latencyLegend": "Latência:"
+  },
+  "workflows": {
+    "status": {
+      "running": "Executando",
+      "waiting_approval": "Ag. aprovação",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "cancelled": "Cancelado",
+      "pending": "Pendente",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado"
+    },
+    "tab": {
+      "flows": "Fluxos",
+      "runs": "Execuções"
+    },
+    "subtitle": "Fluxos sequenciais com aprovação por etapa",
+    "newFlow": "Novo fluxo",
+    "execute": "Executar",
+    "steps": "Passos",
+    "cloned": "Clonado",
+    "archived": "Arquivados ({{count}})",
+    "addStepsFirst": "Adicione passos primeiro",
+    "empty": "Nenhum fluxo criado. Clique em Novo fluxo para começar.",
+    "noRuns": "Nenhuma execução registrada.",
+    "viewDetails": "Ver detalhes",
+    "archiveTitle": "Arquivar fluxo",
+    "archiveConfirm": "Arquivar este fluxo? Execuções em andamento não são afetadas.",
+    "archive": "Arquivar",
+    "tableHeaders": {
+      "name": "Nome",
+      "steps": "Passos",
+      "lastRun": "Último run",
+      "actions": "Ações",
+      "flow": "Fluxo",
+      "status": "Status",
+      "progress": "Progresso",
+      "start": "Início"
+    },
+    "form": {
+      "namePlaceholder": "Nome do fluxo *",
+      "descPlaceholder": "Descrição",
+      "creating": "Criando…"
+    },
+    "stepsModal": {
+      "title": "Passos do fluxo",
+      "empty": "Nenhum passo. Adicione abaixo.",
+      "namePlaceholder": "Nome do passo",
+      "requireApproval": "Requer aprovação",
+      "newStep": "+ Novo passo",
+      "adding": "Adicionando…",
+      "addStep": "Adicionar passo",
+      "removeStep": "Remover passo",
+      "removeConfirm": "Remover este passo permanentemente?"
+    },
+    "runDetail": {
+      "title": "Detalhes da execução",
+      "cancelRun": "Cancelar execução",
+      "start": "Início:",
+      "end": "Fim:",
+      "stepsProgress": "Passos:",
+      "type": "Tipo:",
+      "rejectionReason": "Motivo de rejeição:",
+      "outputOptional": "Output (opcional)",
+      "completeStep": "Concluir passo",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "rejectStep": "Rejeitar passo",
+      "rejectReason": "Informe o motivo da rejeição:",
+      "reasonOptional": "Motivo (opcional)"
+    },
+    "clone": {
+      "title": "Clonar",
+      "tenantLabel": "Tenant de destino (UUID)",
+      "newNameLabel": "Novo nome (opcional)",
+      "error": "Erro ao clonar. Verifique o UUID do tenant.",
+      "confirm": "Clonar"
+    }
+  },
+  "k8s": {
+    "table": {
+      "name": "Nome",
+      "namespace": "Namespace",
+      "status": "Status",
+      "ready": "Ready",
+      "updated": "Atualizado",
+      "date": "Data",
+      "resources": "Recursos",
+      "duration": "Duração",
+      "trigger": "Trigger",
+      "error": "Erro"
+    },
+    "empty": "Nenhum {{kind}} no cache.",
+    "noSyncLogs": "Nenhum sync realizado.",
+    "search": "buscar...",
+    "sync": "Sync",
+    "newCluster": "Novo cluster",
+    "loadingClusters": "Carregando clusters...",
+    "noClusters": "Nenhum cluster Kubernetes configurado.",
+    "disabled": "desabilitado",
+    "resourcesInCache": "{{count}} recursos em cache · ns:",
+    "resources": "recursos",
+    "noSync": "sem sync",
+    "modal": {
+      "editTitle": "Editar cluster",
+      "newTitle": "Novo cluster Kubernetes",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "apiServerLabel": "API Server *",
+      "nsLabel": "Namespace padrão",
+      "kubeconfigLabel": "Ref. kubeconfig (opcional)",
+      "credentialLabel": "Ref. credencial (opcional)",
+      "tlsVerify": "Verificar TLS",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "deleteTitle": "Excluir cluster",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "firewall": {
+    "newRuleset": "Novo ruleset",
+    "loading": "Carregando rulesets...",
+    "empty": "Nenhum ruleset configurado.",
+    "disabled": "desabilitado",
+    "noDeploy": "sem deploy",
+    "rule": "regra",
+    "rules_plural": "regras",
+    "ruleModal": {
+      "editTitle": "Editar regra",
+      "newTitle": "Nova regra",
+      "action": "Ação",
+      "direction": "Direção",
+      "protocol": "Protocolo",
+      "anyOption": "(qualquer)",
+      "srcIp": "IP origem",
+      "srcPort": "Porta origem",
+      "dstIp": "IP destino",
+      "dstPort": "Porta destino",
+      "position": "Posição",
+      "enabled": "Habilitada",
+      "comment": "Comentário",
+      "saving": "Salvando…"
+    },
+    "rulesetModal": {
+      "editTitle": "Editar ruleset",
+      "newTitle": "Novo ruleset",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "hostLabel": "Host SSH",
+      "portLabel": "Porta",
+      "userLabel": "Usuário",
+      "backendLabel": "Backend",
+      "credentialLabel": "Referência de credencial (opcional)",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "detail": {
+      "rulesTab": "Regras ({{count}})",
+      "deploysTab": "Deploys",
+      "versionsTab": "Versões",
+      "addRule": "+ Regra",
+      "noRules": "Nenhuma regra. Clique em \"+ Regra\" para adicionar.",
+      "colAction": "Ação",
+      "colDirection": "Direção",
+      "colProtocol": "Protocolo",
+      "colSrc": "Origem",
+      "colDst": "Destino",
+      "colComment": "Comentário",
+      "noDeploys": "Nenhum deploy realizado.",
+      "colStatus": "Status",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colTrigger": "Trigger",
+      "colError": "Erro",
+      "noVersions": "Nenhuma versão. Realize um deploy para criar um snapshot.",
+      "colDate": "Data",
+      "colRules": "Regras",
+      "colBy": "Por",
+      "colCommentV": "Comentário",
+      "deployTitle": "Confirmar deploy",
+      "deployConfirm": "Fazer deploy das regras atuais para o host?",
+      "deployLabel": "Deploy",
+      "deleteRuleTitle": "Excluir regra"
+    },
+    "deleteTitle": "Excluir ruleset",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "backup": {
+    "newJob": "Novo job",
+    "loading": "Carregando jobs...",
+    "empty": "Nenhum job de backup configurado.",
+    "disabled": "desabilitado",
+    "noSnapshot": "sem snapshot",
+    "stats": {
+      "activeJobs": "Jobs ativos",
+      "snapshots24h": "Snapshots 24h",
+      "success24h": "Sucesso 24h",
+      "failed24h": "Falhas 24h",
+      "pending": "Pendentes",
+      "totalStored": "Total armazenado"
+    },
+    "snapshotList": {
+      "loading": "Carregando...",
+      "empty": "Nenhum snapshot.",
+      "colStatus": "Status",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colSize": "Tamanho",
+      "colTrigger": "Trigger",
+      "colSha256": "SHA256",
+      "colPath": "Caminho",
+      "deleteTitle": "Excluir snapshot"
+    },
+    "jobModal": {
+      "editTitle": "Editar job",
+      "newTitle": "Novo job de backup",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "cronLabel": "Agendamento (cron)",
+      "targetTypeLabel": "Tipo de destino",
+      "targetPathLabel": "Caminho / URL de destino",
+      "retentionLabel": "Retenção (dias)",
+      "maxSnapshotsLabel": "Máx. snapshots",
+      "preCommandsLabel": "Comandos pré-backup (um por linha)",
+      "postCommandsLabel": "Comandos pós-backup (um por linha)",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "runNow": "Executar agora",
+    "deleteTitle": "Excluir job de backup",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "device": {
+    "sections": {
+      "overview": "Visão Geral",
+      "problems": "Problemas Ativos",
+      "inventory": "Dados do Dispositivo",
+      "tags": "Grupos & Tags",
+      "metrics": "Todas as Métricas"
+    },
+    "back": "Inventário",
+    "loadError": "Falha ao carregar dispositivo.",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "noData": "Sem dados",
+      "maintenance": "Manutenção",
+      "maintenanceNoData": " (sem coleta)",
+      "disabled": "Desabilitado",
+      "removed": "Removido"
+    },
+    "refresh": "Atualizar",
+    "kpi": {
+      "activeProblems": "Problemas ativos",
+      "metrics": "Métricas",
+      "ipAddress": "Endereço IP",
+      "system": "Sistema"
+    },
+    "inv": {
+      "ipAddress": "Endereço IP",
+      "dns": "DNS",
+      "port": "Porta",
+      "protocol": "Protocolo",
+      "os": "Sistema op.",
+      "vendor": "Fabricante",
+      "model": "Modelo",
+      "type": "Tipo",
+      "hardware": "Hardware",
+      "serial": "Serial",
+      "assetTag": "Asset tag",
+      "macPrimary": "MAC primário",
+      "macSecondary": "MAC secundário",
+      "lastSeen": "Último visto"
+    },
+    "location": {
+      "title": "Localização e contato",
+      "empty": "Nenhum dado de localização cadastrado no inventário do Zabbix.",
+      "mapTitle": "Mapa de localização",
+      "location": "Local",
+      "address": "Endereço",
+      "state": "Estado",
+      "country": "País",
+      "rack": "Rack",
+      "city": "Cidade",
+      "coords": "Coordenadas",
+      "notes": "Observações",
+      "contact": "Contato",
+      "poc1": "Responsável 1",
+      "email1": "E-mail 1",
+      "phone1": "Telefone 1",
+      "poc2": "Responsável 2",
+      "email2": "E-mail 2",
+      "remoteAccess": "Acesso remoto",
+      "viewMap": "Ver no mapa",
+      "openMaps": "Abrir no Google Maps",
+      "interfaces": "Interfaces",
+      "primary": "(primário)",
+      "agentError": "Erro agente: ",
+      "snmpError": "Erro SNMP: "
+    },
+    "metrics": {
+      "loadError": "Falha ao carregar métricas.",
+      "none": "Nenhuma métrica coletada. O agente Zabbix pode estar inativo ou sem itens configurados neste host.",
+      "allZero": "Todas as métricas estão com valor zero.",
+      "allInOverview": "Todas as métricas disponíveis já estão exibidas na seção Visão Geral acima.",
+      "showAll": "Mostrar todas",
+      "clickHint": "Clique em uma métrica numérica para ver o histórico."
+    },
+    "problems": {
+      "none": "Nenhum problema ativo.",
+      "openedAt": "Aberto "
+    },
+    "chart": {
+      "noData": "Sem dados no período.",
+      "noNumeric": "Sem valores numéricos.",
+      "alert": "Alerta",
+      "critical": "Crítico"
+    },
+    "period": {
+      "customTitle": "Selecionar intervalo personalizado",
+      "customLabel": "Personalizado",
+      "panelTitle": "Intervalo personalizado",
+      "from": "De",
+      "till": "Até",
+      "apply": "Aplicar"
+    },
+    "net": {
+      "both": "Ambos",
+      "in": "▼ Entrada",
+      "out": "▲ Saída",
+      "inLabel": "Entrada",
+      "outLabel": "Saída"
+    },
+    "section": {
+      "moveUp": "Mover seção para cima",
+      "moveDown": "Mover seção para baixo",
+      "show": "Mostrar seção",
+      "hide": "Ocultar seção"
+    },
+    "overviewTitles": {
+      "memory": "Memória",
+      "disk": "Disco",
+      "network": "Rede"
+    }
   }
 }

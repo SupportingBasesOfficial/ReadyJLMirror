@@ -105,21 +105,22 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const showNs = !["Node", "Namespace", "PersistentVolume"].includes(kind);
   if (resources.length === 0) {
-    return <div className="p-4 text-xs text-gray-400 text-center">Nenhum {kind} no cache.</div>;
+    return <div className="p-4 text-xs text-gray-400 text-center">{t("k8s.empty","Nenhum {{kind}} no cache.", {kind})}</div>;
   }
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-gray-500 bg-[var(--surface-2)]">
-            <th className="px-3 py-1.5 text-left font-medium">Nome</th>
-            {showNs && <th className="px-3 py-1.5 text-left font-medium">Namespace</th>}
-            <th className="px-3 py-1.5 text-left font-medium">Status</th>
-            <th className="px-3 py-1.5 text-left font-medium">Ready</th>
-            <th className="px-3 py-1.5 text-left font-medium">Atualizado</th>
+            <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.name","Nome")}</th>
+            {showNs && <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.namespace","Namespace")}</th>}
+            <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.status","Status")}</th>
+            <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.ready","Ready")}</th>
+            <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.updated","Atualizado")}</th>
           </tr>
         </thead>
         <tbody>
@@ -147,20 +148,21 @@ function ResourceTable({ resources, kind }: { resources: K8sResource[]; kind: st
 }
 
 function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   if (logs.length === 0) {
-    return <div className="p-4 text-xs text-gray-400 text-center">Nenhum sync realizado.</div>;
+    return <div className="p-4 text-xs text-gray-400 text-center">{t("k8s.noSyncLogs","Nenhum sync realizado.")}</div>;
   }
   return (
     <table className="w-full text-xs">
       <thead>
         <tr className="text-gray-500 bg-[var(--surface-2)]">
-          <th className="px-3 py-1.5 text-left font-medium">Status</th>
-          <th className="px-3 py-1.5 text-left font-medium">Data</th>
-          <th className="px-3 py-1.5 text-left font-medium">Recursos</th>
-          <th className="px-3 py-1.5 text-left font-medium">Duração</th>
-          <th className="px-3 py-1.5 text-left font-medium">Trigger</th>
-          <th className="px-3 py-1.5 text-left font-medium">Erro</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.status","Status")}</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.date","Data")}</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.resources","Recursos")}</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.duration","Duração")}</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.trigger","Trigger")}</th>
+          <th className="px-3 py-1.5 text-left font-medium">{t("k8s.table.error","Erro")}</th>
         </tr>
       </thead>
       <tbody>
@@ -184,6 +186,7 @@ function SyncLogsTable({ logs }: { logs: SyncLog[] }) {
 }
 
 function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [activeKind, setActiveKind] = useState<ResourceKind>("Pod");
   const [search, setSearch] = useState("");
@@ -238,7 +241,7 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
             <Search size={12} className="text-gray-400" />
             <input
               type="text"
-              placeholder="buscar..."
+              placeholder={t("k8s.search","buscar...")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-28 px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-blue-500"
@@ -251,7 +254,7 @@ function ClusterDetail({ cluster, tenantId }: { cluster: Cluster; tenantId: stri
           className="flex items-center gap-1 px-2.5 py-1 ml-1 rounded text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 flex-shrink-0"
         >
           <RefreshCw size={11} className={sync.isPending ? "animate-spin" : ""} />
-          Sync
+          {t("k8s.sync","Sync")}
         </button>
       </div>
 
@@ -274,6 +277,7 @@ function ClusterModal({
   onClose: () => void;
   tenantId: string;
 }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: cluster?.name ?? "",
@@ -321,37 +325,37 @@ function ClusterModal({
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
           <h3 className="text-base font-semibold text-[var(--text)]">
-            {cluster ? "Editar cluster" : "Novo cluster Kubernetes"}
+{cluster ? t("k8s.modal.editTitle","Editar cluster") : t("k8s.modal.newTitle","Novo cluster Kubernetes")}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">×</button>
         </div>
         <div className="p-5 flex flex-col gap-3">
-          {fld("name", "Nome *")}
-          {fld("description", "Descrição")}
-          {fld("api_server", "API Server *", "text", { placeholder: "https://k8s.example.com:6443" })}
-          {fld("default_namespace", "Namespace padrão")}
-          {fld("kubeconfig_ref", "Ref. kubeconfig (opcional)", "text", { placeholder: "cred-kubeconfig-prod" })}
-          {fld("credential_ref", "Ref. credencial (opcional)", "text", { placeholder: "cred-k8s-token" })}
+          {fld("name", t("k8s.modal.nameLabel","Nome *"))}
+          {fld("description", t("k8s.modal.descLabel","Descrição"))}
+          {fld("api_server", t("k8s.modal.apiServerLabel","API Server *"), "text", { placeholder: "https://k8s.example.com:6443" })}
+          {fld("default_namespace", t("k8s.modal.nsLabel","Namespace padrão"))}
+          {fld("kubeconfig_ref", t("k8s.modal.kubeconfigLabel","Ref. kubeconfig (opcional)"), "text", { placeholder: "cred-kubeconfig-prod" })}
+          {fld("credential_ref", t("k8s.modal.credentialLabel","Ref. credencial (opcional)"), "text", { placeholder: "cred-k8s-token" })}
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={form.tls_verify} onChange={(e) => setForm((p) => ({ ...p, tls_verify: e.target.checked }))} className="rounded" />
-              <span className="text-sm text-[var(--text)]">Verificar TLS</span>
+              <span className="text-sm text-[var(--text)]">{t("k8s.modal.tlsVerify","Verificar TLS")}</span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={form.enabled} onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))} className="rounded" />
-              <span className="text-sm text-[var(--text)]">Habilitado</span>
+              <span className="text-sm text-[var(--text)]">{t("k8s.modal.enabled","Habilitado")}</span>
             </label>
           </div>
           {save.isError && <p className="text-xs text-red-500">{String(save.error)}</p>}
         </div>
         <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">Cancelar</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">{t("common.cancel","Cancelar")}</button>
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending || !form.name.trim() || !form.api_server.trim()}
             className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {save.isPending ? "Salvando…" : "Salvar"}
+{save.isPending ? t("k8s.modal.saving","Salvando…") : t("common.save","Salvar")}
           </button>
         </div>
       </div>
@@ -397,16 +401,16 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
           onClick={() => setModal({ open: true, cluster: null })}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
         >
-          <Plus size={15} /> Novo cluster
+          <Plus size={15} /> {t("k8s.newCluster","Novo cluster")}
         </button>
       </div>
 
       {isLoading ? (
-        <div className="text-sm text-gray-400">Carregando clusters...</div>
+        <div className="text-sm text-gray-400">{t("k8s.loadingClusters","Carregando clusters...")}</div>
       ) : clusters.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <Container size={32} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Nenhum cluster Kubernetes configurado.</p>
+          <p className="text-sm">{t("k8s.noClusters","Nenhum cluster Kubernetes configurado.")}</p>
         </div>
       ) : (
         <div className="bg-[var(--surface)] rounded-xl border border-[var(--border)] overflow-hidden">
@@ -421,11 +425,11 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm text-[var(--text)]">{cluster.name}</span>
-                      {!cluster.enabled && <span className="text-xs text-gray-400 italic">desabilitado</span>}
+                      {!cluster.enabled && <span className="text-xs text-gray-400 italic">{t("k8s.disabled","desabilitado")}</span>}
                     </div>
                     <p className="text-xs text-gray-400 mt-0.5 font-mono truncate">{cluster.api_server}</p>
                     <p className="text-xs text-gray-400">
-                      {cluster.cached_resources} recursos em cache · ns: {cluster.default_namespace}
+                      {t("k8s.resourcesInCache","{{count}} recursos em cache · ns:", {count: cluster.cached_resources})} {cluster.default_namespace}
                     </p>
                   </div>
                   <div className="flex-shrink-0 text-right">
@@ -434,24 +438,24 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
                         <StatusBadge status={cluster.last_sync.status} />
                         <span className="text-xs text-gray-400">
                           {fmt.d(cluster.last_sync.created_at)}
-                          {cluster.last_sync.resource_count != null ? ` · ${cluster.last_sync.resource_count} recursos` : ""}
+{cluster.last_sync.resource_count != null ? ` · ${cluster.last_sync.resource_count} ${t("k8s.resources","recursos")}` : ""}
                         </span>
                       </div>
                     ) : (
-                      <span className="text-xs text-gray-400">sem sync</span>
+                      <span className="text-xs text-gray-400">{t("k8s.noSync","sem sync")}</span>
                     )}
                   </div>
                   <div className="flex-shrink-0 flex items-center gap-1">
                     <button
                       onClick={() => setModal({ open: true, cluster })}
-                      title="Editar"
+                      title={t("common.edit","Editar")}
                       className="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-[var(--surface-2)]"
                     >
                       <Edit2 size={14} />
                     </button>
                     <button
                       onClick={() => setDeleteClusterId(cluster.cluster_id)}
-                      title="Excluir"
+                      title={t("common.delete","Excluir")}
                       className="p-1.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
                       <Trash2 size={14} />
@@ -470,9 +474,9 @@ export function K8sPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!deleteClusterId}
-        title="Excluir cluster"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("k8s.deleteTitle","Excluir cluster")}
+        message={t("k8s.deleteConfirm","Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete","Excluir")}
         onConfirm={() => { deleteCluster.mutate(deleteClusterId!); setDeleteClusterId(null); }}
         onCancel={() => setDeleteClusterId(null)}
       />

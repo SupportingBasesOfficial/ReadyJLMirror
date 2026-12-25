@@ -101,6 +101,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const [deleteSnapId, setDeleteSnapId] = useState<string | null>(null);
   const { data: snaps = [], isLoading } = useQuery<Snapshot[]>({
@@ -113,21 +114,21 @@ function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) 
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["backup-snapshots", tenantId, jobId] }); qc.invalidateQueries({ queryKey: ["backup-jobs", tenantId] }); },
   });
 
-  if (isLoading) return <div className="p-4 text-sm text-gray-400">Carregando...</div>;
-  if (!snaps.length) return <div className="p-4 text-sm text-gray-400">Nenhum snapshot.</div>;
+  if (isLoading) return <div className="p-4 text-sm text-gray-400">{t("backup.snapshotList.loading","Carregando...")}</div>;
+  if (!snaps.length) return <div className="p-4 text-sm text-gray-400">{t("backup.snapshotList.empty","Nenhum snapshot.")}</div>;
 
   return (
     <div className="border-t border-[var(--border)]">
       <table className="w-full text-xs">
         <thead>
           <tr className="text-gray-500 bg-[var(--surface)]/50">
-            <th className="px-3 py-2 text-left font-medium">Status</th>
-            <th className="px-3 py-2 text-left font-medium">Iniciado</th>
-            <th className="px-3 py-2 text-left font-medium">Duração</th>
-            <th className="px-3 py-2 text-left font-medium">Tamanho</th>
-            <th className="px-3 py-2 text-left font-medium">Trigger</th>
-            <th className="px-3 py-2 text-left font-medium">SHA256</th>
-            <th className="px-3 py-2 text-left font-medium">Caminho</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colStatus","Status")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colStarted","Iniciado")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colDuration","Duração")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colSize","Tamanho")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colTrigger","Trigger")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colSha256","SHA256")}</th>
+            <th className="px-3 py-2 text-left font-medium">{t("backup.snapshotList.colPath","Caminho")}</th>
             <th className="px-3 py-2"></th>
           </tr>
         </thead>
@@ -164,9 +165,9 @@ function SnapshotList({ jobId, tenantId }: { jobId: string; tenantId: string }) 
       </table>
       <ConfirmModal
         open={!!deleteSnapId}
-        title="Excluir snapshot"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("backup.snapshotList.deleteTitle","Excluir snapshot")}
+        message={t("backup.deleteConfirm","Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete","Excluir")}
         onConfirm={() => { del.mutate(deleteSnapId!); setDeleteSnapId(null); }}
         onCancel={() => setDeleteSnapId(null)}
       />
@@ -183,6 +184,7 @@ function JobModal({
   onClose: () => void;
   tenantId: string;
 }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: job?.name ?? "",
@@ -234,16 +236,16 @@ function JobModal({
       <div className="bg-[var(--surface)] rounded-xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="p-5 border-b border-[var(--border)] flex items-center justify-between">
           <h3 className="text-base font-semibold text-[var(--text)]">
-            {job ? "Editar job" : "Novo job de backup"}
+{job ? t("backup.jobModal.editTitle","Editar job") : t("backup.jobModal.newTitle","Novo job de backup")}
           </h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl leading-none">×</button>
         </div>
         <div className="p-5 flex flex-col gap-4">
-          {fld("name", "Nome *")}
-          {fld("description", "Descrição")}
-          {fld("schedule_cron", "Agendamento (cron)", "text", { placeholder: "ex: 0 2 * * *" })}
+          {fld("name", t("backup.jobModal.nameLabel","Nome *"))}
+          {fld("description", t("backup.jobModal.descLabel","Descrição"))}
+          {fld("schedule_cron", t("backup.jobModal.cronLabel","Agendamento (cron)"), "text", { placeholder: "ex: 0 2 * * *" })}
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Tipo de destino</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{t("backup.jobModal.targetTypeLabel","Tipo de destino")}</label>
             <select
               value={form.target_type}
               onChange={(e) => setForm((p) => ({ ...p, target_type: e.target.value }))}
@@ -252,13 +254,13 @@ function JobModal({
               {TARGET_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          {fld("target_path", "Caminho / URL de destino", "text", { placeholder: "/backups ou s3://bucket/path" })}
+          {fld("target_path", t("backup.jobModal.targetPathLabel","Caminho / URL de destino"), "text", { placeholder: "/backups ou s3://bucket/path" })}
           <div className="grid grid-cols-2 gap-3">
-            {fld("retention_days", "Retenção (dias)", "number")}
-            {fld("max_snapshots", "Máx. snapshots", "number")}
+            {fld("retention_days", t("backup.jobModal.retentionLabel","Retenção (dias)"), "number")}
+            {fld("max_snapshots", t("backup.jobModal.maxSnapshotsLabel","Máx. snapshots"), "number")}
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Comandos pré-backup (um por linha)</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{t("backup.jobModal.preCommandsLabel","Comandos pré-backup (um por linha)")}</label>
             <textarea
               value={form.pre_commands}
               onChange={(e) => setForm((p) => ({ ...p, pre_commands: e.target.value }))}
@@ -268,7 +270,7 @@ function JobModal({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Comandos pós-backup (um por linha)</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{t("backup.jobModal.postCommandsLabel","Comandos pós-backup (um por linha)")}</label>
             <textarea
               value={form.post_commands}
               onChange={(e) => setForm((p) => ({ ...p, post_commands: e.target.value }))}
@@ -284,7 +286,7 @@ function JobModal({
               onChange={(e) => setForm((p) => ({ ...p, enabled: e.target.checked }))}
               className="rounded"
             />
-            <span className="text-sm text-[var(--text)]">Habilitado</span>
+            <span className="text-sm text-[var(--text)]">{t("backup.jobModal.enabled","Habilitado")}</span>
           </label>
           {save.isError && (
             <p className="text-xs text-red-500">{String(save.error)}</p>
@@ -292,14 +294,14 @@ function JobModal({
         </div>
         <div className="p-5 border-t border-[var(--border)] flex justify-end gap-2">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[var(--text-muted)] hover:bg-[var(--surface-2)]">
-            Cancelar
+            {t("common.cancel","Cancelar")}
           </button>
           <button
             onClick={() => save.mutate()}
             disabled={save.isPending || !form.name.trim()}
             className="px-4 py-2 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
           >
-            {save.isPending ? "Salvando…" : "Salvar"}
+            {save.isPending ? t("backup.jobModal.saving","Salvando…") : t("common.save","Salvar")}
           </button>
         </div>
       </div>
@@ -346,12 +348,12 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
   };
 
   const statCards = [
-    { label: "Jobs ativos", value: stats?.active_jobs ?? "—", color: "text-blue-600 dark:text-blue-400" },
-    { label: "Snapshots 24h", value: stats?.snapshots_24h ?? "—", color: "text-[var(--text)]" },
-    { label: "Sucesso 24h", value: stats?.success_24h ?? "—", color: "text-green-600 dark:text-green-400" },
-    { label: "Falhas 24h", value: stats?.failed_24h ?? "—", color: "text-red-600 dark:text-red-400" },
-    { label: "Pendentes", value: stats?.pending_total ?? "—", color: "text-yellow-600 dark:text-yellow-400" },
-    { label: "Total armazenado", value: formatBytes(stats?.total_bytes_stored ?? null), color: "text-[var(--text)]" },
+    { label: t("backup.stats.activeJobs","Jobs ativos"), value: stats?.active_jobs ?? "—", color: "text-blue-600 dark:text-blue-400" },
+    { label: t("backup.stats.snapshots24h","Snapshots 24h"), value: stats?.snapshots_24h ?? "—", color: "text-[var(--text)]" },
+    { label: t("backup.stats.success24h","Sucesso 24h"), value: stats?.success_24h ?? "—", color: "text-green-600 dark:text-green-400" },
+    { label: t("backup.stats.failed24h","Falhas 24h"), value: stats?.failed_24h ?? "—", color: "text-red-600 dark:text-red-400" },
+    { label: t("backup.stats.pending","Pendentes"), value: stats?.pending_total ?? "—", color: "text-yellow-600 dark:text-yellow-400" },
+    { label: t("backup.stats.totalStored","Total armazenado"), value: formatBytes(stats?.total_bytes_stored ?? null), color: "text-[var(--text)]" },
   ];
 
   return (
@@ -365,7 +367,7 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
           onClick={() => setModal({ open: true, job: null })}
           className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700"
         >
-          <Plus size={15} /> Novo job
+          <Plus size={15} /> {t("backup.newJob","Novo job")}
         </button>
       </div>
 
@@ -381,11 +383,11 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
 
       {/* Job list */}
       {isLoading ? (
-        <div className="text-sm text-gray-400">Carregando jobs...</div>
+        <div className="text-sm text-gray-400">{t("backup.loading","Carregando jobs...")}</div>
       ) : jobs.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <HardDrive size={32} className="mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Nenhum job de backup configurado.</p>
+          <p className="text-sm">{t("backup.empty","Nenhum job de backup configurado.")}</p>
         </div>
       ) : (
         <div className="bg-[var(--surface)] rounded-xl border border-[var(--border)] overflow-hidden">
@@ -402,7 +404,7 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium text-sm text-[var(--text)]">{job.name}</span>
                       <span className="text-xs text-gray-400 bg-[var(--surface-2)] px-1.5 py-0.5 rounded">{job.target_type}</span>
-                      {!job.enabled && <span className="text-xs text-gray-400 italic">desabilitado</span>}
+                      {!job.enabled && <span className="text-xs text-gray-400 italic">{t("backup.disabled","desabilitado")}</span>}
                       {job.schedule_cron && (
                         <span className="text-xs text-gray-400 font-mono">{job.schedule_cron}</span>
                       )}
@@ -422,28 +424,28 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
                         </span>
                       </div>
                     ) : (
-                      <span className="text-xs text-gray-400">sem snapshot</span>
+                      <span className="text-xs text-gray-400">{t("backup.noSnapshot","sem snapshot")}</span>
                     )}
                   </div>
                   <div className="flex-shrink-0 flex items-center gap-1">
                     <button
                       onClick={() => trigger.mutate(job.job_id)}
                       disabled={trigger.isPending}
-                      title="Executar agora"
+                      title={t("backup.runNow","Executar agora")}
                       className="p-1.5 rounded text-gray-400 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30"
                     >
                       <Play size={14} />
                     </button>
                     <button
                       onClick={() => setModal({ open: true, job })}
-                      title="Editar"
+                      title={t("common.edit","Editar")}
                       className="p-1.5 rounded text-gray-400 hover:text-gray-600 hover:bg-[var(--surface-2)]"
                     >
                       <Edit2 size={14} />
                     </button>
                     <button
                       onClick={() => setDeleteJobId(job.job_id)}
-                      title="Excluir"
+                      title={t("common.delete","Excluir")}
                       className="p-1.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30"
                     >
                       <Trash2 size={14} />
@@ -464,9 +466,9 @@ export function BackupPage({ tenantId }: { tenantId: string }) {
       )}
       <ConfirmModal
         open={!!deleteJobId}
-        title="Excluir job de backup"
-        message="Tem certeza? Esta ação não pode ser desfeita."
-        confirmLabel="Excluir"
+        title={t("backup.deleteTitle","Excluir job de backup")}
+        message={t("backup.deleteConfirm","Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete","Excluir")}
         onConfirm={() => { deleteJob.mutate(deleteJobId!); setDeleteJobId(null); }}
         onCancel={() => setDeleteJobId(null)}
       />

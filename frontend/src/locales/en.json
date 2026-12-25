@@ -515,7 +515,72 @@
   "ir": {
     "title": "Incident Response",
     "tabEvents": "Events",
-    "tabPolicy": "Policy"
+    "tabPolicy": "Policy",
+    "eventDetail": {
+      "title": "Error Event — Details",
+      "actions": "Actions",
+      "back": "Back",
+      "ticketCreated": "ITSM ticket created successfully.",
+      "ticketError": "Error creating ITSM ticket.",
+      "markedProcessed": "Event marked as processed.",
+      "markProcessedError": "Error marking event as processed.",
+      "assignError": "Error assigning event.",
+      "colApp": "Application",
+      "colCode": "Error code",
+      "colMsg": "Message",
+      "colOccurredAt": "Occurred at",
+      "colReceivedAt": "Received at",
+      "colOperation": "Operation",
+      "colPrincipal": "Principal",
+      "openTicket": "Open ITSM ticket",
+      "ticketCreateFail": "Failed to create ticket.",
+      "ticketCreatedShort": "Ticket created.",
+      "markProcessed": "Mark as processed",
+      "markProcessedFail": "Failed to update status.",
+      "assignTo": "Assign to…",
+      "assignPlaceholder": "Name or email of responsible",
+      "assign": "Assign",
+      "assignFail": "Failed to assign."
+    },
+    "events": {
+      "description": "Error events from integrated applications via webhook G11.",
+      "loadError": "Failed to load events.",
+      "empty": "No error events recorded.",
+      "colSeverity": "Severity",
+      "colApp": "Application",
+      "colCode": "Code",
+      "colMsg": "Message",
+      "colStatus": "Status",
+      "colOccurredAt": "Occurred at"
+    },
+    "policy": {
+      "description": "Defines automatic behavior when receiving error events from applications.",
+      "title": "Incident Response Policy",
+      "updatedAt": "updated at ",
+      "loadError": "Failed to load policy.",
+      "severityLabel": "Minimum severity to trigger",
+      "autoTicketLabel": "Open ticket automatically",
+      "autoTicketDesc": "Creates an ITSM ticket when the severity threshold is reached.",
+      "manualLabel": "Manual action only",
+      "manualDesc": "Disables all automatic actions — requires manual intervention.",
+      "channelsLabel": "Notification channels",
+      "selectHint": "(select one or more)",
+      "scriptsLabel": "Automation scripts to trigger",
+      "save": "Save policy",
+      "saveFail": "Failed to save. Please try again.",
+      "saveSuccess": "Policy saved successfully.",
+      "toastSuccess": "Policy saved successfully."
+    },
+    "channels": {
+      "loading": "Loading channels…",
+      "empty": "No channels configured. ",
+      "configure": "Add in Notification Channels."
+    },
+    "scripts": {
+      "loading": "Loading scripts…",
+      "empty": "No active automation scripts. ",
+      "configure": "Create in Automation."
+    }
   },
   "kb": {
     "title": "Knowledge Base",
@@ -647,7 +712,8 @@
       "activeAlerts": "Active alerts",
       "critical": "Critical",
       "degraded": "Degraded",
-      "activeSources": "Active sources"
+      "activeSources": "Active sources",
+      "maintenance": "maintenance"
     },
     "tableHeaders": {
       "severity": "Severity",
@@ -666,7 +732,21 @@
     "noOpenIncidents": "No open incidents.",
     "viewAll": "View all →",
     "noChanges": "No changes in progress.",
-    "viewAllChanges": "View all →"
+    "viewAllChanges": "View all →",
+    "templateSaved": "✓ Template saved!",
+    "followingTemplate": "Following admin template",
+    "restoreTemplate": "Restore admin template",
+    "tvModeNote": "TV Mode and new users will follow this template.",
+    "incidentState": {
+      "inProgress": "in progress",
+      "open": "open"
+    },
+    "rfcState": {
+      "implementing": "implementing",
+      "review": "in review",
+      "approved": "approved",
+      "scheduled": "scheduled"
+    }
   },
   "users": {
     "title": "Users",
@@ -1468,5 +1548,349 @@
     "path": "Path",
     "count": "Req",
     "latencyLegend": "Latency:"
+  },
+  "workflows": {
+    "status": {
+      "running": "Running",
+      "waiting_approval": "Awaiting approval",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "tab": {
+      "flows": "Flows",
+      "runs": "Runs"
+    },
+    "subtitle": "Sequential workflows with per-step approval",
+    "newFlow": "New flow",
+    "execute": "Run",
+    "steps": "Steps",
+    "cloned": "Cloned",
+    "archived": "Archived ({{count}})",
+    "addStepsFirst": "Add steps first",
+    "empty": "No flows created. Click New flow to start.",
+    "noRuns": "No runs recorded.",
+    "viewDetails": "View details",
+    "archiveTitle": "Archive flow",
+    "archiveConfirm": "Archive this flow? Runs in progress are not affected.",
+    "archive": "Archive",
+    "tableHeaders": {
+      "name": "Name",
+      "steps": "Steps",
+      "lastRun": "Last run",
+      "actions": "Actions",
+      "flow": "Flow",
+      "status": "Status",
+      "progress": "Progress",
+      "start": "Start"
+    },
+    "form": {
+      "namePlaceholder": "Flow name *",
+      "descPlaceholder": "Description",
+      "creating": "Creating…"
+    },
+    "stepsModal": {
+      "title": "Flow steps",
+      "empty": "No steps. Add one below.",
+      "namePlaceholder": "Step name",
+      "requireApproval": "Requires approval",
+      "newStep": "+ New step",
+      "adding": "Adding…",
+      "addStep": "Add step",
+      "removeStep": "Remove step",
+      "removeConfirm": "Permanently remove this step?"
+    },
+    "runDetail": {
+      "title": "Run details",
+      "cancelRun": "Cancel run",
+      "start": "Start:",
+      "end": "End:",
+      "stepsProgress": "Steps:",
+      "type": "Type:",
+      "rejectionReason": "Rejection reason:",
+      "outputOptional": "Output (optional)",
+      "completeStep": "Complete step",
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectStep": "Reject step",
+      "rejectReason": "Enter rejection reason:",
+      "reasonOptional": "Reason (optional)"
+    },
+    "clone": {
+      "title": "Clone",
+      "tenantLabel": "Target tenant (UUID)",
+      "newNameLabel": "New name (optional)",
+      "error": "Clone error. Check the tenant UUID.",
+      "confirm": "Clone"
+    }
+  },
+  "k8s": {
+    "table": {
+      "name": "Name",
+      "namespace": "Namespace",
+      "status": "Status",
+      "ready": "Ready",
+      "updated": "Updated",
+      "date": "Date",
+      "resources": "Resources",
+      "duration": "Duration",
+      "trigger": "Trigger",
+      "error": "Error"
+    },
+    "empty": "No {{kind}} in cache.",
+    "noSyncLogs": "No syncs performed.",
+    "search": "search...",
+    "sync": "Sync",
+    "newCluster": "New cluster",
+    "loadingClusters": "Loading clusters...",
+    "noClusters": "No Kubernetes clusters configured.",
+    "disabled": "disabled",
+    "resourcesInCache": "{{count}} resources in cache · ns:",
+    "resources": "resources",
+    "noSync": "no sync",
+    "modal": {
+      "editTitle": "Edit cluster",
+      "newTitle": "New Kubernetes cluster",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "apiServerLabel": "API Server *",
+      "nsLabel": "Default namespace",
+      "kubeconfigLabel": "Kubeconfig ref (optional)",
+      "credentialLabel": "Credential ref (optional)",
+      "tlsVerify": "Verify TLS",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "deleteTitle": "Delete cluster",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "firewall": {
+    "newRuleset": "New ruleset",
+    "loading": "Loading rulesets...",
+    "empty": "No rulesets configured.",
+    "disabled": "disabled",
+    "noDeploy": "no deploy",
+    "rule": "rule",
+    "rules_plural": "rules",
+    "ruleModal": {
+      "editTitle": "Edit rule",
+      "newTitle": "New rule",
+      "action": "Action",
+      "direction": "Direction",
+      "protocol": "Protocol",
+      "anyOption": "(any)",
+      "srcIp": "Source IP",
+      "srcPort": "Source port",
+      "dstIp": "Dest IP",
+      "dstPort": "Dest port",
+      "position": "Position",
+      "enabled": "Enabled",
+      "comment": "Comment",
+      "saving": "Saving…"
+    },
+    "rulesetModal": {
+      "editTitle": "Edit ruleset",
+      "newTitle": "New ruleset",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "hostLabel": "SSH Host",
+      "portLabel": "Port",
+      "userLabel": "User",
+      "backendLabel": "Backend",
+      "credentialLabel": "Credential ref (optional)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "detail": {
+      "rulesTab": "Rules ({{count}})",
+      "deploysTab": "Deploys",
+      "versionsTab": "Versions",
+      "addRule": "+ Rule",
+      "noRules": "No rules. Click \"+ Rule\" to add.",
+      "colAction": "Action",
+      "colDirection": "Direction",
+      "colProtocol": "Protocol",
+      "colSrc": "Source",
+      "colDst": "Destination",
+      "colComment": "Comment",
+      "noDeploys": "No deploys performed.",
+      "colStatus": "Status",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colTrigger": "Trigger",
+      "colError": "Error",
+      "noVersions": "No versions. Perform a deploy to create a snapshot.",
+      "colDate": "Date",
+      "colRules": "Rules",
+      "colBy": "By",
+      "colCommentV": "Comment",
+      "deployTitle": "Confirm deploy",
+      "deployConfirm": "Deploy current rules to the host?",
+      "deployLabel": "Deploy",
+      "deleteRuleTitle": "Delete rule"
+    },
+    "deleteTitle": "Delete ruleset",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "backup": {
+    "newJob": "New job",
+    "loading": "Loading jobs...",
+    "empty": "No backup jobs configured.",
+    "disabled": "disabled",
+    "noSnapshot": "no snapshot",
+    "stats": {
+      "activeJobs": "Active jobs",
+      "snapshots24h": "Snapshots 24h",
+      "success24h": "Success 24h",
+      "failed24h": "Failed 24h",
+      "pending": "Pending",
+      "totalStored": "Total stored"
+    },
+    "snapshotList": {
+      "loading": "Loading...",
+      "empty": "No snapshots.",
+      "colStatus": "Status",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colSize": "Size",
+      "colTrigger": "Trigger",
+      "colSha256": "SHA256",
+      "colPath": "Path",
+      "deleteTitle": "Delete snapshot"
+    },
+    "jobModal": {
+      "editTitle": "Edit job",
+      "newTitle": "New backup job",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "cronLabel": "Schedule (cron)",
+      "targetTypeLabel": "Target type",
+      "targetPathLabel": "Target path / URL",
+      "retentionLabel": "Retention (days)",
+      "maxSnapshotsLabel": "Max snapshots",
+      "preCommandsLabel": "Pre-backup commands (one per line)",
+      "postCommandsLabel": "Post-backup commands (one per line)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "runNow": "Run now",
+    "deleteTitle": "Delete backup job",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "device": {
+    "sections": {
+      "overview": "Overview",
+      "problems": "Active Problems",
+      "inventory": "Device Data",
+      "tags": "Groups & Tags",
+      "metrics": "All Metrics"
+    },
+    "back": "Inventory",
+    "loadError": "Failed to load device.",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "noData": "No data",
+      "maintenance": "Maintenance",
+      "maintenanceNoData": " (no collection)",
+      "disabled": "Disabled",
+      "removed": "Removed"
+    },
+    "refresh": "Refresh",
+    "kpi": {
+      "activeProblems": "Active problems",
+      "metrics": "Metrics",
+      "ipAddress": "IP Address",
+      "system": "System"
+    },
+    "inv": {
+      "ipAddress": "IP Address",
+      "dns": "DNS",
+      "port": "Port",
+      "protocol": "Protocol",
+      "os": "OS",
+      "vendor": "Vendor",
+      "model": "Model",
+      "type": "Type",
+      "hardware": "Hardware",
+      "serial": "Serial",
+      "assetTag": "Asset tag",
+      "macPrimary": "Primary MAC",
+      "macSecondary": "Secondary MAC",
+      "lastSeen": "Last seen"
+    },
+    "location": {
+      "title": "Location & contact",
+      "empty": "No location data registered in Zabbix inventory.",
+      "mapTitle": "Location map",
+      "location": "Location",
+      "address": "Address",
+      "state": "State",
+      "country": "Country",
+      "rack": "Rack",
+      "city": "City",
+      "coords": "Coordinates",
+      "notes": "Notes",
+      "contact": "Contact",
+      "poc1": "Responsible 1",
+      "email1": "Email 1",
+      "phone1": "Phone 1",
+      "poc2": "Responsible 2",
+      "email2": "Email 2",
+      "remoteAccess": "Remote access",
+      "viewMap": "View on map",
+      "openMaps": "Open in Google Maps",
+      "interfaces": "Interfaces",
+      "primary": "(primary)",
+      "agentError": "Agent error: ",
+      "snmpError": "SNMP error: "
+    },
+    "metrics": {
+      "loadError": "Failed to load metrics.",
+      "none": "No metrics collected. The Zabbix agent may be inactive or have no configured items for this host.",
+      "allZero": "All metrics have zero value.",
+      "allInOverview": "All available metrics are already displayed in the Overview section above.",
+      "showAll": "Show all",
+      "clickHint": "Click on a numeric metric to view its history."
+    },
+    "problems": {
+      "none": "No active problems.",
+      "openedAt": "Opened "
+    },
+    "chart": {
+      "noData": "No data for this period.",
+      "noNumeric": "No numeric values.",
+      "alert": "Alert",
+      "critical": "Critical"
+    },
+    "period": {
+      "customTitle": "Select custom range",
+      "customLabel": "Custom",
+      "panelTitle": "Custom range",
+      "from": "From",
+      "till": "Until",
+      "apply": "Apply"
+    },
+    "net": {
+      "both": "Both",
+      "in": "▼ In",
+      "out": "▲ Out",
+      "inLabel": "In",
+      "outLabel": "Out"
+    },
+    "section": {
+      "moveUp": "Move section up",
+      "moveDown": "Move section down",
+      "show": "Show section",
+      "hide": "Hide section"
+    },
+    "overviewTitles": {
+      "memory": "Memory",
+      "disk": "Disk",
+      "network": "Network"
+    }
   }
 }
