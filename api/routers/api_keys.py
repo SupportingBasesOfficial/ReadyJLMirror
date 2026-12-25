@@ -11,7 +11,7 @@ import base64
 import hashlib
 import os
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from shared import access
@@ -54,7 +54,9 @@ class ApiKeyCreate(BaseModel):
 
 
 @router.get("")
-async def list_api_keys(request: Request) -> list[dict]:
+async def list_api_keys(request: Request,
+                        limit: int = Query(default=200, ge=1, le=1000),
+                        offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = _tenant_ctx(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -64,8 +66,9 @@ async def list_api_keys(request: Request) -> list[dict]:
               FROM g1.api_keys
              WHERE tenant_id = %s
              ORDER BY created_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         rows = await cur.fetchall()
     return [

@@ -14,7 +14,7 @@ import json
 import os
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from api.routers.monitoring import _authoritative_tenant
@@ -392,7 +392,9 @@ class DestinationCreate(BaseModel):
 
 @router.get("/notification-channels")
 async def list_destinations(request: Request,
-                            tenant_id: str | None = None) -> list[dict]:
+                            tenant_id: str | None = None,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -402,7 +404,8 @@ async def list_destinations(request: Request,
               FROM notification.notification_destination_config
              WHERE tenant_id = %s AND deleted_at IS NULL
              ORDER BY created_at DESC
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         cols = [d.name for d in cur.description]
         rows = []
         for r in await cur.fetchall():

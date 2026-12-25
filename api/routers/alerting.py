@@ -14,7 +14,7 @@ import hashlib
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from api.routers.monitoring import _authoritative_tenant
@@ -59,7 +59,9 @@ class PolicyVersionCreate(BaseModel):
 
 @router.get("/policies")
 async def list_policies(request: Request,
-                        tenant_id: str | None = None) -> list[dict]:
+                        tenant_id: str | None = None,
+                        limit: int = Query(default=200, ge=1, le=1000),
+                        offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -78,7 +80,8 @@ async def list_policies(request: Request,
                AND ev.policy_id = pv.policy_id
              WHERE pv.tenant_id = %s
              ORDER BY pv.policy_id, pv.policy_version
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         cols = [d.name for d in cur.description]
         return [_ser(dict(zip(cols, r))) for r in await cur.fetchall()]
 

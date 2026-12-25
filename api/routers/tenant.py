@@ -11,7 +11,7 @@ from __future__ import annotations
 import secrets
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from shared import access
@@ -44,7 +44,9 @@ async def _require_admin(request: Request) -> tuple[str, str]:
 
 
 @router.get("/members")
-async def list_members(request: Request) -> list[dict]:
+async def list_members(request: Request,
+                       limit: int = Query(default=200, ge=1, le=1000),
+                       offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = _tenant_ctx(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -55,7 +57,8 @@ async def list_members(request: Request) -> list[dict]:
               JOIN g1.principals p USING (principal_id)
              WHERE m.tenant_id = %s
              ORDER BY m.created_at
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         return [{"membership_id": r[0], "principal_id": r[1],
                  "role": r[2], "state": r[3],
                  "created_at": r[4].isoformat(),
@@ -178,7 +181,9 @@ async def revoke_member(request: Request, membership_id: str) -> dict:
 
 
 @router.get("/roles")
-async def list_roles(request: Request) -> list[dict]:
+async def list_roles(request: Request,
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = _tenant_ctx(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -188,7 +193,8 @@ async def list_roles(request: Request) -> list[dict]:
               FROM g1.tenant_roles
              WHERE tenant_id = %s
              ORDER BY role_name
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         return [{"role_name": r[0], "permissions": r[1],
                  "state": r[2], "created_by": r[3],
                  "created_at": r[4].isoformat()}

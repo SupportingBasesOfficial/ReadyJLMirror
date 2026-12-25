@@ -247,6 +247,36 @@ app = FastAPI(title="ReadyJLMirror API", version="0.1.0", lifespan=lifespan)
 
 
 # ---------------------------------------------------------------------------
+# Global exception handler — prevents internal stack traces leaking to clients
+# ---------------------------------------------------------------------------
+
+try:
+    from psycopg_pool import PoolTimeout as _PoolTimeout
+except ImportError:
+    _PoolTimeout = None  # type: ignore[assignment,misc]
+
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    if _PoolTimeout is not None and isinstance(exc, _PoolTimeout):
+        logger.error(
+            "DB pool exhausted: %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"error": "service_unavailable", "detail": "Database pool exhausted"},
+        )
+    logger.error(
+        "Unhandled exception: %s %s", request.method, request.url.path,
+        exc_info=exc,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"error": "internal_server_error", "detail": "An unexpected error occurred"},
+    )
+
+
+# ---------------------------------------------------------------------------
 # Trusted-BFF context verification
 # ---------------------------------------------------------------------------
 

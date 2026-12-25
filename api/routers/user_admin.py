@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from shared import access
@@ -59,7 +59,9 @@ def _split_name(display_name: str | None) -> tuple[str, str]:
 
 
 @router.get("/users")
-async def list_users(request: Request) -> list[dict]:
+async def list_users(request: Request,
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = await _require_tenant_admin(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -75,8 +77,9 @@ async def list_users(request: Request) -> list[dict]:
              GROUP BY p.principal_id, p.active, p.created_at, p.display_name,
                       p.email, p.idp_subject_ref, tm.role, tm.state
              ORDER BY p.created_at
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         rows = await cur.fetchall()
 
@@ -603,7 +606,9 @@ class DisplayTokenCreate(BaseModel):
 
 
 @router.get("/display-tokens")
-async def list_display_tokens(request: Request) -> list[dict]:
+async def list_display_tokens(request: Request,
+                              limit: int = Query(default=200, ge=1, le=1000),
+                              offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = await _require_tenant_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -613,8 +618,9 @@ async def list_display_tokens(request: Request) -> list[dict]:
               FROM g1.display_tokens t
              WHERE t.tenant_id = %s
              ORDER BY t.created_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         return [
             {

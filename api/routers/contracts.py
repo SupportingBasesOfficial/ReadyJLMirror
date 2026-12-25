@@ -5,7 +5,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, field_validator
 
 from shared import access
@@ -144,7 +144,9 @@ class ClosureCreate(BaseModel):
 # Endpoints — Contracts
 
 @router.get("")
-async def list_contracts(request: Request, status: Optional[str] = None) -> list[dict]:
+async def list_contracts(request: Request, status: Optional[str] = None,
+                         limit: int = Query(default=200, ge=1, le=1000),
+                         offset: int = Query(default=0, ge=0)) -> list[dict]:
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         if status:
@@ -159,8 +161,9 @@ async def list_contracts(request: Request, status: Optional[str] = None) -> list
                 WHERE c.tenant_id = %s AND c.status = %s
                 GROUP BY c.contract_id
                 ORDER BY c.created_at DESC
+                LIMIT %s OFFSET %s
                 """,
-                (tid, status),
+                (tid, status, limit, offset),
             )
         else:
             cur = await conn.execute(
@@ -174,8 +177,9 @@ async def list_contracts(request: Request, status: Optional[str] = None) -> list
                 WHERE c.tenant_id = %s
                 GROUP BY c.contract_id
                 ORDER BY c.created_at DESC
+                LIMIT %s OFFSET %s
                 """,
-                (tid,),
+                (tid, limit, offset),
             )
         rows = await cur.fetchall()
     keys = ["contract_id", "name", "contract_type", "status", "start_date", "end_date",

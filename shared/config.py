@@ -74,8 +74,8 @@ class Settings:
             env_name="DB_PASSWORD", default="jlmirror_dev")
     )
     db_schema: str = field(default_factory=lambda: _env("DB_SCHEMA", "public"))
-    db_pool_min: int = field(default_factory=lambda: int(_env("DB_POOL_MIN", "2")))
-    db_pool_max: int = field(default_factory=lambda: int(_env("DB_POOL_MAX", "10")))
+    db_pool_min: int = field(default_factory=lambda: int(_env("DB_POOL_MIN", "5")))
+    db_pool_max: int = field(default_factory=lambda: int(_env("DB_POOL_MAX", "50")))
 
     # API
     api_host: str = field(default_factory=lambda: _env("API_HOST", "0.0.0.0"))

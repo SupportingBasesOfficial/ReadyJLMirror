@@ -6,7 +6,7 @@ and per-tenant installation management.
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
 
 from shared import access
@@ -52,7 +52,9 @@ async def _require_admin(request: Request) -> tuple[str, str]:
 # ── Catalog (global, readable by any authenticated user) ──────────────────────
 
 @router.get("")
-async def list_catalog(request: Request) -> list[dict]:
+async def list_catalog(request: Request,
+                       limit: int = Query(default=200, ge=1, le=1000),
+                       offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Return the full integration catalog."""
     _require_tenant(request)
     async with db_connection() as conn:
@@ -62,7 +64,9 @@ async def list_catalog(request: Request) -> list[dict]:
                    icon_emoji, vendor, website_url, is_enabled, created_at
               FROM g1.marketplace_integration
              ORDER BY category, name
-            """
+             LIMIT %s OFFSET %s
+            """,
+            (limit, offset),
         )
         rows = await cur.fetchall()
     return [
@@ -181,7 +185,9 @@ async def update_catalog_entry(request: Request, integration_id: str, body: Cata
 # ── Per-tenant installations ───────────────────────────────────────────────────
 
 @router.get("/installed")
-async def list_installed(request: Request) -> list[dict]:
+async def list_installed(request: Request,
+                         limit: int = Query(default=200, ge=1, le=1000),
+                         offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Return all integrations installed in the current tenant."""
     tenant_id = _require_tenant(request)
     async with db_connection() as conn:
@@ -194,8 +200,9 @@ async def list_installed(request: Request) -> list[dict]:
               JOIN g1.marketplace_integration mi ON mi.integration_id = ti.integration_id
              WHERE ti.tenant_id = %s
              ORDER BY mi.category, mi.name
+             LIMIT %s OFFSET %s
             """,
-            (tenant_id,),
+            (tenant_id, limit, offset),
         )
         rows = await cur.fetchall()
     return [

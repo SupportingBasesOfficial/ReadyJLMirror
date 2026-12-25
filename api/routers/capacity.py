@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, field_validator
 
 from shared import access
@@ -258,13 +258,15 @@ async def get_summary(request: Request) -> dict:
 # Thresholds
 
 @router.get("/thresholds")
-async def list_thresholds(request: Request) -> list[dict]:
+async def list_thresholds(request: Request,
+                          limit: int = Query(default=200, ge=1, le=1000),
+                          offset: int = Query(default=0, ge=0)) -> list[dict]:
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT threshold_id, resource_id, metric_name, warn_pct, crit_pct, enabled, created_at "
-            "FROM g1.capacity_threshold WHERE tenant_id = %s ORDER BY resource_id, metric_name",
-            (tid,),
+            "FROM g1.capacity_threshold WHERE tenant_id = %s ORDER BY resource_id, metric_name LIMIT %s OFFSET %s",
+            (tid, limit, offset),
         )
         rows = await cur.fetchall()
     return [

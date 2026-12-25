@@ -615,7 +615,9 @@ async def clear_prediction_outcome(
 
 
 @router.get("/predictions/outcomes")
-async def list_prediction_outcomes(request: Request) -> list[dict]:
+async def list_prediction_outcomes(request: Request,
+                                   limit: int = Query(default=200, ge=1, le=1000),
+                                   offset: int = Query(default=0, ge=0)) -> list[dict]:
     """List all recorded prediction outcomes for the current tenant."""
     ctx = _get_context(request)
     tenant_id = ctx["tenant_id"]
@@ -628,8 +630,9 @@ async def list_prediction_outcomes(request: Request) -> list[dict]:
               FROM aiops.prediction_outcome
              WHERE tenant_id = %s
              ORDER BY recorded_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant_id,),
+            (tenant_id, limit, offset),
         )
         rows = await cur.fetchall()
 
@@ -732,7 +735,9 @@ async def clear_anomaly_false_positive(
 
 
 @router.get("/anomalies/false-positives")
-async def list_anomaly_false_positives(request: Request) -> list[dict]:
+async def list_anomaly_false_positives(request: Request,
+                                       limit: int = Query(default=200, ge=1, le=1000),
+                                       offset: int = Query(default=0, ge=0)) -> list[dict]:
     ctx = _get_context(request)
     tenant_id = ctx["tenant_id"]
 
@@ -743,8 +748,9 @@ async def list_anomaly_false_positives(request: Request) -> list[dict]:
               FROM aiops.anomaly_false_positive
              WHERE tenant_id = %s
              ORDER BY marked_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant_id,),
+            (tenant_id, limit, offset),
         )
         rows = await cur.fetchall()
 
@@ -846,7 +852,9 @@ async def reset_anomaly_config(
 
 
 @router.get("/anomalies/configs")
-async def list_anomaly_configs(request: Request) -> list[dict]:
+async def list_anomaly_configs(request: Request,
+                               limit: int = Query(default=200, ge=1, le=1000),
+                               offset: int = Query(default=0, ge=0)) -> list[dict]:
     ctx = _get_context(request)
     tenant_id = ctx["tenant_id"]
 
@@ -857,8 +865,9 @@ async def list_anomaly_configs(request: Request) -> list[dict]:
               FROM aiops.anomaly_config
              WHERE tenant_id = %s
              ORDER BY updated_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant_id,),
+            (tenant_id, limit, offset),
         )
         rows = await cur.fetchall()
 
