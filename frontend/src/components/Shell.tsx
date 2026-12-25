@@ -17,69 +17,69 @@ import {
 } from "lucide-react";
 import { api, logout } from "@/api/client";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
-import { AlertsPage } from "@/pages/AlertsPage";
-import { MonitoringPage } from "@/pages/MonitoringPage";
-import { InventoryPage } from "@/pages/InventoryPage";
-import { NOCDashboard } from "@/pages/NOCDashboard";
-import { AIOpsPage } from "@/pages/AIOpsPage";
-import { FinOpsPage } from "@/pages/FinOpsPage";
-import { ExecutiveDashboardPage } from "@/pages/ExecutiveDashboardPage";
-import { PlatformPage } from "@/pages/PlatformPage";
-import { AuditPage } from "@/pages/AuditPage";
-import { AlertPoliciesPage } from "@/pages/AlertPoliciesPage";
-import { TeamPage } from "@/pages/TeamPage";
-import { MaintenancePage } from "@/pages/MaintenancePage";
-import { NotificationChannelsPage } from "@/pages/NotificationChannelsPage";
-import { EscalationPage } from "@/pages/EscalationPage";
-import { SyntheticPage } from "@/pages/SyntheticPage";
-import { OncallPage } from "@/pages/OncallPage";
-import { CustomDashboardPage } from "@/pages/CustomDashboardPage";
-import { OnboardingPage } from "@/pages/OnboardingPage";
-import { ApiKeysPage } from "@/pages/ApiKeysPage";
-import { ITSMPage } from "@/pages/ITSMPage";
-import { IncidentResponsePage } from "@/pages/IncidentResponsePage";
-import { SLAPage } from "@/pages/SLAPage";
-import { AutomationPage } from "@/pages/AutomationPage";
-import { ReportsPage } from "@/pages/ReportsPage";
-import { AlertmanagerPage } from "@/pages/AlertmanagerPage";
-import { InfraPage } from "@/pages/InfraPage";
-import { KnowledgeBasePage } from "@/pages/KnowledgeBasePage";
-import { IncidentsPage } from "@/pages/IncidentsPage";
-import { MSPOverviewPage } from "@/pages/MSPOverviewPage";
-import { UsersAdminPage } from "@/pages/UsersAdminPage";
-import { TeiaPage } from "@/pages/TeiaPage";
-import { StatusPageAdminPage } from "@/pages/StatusPageAdminPage";
-import { BugReportsPage } from "@/pages/BugReportsPage";
-import { ClientCompaniesPage } from "@/pages/ClientCompaniesPage";
-import { PermissionCatalogPage } from "@/pages/PermissionCatalogPage";
-import { AccountSecurityPage } from "@/pages/AccountSecurityPage";
-import { ConfigDriftPage } from "@/pages/ConfigDriftPage";
-import { FeatureFlagsPage } from "@/pages/FeatureFlagsPage";
-import { TenantSettingsPage } from "@/pages/TenantSettingsPage";
-import { APMPage } from "@/pages/APMPage";
-import { SecurityAuditPage } from "@/pages/SecurityAuditPage";
-import { LogsPage } from "@/pages/LogsPage";
-import { WebhooksPage } from "@/pages/WebhooksPage";
-import { ContractsPage } from "@/pages/ContractsPage";
-import { CapacityPage } from "@/pages/CapacityPage";
-import { BackupPage } from "@/pages/BackupPage";
-import { FirewallPage } from "@/pages/FirewallPage";
-import { K8sPage } from "@/pages/K8sPage";
-import { CorrelationPage } from "@/pages/CorrelationPage";
-import { DiscoveryPage } from "@/pages/DiscoveryPage";
-import { DataTransferPage } from "@/pages/DataTransferPage";
-import { SqlConsolePage } from "@/pages/SqlConsolePage";
-import { ChatOpsPage } from "@/pages/ChatOpsPage";
-import { PatchesPage } from "@/pages/PatchesPage";
-import { AssetsPage } from "@/pages/AssetsPage";
-import { WorkflowsPage } from "@/pages/WorkflowsPage";
-import { MarketplacePage } from "@/pages/MarketplacePage";
-import { ClientPortalPage } from "@/pages/ClientPortalPage";
-import { HelpDeskPage } from "@/pages/HelpDeskPage";
-import { BillingPage } from "@/pages/BillingPage";
+const AlertsPage = lazy(() => import("@/pages/AlertsPage").then(m => ({ default: m.AlertsPage })));
+const MonitoringPage = lazy(() => import("@/pages/MonitoringPage").then(m => ({ default: m.MonitoringPage })));
+const InventoryPage = lazy(() => import("@/pages/InventoryPage").then(m => ({ default: m.InventoryPage })));
+const NOCDashboard = lazy(() => import("@/pages/NOCDashboard").then(m => ({ default: m.NOCDashboard })));
+const AIOpsPage = lazy(() => import("@/pages/AIOpsPage").then(m => ({ default: m.AIOpsPage })));
+const FinOpsPage = lazy(() => import("@/pages/FinOpsPage").then(m => ({ default: m.FinOpsPage })));
+const ExecutiveDashboardPage = lazy(() => import("@/pages/ExecutiveDashboardPage").then(m => ({ default: m.ExecutiveDashboardPage })));
+const PlatformPage = lazy(() => import("@/pages/PlatformPage").then(m => ({ default: m.PlatformPage })));
+const AuditPage = lazy(() => import("@/pages/AuditPage").then(m => ({ default: m.AuditPage })));
+const AlertPoliciesPage = lazy(() => import("@/pages/AlertPoliciesPage").then(m => ({ default: m.AlertPoliciesPage })));
+const TeamPage = lazy(() => import("@/pages/TeamPage").then(m => ({ default: m.TeamPage })));
+const MaintenancePage = lazy(() => import("@/pages/MaintenancePage").then(m => ({ default: m.MaintenancePage })));
+const NotificationChannelsPage = lazy(() => import("@/pages/NotificationChannelsPage").then(m => ({ default: m.NotificationChannelsPage })));
+const EscalationPage = lazy(() => import("@/pages/EscalationPage").then(m => ({ default: m.EscalationPage })));
+const SyntheticPage = lazy(() => import("@/pages/SyntheticPage").then(m => ({ default: m.SyntheticPage })));
+const OncallPage = lazy(() => import("@/pages/OncallPage").then(m => ({ default: m.OncallPage })));
+const CustomDashboardPage = lazy(() => import("@/pages/CustomDashboardPage").then(m => ({ default: m.CustomDashboardPage })));
+const OnboardingPage = lazy(() => import("@/pages/OnboardingPage").then(m => ({ default: m.OnboardingPage })));
+const ApiKeysPage = lazy(() => import("@/pages/ApiKeysPage").then(m => ({ default: m.ApiKeysPage })));
+const ITSMPage = lazy(() => import("@/pages/ITSMPage").then(m => ({ default: m.ITSMPage })));
+const IncidentResponsePage = lazy(() => import("@/pages/IncidentResponsePage").then(m => ({ default: m.IncidentResponsePage })));
+const SLAPage = lazy(() => import("@/pages/SLAPage").then(m => ({ default: m.SLAPage })));
+const AutomationPage = lazy(() => import("@/pages/AutomationPage").then(m => ({ default: m.AutomationPage })));
+const ReportsPage = lazy(() => import("@/pages/ReportsPage").then(m => ({ default: m.ReportsPage })));
+const AlertmanagerPage = lazy(() => import("@/pages/AlertmanagerPage").then(m => ({ default: m.AlertmanagerPage })));
+const InfraPage = lazy(() => import("@/pages/InfraPage").then(m => ({ default: m.InfraPage })));
+const KnowledgeBasePage = lazy(() => import("@/pages/KnowledgeBasePage").then(m => ({ default: m.KnowledgeBasePage })));
+const IncidentsPage = lazy(() => import("@/pages/IncidentsPage").then(m => ({ default: m.IncidentsPage })));
+const MSPOverviewPage = lazy(() => import("@/pages/MSPOverviewPage").then(m => ({ default: m.MSPOverviewPage })));
+const UsersAdminPage = lazy(() => import("@/pages/UsersAdminPage").then(m => ({ default: m.UsersAdminPage })));
+const TeiaPage = lazy(() => import("@/pages/TeiaPage").then(m => ({ default: m.TeiaPage })));
+const StatusPageAdminPage = lazy(() => import("@/pages/StatusPageAdminPage").then(m => ({ default: m.StatusPageAdminPage })));
+const BugReportsPage = lazy(() => import("@/pages/BugReportsPage").then(m => ({ default: m.BugReportsPage })));
+const ClientCompaniesPage = lazy(() => import("@/pages/ClientCompaniesPage").then(m => ({ default: m.ClientCompaniesPage })));
+const PermissionCatalogPage = lazy(() => import("@/pages/PermissionCatalogPage").then(m => ({ default: m.PermissionCatalogPage })));
+const AccountSecurityPage = lazy(() => import("@/pages/AccountSecurityPage").then(m => ({ default: m.AccountSecurityPage })));
+const ConfigDriftPage = lazy(() => import("@/pages/ConfigDriftPage").then(m => ({ default: m.ConfigDriftPage })));
+const FeatureFlagsPage = lazy(() => import("@/pages/FeatureFlagsPage").then(m => ({ default: m.FeatureFlagsPage })));
+const TenantSettingsPage = lazy(() => import("@/pages/TenantSettingsPage").then(m => ({ default: m.TenantSettingsPage })));
+const APMPage = lazy(() => import("@/pages/APMPage").then(m => ({ default: m.APMPage })));
+const SecurityAuditPage = lazy(() => import("@/pages/SecurityAuditPage").then(m => ({ default: m.SecurityAuditPage })));
+const LogsPage = lazy(() => import("@/pages/LogsPage").then(m => ({ default: m.LogsPage })));
+const WebhooksPage = lazy(() => import("@/pages/WebhooksPage").then(m => ({ default: m.WebhooksPage })));
+const ContractsPage = lazy(() => import("@/pages/ContractsPage").then(m => ({ default: m.ContractsPage })));
+const CapacityPage = lazy(() => import("@/pages/CapacityPage").then(m => ({ default: m.CapacityPage })));
+const BackupPage = lazy(() => import("@/pages/BackupPage").then(m => ({ default: m.BackupPage })));
+const FirewallPage = lazy(() => import("@/pages/FirewallPage").then(m => ({ default: m.FirewallPage })));
+const K8sPage = lazy(() => import("@/pages/K8sPage").then(m => ({ default: m.K8sPage })));
+const CorrelationPage = lazy(() => import("@/pages/CorrelationPage").then(m => ({ default: m.CorrelationPage })));
+const DiscoveryPage = lazy(() => import("@/pages/DiscoveryPage").then(m => ({ default: m.DiscoveryPage })));
+const DataTransferPage = lazy(() => import("@/pages/DataTransferPage").then(m => ({ default: m.DataTransferPage })));
+const SqlConsolePage = lazy(() => import("@/pages/SqlConsolePage").then(m => ({ default: m.SqlConsolePage })));
+const ChatOpsPage = lazy(() => import("@/pages/ChatOpsPage").then(m => ({ default: m.ChatOpsPage })));
+const PatchesPage = lazy(() => import("@/pages/PatchesPage").then(m => ({ default: m.PatchesPage })));
+const AssetsPage = lazy(() => import("@/pages/AssetsPage").then(m => ({ default: m.AssetsPage })));
+const WorkflowsPage = lazy(() => import("@/pages/WorkflowsPage").then(m => ({ default: m.WorkflowsPage })));
+const MarketplacePage = lazy(() => import("@/pages/MarketplacePage").then(m => ({ default: m.MarketplacePage })));
+const ClientPortalPage = lazy(() => import("@/pages/ClientPortalPage").then(m => ({ default: m.ClientPortalPage })));
+const HelpDeskPage = lazy(() => import("@/pages/HelpDeskPage").then(m => ({ default: m.HelpDeskPage })));
+const BillingPage = lazy(() => import("@/pages/BillingPage").then(m => ({ default: m.BillingPage })));
 import { useBranding } from "@/hooks/useBranding";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, useRef } from "react";
+import { useState, useRef, lazy, Suspense } from "react";
 import { BugReportButton } from "@/components/BugReportButton";
 import { PageInfoButton } from "@/components/PageInfoButton";
 import { LanguageToggle } from "@/components/LanguageToggle";
@@ -1073,6 +1073,7 @@ export function Shell() {
           {/* key=tenant_id forces full remount on tenant switch — prevents stale data flash */}
           {/* ErrorBoundary key includes view so switching tabs resets any error state */}
           <ErrorBoundary key={`${s.tenant_id}:${view}`} compact>
+          <Suspense fallback={<FullPageSpinner />}>
           <div key={s.tenant_id} className="contents">
           {view === "noc" && <NOCDashboard tenantId={s.tenant_id!} />}
           {view === "alerts" && <AlertsPage tenantId={s.tenant_id!} />}
@@ -1134,6 +1135,7 @@ export function Shell() {
           {view === "marketplace" && <MarketplacePage tenantId={s.tenant_id!} />}
           {view === "client-portal" && <ClientPortalPage />}
           </div>
+          </Suspense>
           </ErrorBoundary>
           </div>
           </div>
