@@ -15,7 +15,7 @@ from pydantic import BaseModel, field_validator
 from shared import access
 from shared.audit import record_audit_event
 from shared.db import db_connection
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url, validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
@@ -67,7 +67,7 @@ async def _dispatch(conn, endpoint_id: str, tenant_id: str, event_type: str, pay
         raise HTTPException(status_code=404, detail="endpoint not found")
     url, secret, enabled = row
 
-    ssrf_err = validate_outbound_url(url)
+    ssrf_err = await validate_outbound_url_async(url)
     if ssrf_err:
         raise HTTPException(status_code=422, detail=f"webhook URL rejected: {ssrf_err}")
 

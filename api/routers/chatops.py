@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
 from shared.audit import record_audit_event
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/chatops", tags=["chatops"])
 
@@ -84,7 +84,7 @@ async def create_workspace(request: Request, body: WorkspaceCreate):
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
     if body.webhook_url:
-        err = validate_outbound_url(body.webhook_url)
+        err = await validate_outbound_url_async(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")
     async with db_connection() as conn:
@@ -133,7 +133,7 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
     if body.platform not in PLATFORMS:
         raise HTTPException(400, f"platform inválida: {body.platform}")
     if body.webhook_url:
-        err = validate_outbound_url(body.webhook_url)
+        err = await validate_outbound_url_async(body.webhook_url)
         if err:
             raise HTTPException(422, f"webhook_url bloqueada (SSRF guard): {err}")
     async with db_connection() as conn:

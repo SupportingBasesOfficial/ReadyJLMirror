@@ -21,7 +21,7 @@ from shared import quota as quota_enforcement
 from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 from shared.ssh_crypto import encrypt_key
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
 
@@ -29,14 +29,14 @@ _VALID_TYPES = {"webhook", "noop", "ssh_command"}
 _SSH_DEFAULT_PORT = 22
 
 
-def _validate_ssh_config(config: dict) -> None:
+async def _validate_ssh_config_async(config: dict) -> None:
     """Raise HTTPException if ssh_command config is invalid."""
     host = config.get("host", "").strip()
     if not host:
         raise HTTPException(status_code=422, detail="ssh_command config.host is required")
     # Re-use SSRF guard by constructing a dummy URL for the host
     dummy_url = f"https://{host}/"
-    err = validate_outbound_url(dummy_url)
+    err = await validate_outbound_url_async(dummy_url)
     if err:
         raise HTTPException(status_code=422, detail=f"ssh_command config.host: {err}")
     port = config.get("port", _SSH_DEFAULT_PORT)
@@ -145,11 +145,11 @@ async def create_script(request: Request, body: CreateScript) -> dict:
                             detail=f"script_type must be one of {sorted(_VALID_TYPES)}")
     if body.script_type == "webhook":
         url = body.config.get("url", "").strip()
-        err = validate_outbound_url(url)
+        err = await validate_outbound_url_async(url)
         if err:
             raise HTTPException(status_code=422, detail=f"webhook config.url: {err}")
     elif body.script_type == "ssh_command":
-        _validate_ssh_config(body.config)
+        await _validate_ssh_config_async(body.config)
 
     principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     script_id = f"auto:{uuid.uuid4()}"
@@ -208,11 +208,11 @@ async def update_script(request: Request, script_id: str,
         if effective_type == "webhook":
             url = body.config.get("url", "").strip() if body.config.get("url") else ""
             if url:
-                err = validate_outbound_url(url)
+                err = await validate_outbound_url_async(url)
                 if err:
                     raise HTTPException(status_code=422, detail=f"webhook config.url: {err}")
         elif effective_type == "ssh_command":
-            _validate_ssh_config(body.config)
+            await _validate_ssh_config_async(body.config)
 
     content_changing = any(
         getattr(body, f) is not None

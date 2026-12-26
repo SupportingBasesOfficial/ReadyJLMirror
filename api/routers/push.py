@@ -19,7 +19,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel
 
 from shared.config import settings
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url_async
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/push", tags=["push"])
@@ -98,7 +98,7 @@ async def subscribe(body: SubscribeRequest, request: Request) -> dict:
     # Skip DNS-based SSRF check in dev (browser endpoints like fcm.test don't resolve).
     # In production DEV_AUTH_BYPASS is false so the guard is always active.
     if not settings.dev_auth_bypass:
-        err = validate_outbound_url(body.endpoint)
+        err = await validate_outbound_url_async(body.endpoint)
         if err:
             raise HTTPException(status_code=422, detail=f"push endpoint bloqueado: {err}")
     ctx = _ctx(request)
