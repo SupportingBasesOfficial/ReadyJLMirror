@@ -113,7 +113,11 @@ _CONTEXT_MAX_SKEW_SECONDS = 60
 # Fail-open: a DB blip allows the request rather than blocking legitimate traffic.
 # ---------------------------------------------------------------------------
 
-_EXT_RATE_LIMIT_RPM = 120  # per IP per minute
+_EXT_RATE_LIMIT_RPM = 120    # per IP per minute (unauthenticated external callers)
+_RATE_LIMIT_RPM = 60         # per API key per minute (G27)
+_SESSION_RATE_LIMIT_RPM = 1200   # per tenant per minute (BFF-authenticated operators)
+_DISPLAY_RATE_LIMIT_RPM = 300    # per tenant per minute (display/TV tokens)
+_PORTAL_RATE_LIMIT_RPM = 120     # per tenant per minute (portal sessions)
 
 # ---------------------------------------------------------------------------
 # T1-4: Alertmanager ingest — optional CN verification for client certs.
@@ -153,9 +157,14 @@ def _peer_cert_cn(scope: dict) -> str | None:
         return None
 
 
-async def _ext_rate_ok(ip: str) -> bool:
+async def _rate_window_ok(key: str, limit: int) -> bool:
+    """PostgreSQL sliding-window rate limiter, cross-replica.
+
+    Returns True when the key is within `limit` requests for the current
+    minute window. Fail-open: a DB blip allows the request rather than
+    blocking legitimate traffic.
+    """
     window = int(time.time() // 60)
-    key = f"ext:{ip}"
     try:
         async with db_connection() as conn:
             cur = await conn.execute(
@@ -178,55 +187,22 @@ async def _ext_rate_ok(ip: str) -> bool:
             except Exception:
                 pass
             await conn.commit()
-        return count <= _EXT_RATE_LIMIT_RPM
+        return count <= limit
     except Exception:
-        logger.warning("ext rate limiter DB unavailable; allowing request (fail-open)")
+        logger.warning("rate limiter DB unavailable; allowing request (fail-open)")
         return True
+
+
+async def _ext_rate_ok(ip: str) -> bool:
+    return await _rate_window_ok(f"ext:{ip}", _EXT_RATE_LIMIT_RPM)
 
 # ---------------------------------------------------------------------------
 # G27 API key rate limiter — PostgreSQL-backed sliding window, cross-replica
 # ---------------------------------------------------------------------------
 
-_RATE_LIMIT_RPM = 60
-
 
 async def _rate_ok(key_digest: str) -> bool:
-    """True when the key is within the 60 req/min window.
-
-    Uses a PostgreSQL UPSERT so the limit is enforced correctly when
-    multiple API replicas run in parallel. Falls back to allowing the
-    request if the DB is temporarily unavailable — fail-open is safer
-    than rejecting legitimate traffic during a DB blip.
-    """
-    window = int(time.time() // 60)
-    try:
-        async with db_connection() as conn:
-            cur = await conn.execute(
-                """
-                INSERT INTO g1.api_rate_limit (key_digest, window_min, req_count)
-                VALUES (%s, %s, 1)
-                ON CONFLICT (key_digest, window_min)
-                DO UPDATE SET req_count = g1.api_rate_limit.req_count + 1
-                RETURNING req_count
-                """,
-                (key_digest, window),
-            )
-            row = await cur.fetchone()
-            count = row[0] if row else 1
-            # Prune windows older than 5 minutes — fire-and-forget
-            try:
-                await conn.execute(
-                    "DELETE FROM g1.api_rate_limit WHERE window_min < %s",
-                    (window - 5,),
-                )
-            except Exception:
-                pass
-            await conn.commit()
-        return count <= _RATE_LIMIT_RPM
-    except Exception:
-        # DB unavailable — fail open so a DB blip doesn't block all API keys
-        logger.warning("rate limiter DB unavailable; allowing request")
-        return True
+    return await _rate_window_ok(key_digest, _RATE_LIMIT_RPM)
 
 
 @asynccontextmanager
@@ -626,6 +602,24 @@ async def verify_context(request: Request, call_next):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
             portal_ctx = True
+
+    # G27-ext: Per-tenant rate limiting for session-authenticated requests.
+    # API keys are rate-limited inside _api_key_context (key-level, 60/min).
+    # BFF sessions, display tokens, and portal sessions get tenant-level limits
+    # so a single tenant cannot monopolise the shared connection pool.
+    # Fail-open: a DB blip allows the request rather than blocking traffic.
+    if ctx is not None and not api_key_ctx:
+        tid = (ctx.get("tenant_id") or "")
+        if tid:
+            if portal_ctx:
+                _rk, _rl = f"portal:{tid}", _PORTAL_RATE_LIMIT_RPM
+            elif display_ctx:
+                _rk, _rl = f"disp:{tid}", _DISPLAY_RATE_LIMIT_RPM
+            else:
+                _rk, _rl = f"tid:{tid}", _SESSION_RATE_LIMIT_RPM
+            if not await _rate_window_ok(_rk, _rl):
+                return JSONResponse({"state": "rate_limited"},
+                                    status_code=status.HTTP_429_TOO_MANY_REQUESTS)
 
     # Dev sandbox is open only to ANONYMOUS local exploration — a
     # presented credential (signed ctx or display token) always gets
