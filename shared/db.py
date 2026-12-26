@@ -107,6 +107,7 @@ async def db_tenant_connection(tenant_id: str) -> AsyncIterator[AsyncConnection]
             (tenant_id,),
         )
         await conn.execute("SET statement_timeout = '30s'")
+        await conn.execute("SET lock_timeout = '5s'")
         try:
             yield conn
         finally:
@@ -115,6 +116,7 @@ async def db_tenant_connection(tenant_id: str) -> AsyncIterator[AsyncConnection]
                 await conn.execute(
                     "SELECT set_config('jlmirror.tenant_id', '', false)")
                 await conn.execute("SET statement_timeout = 0")
+                await conn.execute("SET lock_timeout = 0")
             except Exception:
                 # Cleanup failure means this connection carries a stale tenant
                 # GUC.  Closing it forces the pool to discard it and open a
@@ -136,4 +138,5 @@ async def db_connection() -> AsyncIterator[AsyncConnection]:
         raise RuntimeError("Database pool is not initialized")
     async with pool.connection() as conn:
         await conn.execute("SET statement_timeout = '30s'")
+        await conn.execute("SET lock_timeout = '5s'")
         yield conn
