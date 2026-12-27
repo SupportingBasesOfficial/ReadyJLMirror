@@ -186,9 +186,28 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+_MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
+
 app = FastAPI(title="ReadyJLMirror BFF", version="0.1.0", lifespan=lifespan)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+
+@app.middleware("http")
+async def _body_size_guard(request: Request, call_next):
+    """Reject requests whose Content-Length exceeds 1 MiB before body parsing."""
+    cl = request.headers.get("content-length")
+    if cl:
+        try:
+            if int(cl) > _MAX_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={"error": "request_too_large",
+                             "detail": "Request body exceeds 1 MiB limit"},
+                )
+        except ValueError:
+            pass
+    return await call_next(request)
 
 
 # ---------------------------------------------------------------------------

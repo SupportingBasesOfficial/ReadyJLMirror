@@ -118,6 +118,7 @@ _RATE_LIMIT_RPM = 60         # per API key per minute (G27)
 _SESSION_RATE_LIMIT_RPM = 1200   # per tenant per minute (BFF-authenticated operators)
 _DISPLAY_RATE_LIMIT_RPM = 300    # per tenant per minute (display/TV tokens)
 _PORTAL_RATE_LIMIT_RPM = 120     # per tenant per minute (portal sessions)
+_MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
 
 # ---------------------------------------------------------------------------
 # T1-4: Alertmanager ingest — optional CN verification for client certs.
@@ -221,6 +222,23 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ReadyJLMirror API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def _body_size_guard(request: Request, call_next) -> Response:
+    """Reject requests whose Content-Length exceeds 1 MiB before body parsing."""
+    cl = request.headers.get("content-length")
+    if cl:
+        try:
+            if int(cl) > _MAX_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={"error": "request_too_large",
+                             "detail": "Request body exceeds 1 MiB limit"},
+                )
+        except ValueError:
+            pass
+    return await call_next(request)
 
 
 # ---------------------------------------------------------------------------
