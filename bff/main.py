@@ -31,6 +31,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.proxy_headers import ProxyHeadersMiddleware
 from starlette.requests import Request as StarletteRequest
 
 from shared.config import settings
@@ -191,6 +192,9 @@ _MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JS
 app = FastAPI(title="ReadyJLMirror BFF", version="0.1.0", lifespan=lifespan)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+# Trust X-Forwarded-For from Caddy: safe because BFF port is not externally
+# exposed — only Caddy:443 is. Caddy overwrites the header with the real IP.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
 
 
 @app.middleware("http")
