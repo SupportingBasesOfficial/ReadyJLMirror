@@ -188,6 +188,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
 
 _MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
+_SLOW_REQUEST_MS = 3_000           # warn when a single request exceeds this latency
 
 app = FastAPI(title="ReadyJLMirror BFF", version="0.1.0", lifespan=lifespan)
 app.add_middleware(SecurityHeadersMiddleware)
@@ -212,6 +213,26 @@ async def _body_size_guard(request: Request, call_next):
         except ValueError:
             pass
     return await call_next(request)
+
+
+@app.middleware("http")
+async def _slow_request_guard(request: Request, call_next):
+    """Emit a structured warning for requests that exceed the slow threshold."""
+    import time as _time
+    start = _time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (_time.perf_counter() - start) * 1000
+    if duration_ms > _SLOW_REQUEST_MS:
+        logger.warning(
+            "slow_request",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "duration_ms": round(duration_ms, 2),
+                "status_code": response.status_code,
+            },
+        )
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -1709,6 +1730,20 @@ async def readiness() -> JSONResponse:
         api_dep["state"] = "unavailable"
         degraded = True
     deps["api"] = api_dep
+
+    kc_dep = {"state": "ok", "mode": "degraded"}
+    try:
+        kc_health_url = (
+            f"{settings.keycloak_internal_url}/health/ready"
+        )
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(kc_health_url)
+            if resp.status_code != 200:
+                raise RuntimeError(f"keycloak health {resp.status_code}")
+    except Exception:
+        kc_dep["state"] = "unavailable"
+        degraded = True
+    deps["keycloak"] = kc_dep
 
     return JSONResponse(
         {"status": "degraded" if degraded else "ready",
