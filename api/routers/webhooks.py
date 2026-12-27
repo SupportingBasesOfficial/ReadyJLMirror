@@ -10,7 +10,7 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared import access
 from shared.audit import record_audit_event
@@ -132,9 +132,9 @@ async def _dispatch(conn, endpoint_id: str, tenant_id: str, event_type: str, pay
 # Models
 
 class WebhookEndpointCreate(BaseModel):
-    name: str
-    url: str
-    secret: str = ""
+    name: str = Field(..., max_length=255)
+    url: str = Field(..., max_length=2048)
+    secret: str = Field("", max_length=512)
     event_types: list[str] = list(VALID_EVENT_TYPES)
     enabled: bool = True
 
@@ -172,9 +172,9 @@ class WebhookEndpointCreate(BaseModel):
 
 
 class WebhookEndpointUpdate(BaseModel):
-    name: Optional[str] = None
-    url: Optional[str] = None
-    secret: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    url: Optional[str] = Field(None, max_length=2048)
+    secret: Optional[str] = Field(None, max_length=512)
     event_types: Optional[list[str]] = None
     enabled: Optional[bool] = None
 

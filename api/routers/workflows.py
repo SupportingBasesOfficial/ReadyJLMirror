@@ -7,7 +7,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -22,43 +22,43 @@ _STEP_TYPES = {"manual", "noop", "webhook"}
 # ── Models ────────────────────────────────────────────────────────────────────
 
 class WorkflowCreate(BaseModel):
-    name: str
-    description: str = ""
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
 
 
 class WorkflowUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    status: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    status: Optional[str] = Field(None, max_length=64)
 
 
 class StepCreate(BaseModel):
-    name: str
-    description: str = ""
-    step_type: str = "manual"
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
+    step_type: str = Field("manual", max_length=64)
     config: dict = {}
     approval_required: bool = False
 
 
 class StepUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    step_type: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    step_type: Optional[str] = Field(None, max_length=64)
     config: Optional[dict] = None
     approval_required: Optional[bool] = None
 
 
 class CompleteStepBody(BaseModel):
-    output: Optional[str] = None
+    output: Optional[str] = Field(None, max_length=65536)
 
 
 class RejectStepBody(BaseModel):
-    reason: str = ""
+    reason: str = Field("", max_length=1024)
 
 
 class CloneBody(BaseModel):
     target_tenant_id: UUID
-    new_name: Optional[str] = None
+    new_name: Optional[str] = Field(None, max_length=255)
 
 
 # ── Auth helpers ──────────────────────────────────────────────────────────────

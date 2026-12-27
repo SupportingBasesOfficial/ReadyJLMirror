@@ -4,7 +4,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, Header
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
@@ -21,38 +21,38 @@ EVENT_TYPES = ["created", "resolved", "acknowledged", "escalated", "updated", "c
 # ── Models ────────────────────────────────────────────────────────────────────
 
 class WorkspaceCreate(BaseModel):
-    name: str
-    platform: str
-    webhook_url: Optional[str] = None
-    bot_token_ref: Optional[str] = None
-    inbound_secret: Optional[str] = None
+    name: str = Field(..., max_length=255)
+    platform: str = Field(..., max_length=64)
+    webhook_url: Optional[str] = Field(None, max_length=2048)
+    bot_token_ref: Optional[str] = Field(None, max_length=255)
+    inbound_secret: Optional[str] = Field(None, max_length=512)
 
 
 class BindingCreate(BaseModel):
-    channel_id: str
-    channel_name: Optional[str] = None
-    entity_type: str
+    channel_id: str = Field(..., max_length=255)
+    channel_name: Optional[str] = Field(None, max_length=255)
+    entity_type: str = Field(..., max_length=64)
     event_types: list[str] = []
 
 
 class SendMessage(BaseModel):
-    workspace_id: str
-    channel_id: str
-    text: str
-    entity_type: Optional[str] = None
-    entity_id: Optional[str] = None
-    event_type: Optional[str] = None
+    workspace_id: str = Field(..., max_length=255)
+    channel_id: str = Field(..., max_length=255)
+    text: str = Field(..., max_length=65536)
+    entity_type: Optional[str] = Field(None, max_length=64)
+    entity_id: Optional[str] = Field(None, max_length=255)
+    event_type: Optional[str] = Field(None, max_length=64)
 
 
 class InboundPayload(BaseModel):
-    platform: str
-    workspace_external_id: Optional[str] = None
-    channel_id: Optional[str] = None
-    sender_id: Optional[str] = None
-    sender_name: Optional[str] = None
-    command: str
-    args: Optional[str] = None
-    secret: Optional[str] = None
+    platform: str = Field(..., max_length=64)
+    workspace_external_id: Optional[str] = Field(None, max_length=255)
+    channel_id: Optional[str] = Field(None, max_length=255)
+    sender_id: Optional[str] = Field(None, max_length=255)
+    sender_name: Optional[str] = Field(None, max_length=255)
+    command: str = Field(..., max_length=255)
+    args: Optional[str] = Field(None, max_length=65536)
+    secret: Optional[str] = Field(None, max_length=512)
 
 
 # ── Workspaces ────────────────────────────────────────────────────────────────

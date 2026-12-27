@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared import quota as quota_enforcement
@@ -49,28 +49,28 @@ async def _validate_ssh_config_async(config: dict) -> None:
 
 
 class CreateScript(BaseModel):
-    name: str
-    description: str = ""
-    script_type: str = "noop"
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
+    script_type: str = Field("noop", max_length=64)
     config: dict = {}
 
 
 class UpdateScript(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    script_type: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    script_type: Optional[str] = Field(None, max_length=64)
     config: Optional[dict] = None
     enabled: Optional[bool] = None
     approval_required: Optional[bool] = None
-    change_note: Optional[str] = None
+    change_note: Optional[str] = Field(None, max_length=1024)
 
 
 class RejectBody(BaseModel):
-    reason: str = ""
+    reason: str = Field("", max_length=1024)
 
 
 class CreateSchedule(BaseModel):
-    script_id: str
+    script_id: str = Field(..., max_length=255)
     interval_secs: int
 
 
@@ -616,10 +616,10 @@ async def list_runs(request: Request, script_id: Optional[str] = None) -> list:
 # ── SSH Credentials ───────────────────────────────────────────────────────────
 
 class CreateCredential(BaseModel):
-    label: str
-    username: str
-    key_pem: str
-    known_hosts: Optional[str] = None
+    label: str = Field(..., max_length=120)
+    username: str = Field(..., max_length=255)
+    key_pem: str = Field(..., max_length=65536)
+    known_hosts: Optional[str] = Field(None, max_length=65536)
 
 
 @router.get("/credentials")
