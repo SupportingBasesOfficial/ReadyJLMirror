@@ -119,6 +119,7 @@ _SESSION_RATE_LIMIT_RPM = 1200   # per tenant per minute (BFF-authenticated oper
 _DISPLAY_RATE_LIMIT_RPM = 300    # per tenant per minute (display/TV tokens)
 _PORTAL_RATE_LIMIT_RPM = 120     # per tenant per minute (portal sessions)
 _MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
+_SLOW_REQUEST_MS = 3_000           # warn when a single request exceeds this latency
 
 # ---------------------------------------------------------------------------
 # T1-4: Alertmanager ingest — optional CN verification for client certs.
@@ -726,6 +727,18 @@ async def apm_middleware(request: Request, call_next) -> Response:
     if request.url.path.startswith("/api/"):
         duration_ms = (time.perf_counter() - start) * 1000
         ctx = getattr(request.state, "jlmirror_context", None)
+        if duration_ms > _SLOW_REQUEST_MS:
+            logger.warning(
+                "slow_request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_ms": round(duration_ms, 2),
+                    "status_code": response.status_code,
+                    "tenant_id": ctx.get("tenant_id") if ctx else None,
+                    "trace_id": ctx.get("correlation_id") if ctx else None,
+                },
+            )
         asyncio.create_task(_apm_write(
             request.method,
             request.url.path,
