@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from croniter import croniter
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared import quota as quota_enforcement
@@ -35,9 +35,9 @@ _VALID_TYPES = {
 
 
 class CreateTemplate(BaseModel):
-    name: str
-    report_type: str
-    delivery_email: str
+    name: str = Field(..., max_length=255)
+    report_type: str = Field(..., max_length=64)
+    delivery_email: str = Field(..., max_length=255)
 
 
 def _validate_schedule_mode(interval_secs: int | None, cron_expression: str | None) -> None:
@@ -53,10 +53,10 @@ def _validate_schedule_mode(interval_secs: int | None, cron_expression: str | No
 
 
 class CreateSchedule(BaseModel):
-    template_id: str
+    template_id: str = Field(..., max_length=255)
     interval_secs: int | None = None
-    cron_expression: str | None = None
-    timezone: str = "UTC"
+    cron_expression: str | None = Field(None, max_length=255)
+    timezone: str = Field("UTC", max_length=64)
 
 
 def _require_tenant(request: Request) -> str:
@@ -140,8 +140,8 @@ async def create_template(request: Request, body: CreateTemplate) -> dict:
 
 
 class PatchTemplate(BaseModel):
-    name: str | None = None
-    delivery_email: str | None = None
+    name: str | None = Field(None, max_length=255)
+    delivery_email: str | None = Field(None, max_length=255)
     enabled: bool | None = None
 
 
@@ -289,8 +289,8 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
 
 class PatchSchedule(BaseModel):
     interval_secs: int | None = None
-    cron_expression: str | None = None
-    timezone: str | None = None
+    cron_expression: str | None = Field(None, max_length=255)
+    timezone: str | None = Field(None, max_length=64)
     enabled: bool | None = None
 
 
@@ -359,7 +359,7 @@ async def delete_schedule(request: Request, schedule_id: str) -> Response:
 # ── Subscribers (stored as comma-separated emails in report_template.delivery_email) ──
 
 class AddSubscriber(BaseModel):
-    email: str
+    email: str = Field(..., max_length=255)
 
 
 def _parse_subscribers(delivery_email: str) -> list[str]:

@@ -19,7 +19,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.db import db_connection, db_tenant_connection
@@ -78,8 +78,8 @@ async def _require_admin(request: Request) -> tuple[str, str]:
 # ── Categories ─────────────────────────────────────────────────────────────────
 
 class CategoryCreate(BaseModel):
-    name: str
-    description: str = ""
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
     response_secs: Optional[int] = None
     resolve_secs: Optional[int] = None
 
@@ -150,16 +150,16 @@ async def disable_category(request: Request, category_id: str) -> Response:
 # ── Tickets ────────────────────────────────────────────────────────────────────
 
 class TicketCreate(BaseModel):
-    title: str
-    description: str = ""
-    priority: str = "medium"
-    category_id: Optional[str] = None
+    title: str = Field(..., max_length=512)
+    description: str = Field("", max_length=16384)
+    priority: str = Field("medium", max_length=64)
+    category_id: Optional[str] = Field(None, max_length=255)
 
 
 class TicketUpdate(BaseModel):
-    status: Optional[str] = None
-    priority: Optional[str] = None
-    assignee_id: Optional[str] = None
+    status: Optional[str] = Field(None, max_length=64)
+    priority: Optional[str] = Field(None, max_length=64)
+    assignee_id: Optional[str] = Field(None, max_length=255)
 
 
 @router.get("/tickets")
@@ -324,7 +324,7 @@ async def update_ticket(request: Request, ticket_id: str, body: TicketUpdate) ->
 # ── Comments ───────────────────────────────────────────────────────────────────
 
 class CommentCreate(BaseModel):
-    body: str
+    body: str = Field(..., max_length=16384)
     is_internal: bool = False
 
 

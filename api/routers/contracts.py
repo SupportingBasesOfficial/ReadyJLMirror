@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared import access
 from shared.audit import record_audit_event
@@ -53,16 +53,16 @@ def _row_to_dict(keys: list[str], row) -> dict:
 # Models
 
 class ContractCreate(BaseModel):
-    name: str
-    contract_type: str = "recurring"
-    status: str = "active"
+    name: str = Field(..., max_length=255)
+    contract_type: str = Field("recurring", max_length=64)
+    status: str = Field("active", max_length=64)
     start_date: date
     end_date: Optional[date] = None
     monthly_hours: Optional[float] = None
     hourly_rate: Optional[float] = None
-    currency: str = "BRL"
-    client_id: Optional[str] = None
-    notes: Optional[str] = None
+    currency: str = Field("BRL", max_length=10)
+    client_id: Optional[str] = Field(None, max_length=255)
+    notes: Optional[str] = Field(None, max_length=4096)
 
     @field_validator("name")
     @classmethod
@@ -87,15 +87,15 @@ class ContractCreate(BaseModel):
 
 
 class ContractUpdate(BaseModel):
-    name: Optional[str] = None
-    contract_type: Optional[str] = None
-    status: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    contract_type: Optional[str] = Field(None, max_length=64)
+    status: Optional[str] = Field(None, max_length=64)
     end_date: Optional[date] = None
     monthly_hours: Optional[float] = None
     hourly_rate: Optional[float] = None
-    currency: Optional[str] = None
-    client_id: Optional[str] = None
-    notes: Optional[str] = None
+    currency: Optional[str] = Field(None, max_length=10)
+    client_id: Optional[str] = Field(None, max_length=255)
+    notes: Optional[str] = Field(None, max_length=4096)
 
     @field_validator("contract_type")
     @classmethod
@@ -113,7 +113,7 @@ class ContractUpdate(BaseModel):
 
 
 class HourEntry(BaseModel):
-    description: str
+    description: str = Field(..., max_length=4096)
     hours: float
     entry_date: Optional[date] = None
 
@@ -137,7 +137,7 @@ class HourEntry(BaseModel):
 class ClosureCreate(BaseModel):
     period_start: date
     period_end: date
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=4096)
 
 
 # ---------------------------------------------------------------------------
