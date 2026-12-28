@@ -382,6 +382,14 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
             subject_type="snapshot",
             subject_id=snapshot_id,
         )
+        await record_audit_event(
+            conn, tid,
+            action="backup.snapshot.updated",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="snapshot",
+            subject_id=snapshot_id,
+        )
         return {"ok": True}
 
 
