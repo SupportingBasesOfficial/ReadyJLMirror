@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/sources/alertmanager", tags=["alertmanager"])
@@ -38,6 +39,11 @@ def _require_tenant(request: Request) -> str:
 
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _actor_id(request: Request) -> str:
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    return ctx.get("principal_id", "")
 
 
 # ── Config endpoints (require tenant auth) ─────────────────────────────────
@@ -76,6 +82,7 @@ async def create_source(request: Request, body: CreateSource) -> dict:
     source_id = f"amgr:{uuid.uuid4()}"
     raw_token = secrets.token_hex(32)
     token_hash = _token_hash(raw_token)
+    actor = _actor_id(request)
 
     async with db_tenant_connection(tenant_id) as conn:
         await conn.execute(
@@ -85,6 +92,13 @@ async def create_source(request: Request, body: CreateSource) -> dict:
             VALUES (%s, %s, %s, %s)
             """,
             (source_id, tenant_id, name, token_hash),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="alertmanager.source.created",
+            actor_kind="principal", actor_id=actor,
+            subject_type="alertmanager_source", subject_id=source_id,
+            detail={"display_name": name},
         )
         await conn.commit()
 
@@ -116,6 +130,13 @@ async def rotate_token(request: Request, source_id: str) -> dict:
             "WHERE tenant_id=%s AND source_id=%s",
             (token_hash, tenant_id, source_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="alertmanager.source.token_rotated",
+            actor_kind="principal", actor_id=_actor_id(request),
+            subject_type="alertmanager_source", subject_id=source_id,
+            detail={},
+        )
         await conn.commit()
 
     return {"source_id": source_id, "token": raw_token}
@@ -137,6 +158,13 @@ async def disable_source(request: Request, source_id: str) -> Response:
             "SET enabled=false, updated_at=now() "
             "WHERE tenant_id=%s AND source_id=%s",
             (tenant_id, source_id),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="alertmanager.source.disabled",
+            actor_kind="principal", actor_id=_actor_id(request),
+            subject_type="alertmanager_source", subject_id=source_id,
+            detail={},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
