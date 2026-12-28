@@ -16,7 +16,7 @@ from typing import Literal, Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -1178,11 +1178,11 @@ PROVISION_ROLES = ("admin", "operator", "viewer", "auditor")
 
 
 class UserProvision(BaseModel):
-    email: str
-    first_name: str
-    last_name: str
-    tenant_id: str
-    role: str = "viewer"
+    email: EmailStr
+    first_name: str = Field(..., max_length=255)
+    last_name: str = Field(..., max_length=255)
+    tenant_id: str = Field(..., max_length=255)
+    role: str = Field("viewer", max_length=64)
     temp_password: str | None = None
 
 

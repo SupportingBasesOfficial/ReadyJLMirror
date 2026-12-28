@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from croniter import croniter
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared import quota as quota_enforcement
@@ -359,7 +359,7 @@ async def delete_schedule(request: Request, schedule_id: str) -> Response:
 # ── Subscribers (stored as comma-separated emails in report_template.delivery_email) ──
 
 class AddSubscriber(BaseModel):
-    email: str = Field(..., max_length=255)
+    email: EmailStr
 
 
 def _parse_subscribers(delivery_email: str) -> list[str]:

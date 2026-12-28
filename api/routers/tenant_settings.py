@@ -77,7 +77,7 @@ class SettingsUpdate(BaseModel):
     smtp_user: str | None = Field(None, max_length=255)
     smtp_password: str | None = Field(None, max_length=512)
     smtp_from_name: str | None = Field(None, max_length=255)
-    smtp_from_email: str | None = Field(None, max_length=255)
+    smtp_from_email: EmailStr | None = None
     smtp_tls: bool | None = None
     notify_on_alert_critical: bool | None = None
     notify_on_incident_open: bool | None = None

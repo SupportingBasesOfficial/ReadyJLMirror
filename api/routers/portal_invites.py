@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from shared.db import db_connection
 
@@ -43,7 +43,7 @@ def _portal_base_url() -> str:
 
 
 class CreateInviteRequest(BaseModel):
-    email: str
+    email: EmailStr
     ttl_hours: Optional[int] = Field(None, ge=1, le=168, description="validade em horas (padrão: 48)")
 
 

@@ -9,7 +9,7 @@ from typing import Any
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
@@ -559,8 +559,8 @@ _public_mfa_router = APIRouter(tags=["mfa-public"])
 
 
 class MFARecoverBody(BaseModel):
-    email: str
-    recovery_code: str
+    email: EmailStr
+    recovery_code: str = Field(..., max_length=255)
 
 
 @_public_mfa_router.post("/api/mfa/recover")

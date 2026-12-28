@@ -15,7 +15,7 @@ import logging
 import secrets
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -175,7 +175,7 @@ async def get_user(request: Request, principal_id: str) -> dict:
 
 
 class UserCreate(BaseModel):
-    email: str = Field(..., max_length=255)
+    email: EmailStr
     first_name: str = Field(..., max_length=255)
     last_name: str = Field("", max_length=255)
     role: str = Field("viewer", max_length=64)
@@ -273,7 +273,7 @@ async def create_user(request: Request, body: UserCreate) -> dict:
 class UserUpdate(BaseModel):
     first_name: str | None = Field(None, max_length=255)
     last_name: str | None = Field(None, max_length=255)
-    email: str | None = Field(None, max_length=255)
+    email: EmailStr | None = None
 
 
 @router.patch("/users/{principal_id}")

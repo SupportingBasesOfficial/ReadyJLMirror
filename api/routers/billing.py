@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.db import db_connection, db_tenant_connection
@@ -476,10 +476,10 @@ async def tenant_billing_portal(request: Request) -> dict:
 # ── Stripe Customer provision ──────────────────────────────────────────────────
 
 class StripeCustomerCreate(BaseModel):
-    tenant_id: str
-    email: str
-    name: str
-    price_id: Optional[str] = None  # Stripe Price ID for subscription
+    tenant_id: str = Field(..., max_length=255)
+    email: EmailStr
+    name: str = Field(..., max_length=255)
+    price_id: Optional[str] = Field(None, max_length=255)  # Stripe Price ID for subscription
 
 
 @router.post("/stripe/provision-customer")
