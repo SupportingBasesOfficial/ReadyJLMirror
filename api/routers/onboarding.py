@@ -15,6 +15,7 @@ import secrets
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/onboarding", tags=["onboarding"])
@@ -60,6 +61,14 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
             if "too long" in msg:
                 raise HTTPException(status_code=422, detail="tenant_name too long")
             raise HTTPException(status_code=500, detail=f"registration failed: {msg}")
+        await conn.commit()
+        await record_audit_event(
+            conn, row[0],
+            action="onboarding.tenant.registered",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant", subject_id=row[0],
+            detail={"membership_id": row[1]},
+        )
         await conn.commit()
 
     return {
@@ -157,6 +166,13 @@ async def register_self_managed(request: Request, body: RegisterSelfManaged) -> 
             (membership_id, tenant_id, principal_id),
         )
 
+        await record_audit_event(
+            conn, tenant_id,
+            action="onboarding.tenant.registered",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant", subject_id=tenant_id,
+            detail={"org_kind": "client", "organization_id": org_id},
+        )
         await conn.commit()
 
     return {

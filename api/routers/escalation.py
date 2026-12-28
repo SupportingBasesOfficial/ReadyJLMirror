@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/alerting", tags=["escalation"])
@@ -27,6 +28,11 @@ def _ser(row) -> dict:
         if hasattr(v, "isoformat"):
             out[k] = v.isoformat()
     return out
+
+
+def _actor(request: Request) -> str:
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    return ctx.get("principal_id", "")
 
 
 # ─── Policy CRUD ──────────────────────────────────────────────────────────────
@@ -68,6 +74,7 @@ async def patch_policy(policy_id: str, request: Request,
                        tenant_id: str | None = None) -> dict:
     """Link (or unlink) an alert policy to this escalation policy."""
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     async with db_tenant_connection(tenant) as conn:
         await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
         # Verify the escalation policy exists for this tenant.
@@ -104,6 +111,14 @@ async def patch_policy(policy_id: str, request: Request,
                  WHERE escalation_policy_id = %s AND tenant_id = %s
                 """, (policy_id, tenant))
         await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.policy.linked",
+            actor_kind="principal", actor_id=actor,
+            subject_type="escalation_policy", subject_id=policy_id,
+            detail={"linked_alert_policy_id": body.linked_alert_policy_id},
+        )
+        await conn.commit()
     return {"policy_id": policy_id,
             "linked_alert_policy_id": body.linked_alert_policy_id}
 
@@ -113,8 +128,10 @@ async def create_policy(request: Request,
                         body: PolicyCreate,
                         tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     if not body.name.strip():
         raise HTTPException(status_code=422, detail="name must not be empty")
+    result = {}
     async with db_tenant_connection(tenant) as conn:
         try:
             async with conn.transaction():
@@ -123,13 +140,23 @@ async def create_policy(request: Request,
                     "SELECT alerting.g23_create_policy(%s,%s,%s)",
                     (tenant, body.name, body.description))
                 row = await cur.fetchone()
+                result = row[0] if row else {}
         except Exception as exc:
             if "g23.empty_name" in str(exc):
                 raise HTTPException(status_code=422,
                                     detail="name must not be empty")
             raise
         await conn.commit()
-    return row[0] if row else {}
+        policy_id = result.get("policy_id", "") if isinstance(result, dict) else ""
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.policy.created",
+            actor_kind="principal", actor_id=actor,
+            subject_type="escalation_policy", subject_id=policy_id,
+            detail={"name": body.name},
+        )
+        await conn.commit()
+    return result
 
 
 @router.delete("/escalation-policies/{policy_id}",
@@ -137,6 +164,7 @@ async def create_policy(request: Request,
 async def delete_policy(policy_id: str, request: Request,
                         tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     async with db_tenant_connection(tenant) as conn:
         try:
             async with conn.transaction():
@@ -150,6 +178,14 @@ async def delete_policy(policy_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="policy not found")
             raise
+        await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.policy.deleted",
+            actor_kind="principal", actor_id=actor,
+            subject_type="escalation_policy", subject_id=policy_id,
+            detail={},
+        )
         await conn.commit()
     return row[0] if row else {}
 
@@ -201,6 +237,7 @@ async def add_step(policy_id: str, request: Request,
                    body: StepCreate,
                    tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     if body.channel_class not in _CHANNELS:
         raise HTTPException(status_code=422,
                             detail=f"channel_class one of {_CHANNELS}")
@@ -234,6 +271,14 @@ async def add_step(policy_id: str, request: Request,
                     detail=f"step {body.step_number} already exists")
             raise
         await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.step.added",
+            actor_kind="principal", actor_id=actor,
+            subject_type="escalation_policy", subject_id=policy_id,
+            detail={"step_number": body.step_number, "channel_class": body.channel_class},
+        )
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -243,6 +288,7 @@ async def delete_step(policy_id: str, step_number: int,
                       request: Request,
                       tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     async with db_tenant_connection(tenant) as conn:
         try:
             async with conn.transaction():
@@ -256,6 +302,14 @@ async def delete_step(policy_id: str, step_number: int,
                 raise HTTPException(status_code=404,
                                     detail="step not found")
             raise
+        await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.step.deleted",
+            actor_kind="principal", actor_id=actor,
+            subject_type="escalation_policy", subject_id=policy_id,
+            detail={"step_number": step_number},
+        )
         await conn.commit()
     return row[0] if row else {}
 
@@ -272,6 +326,7 @@ async def arm_alert(alert_id: str, request: Request,
                     body: ArmBody,
                     tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     async with db_tenant_connection(tenant) as conn:
         try:
             async with conn.transaction():
@@ -290,6 +345,14 @@ async def arm_alert(alert_id: str, request: Request,
                                     detail="policy not found")
             raise
         await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.alert.armed",
+            actor_kind="principal", actor_id=actor,
+            subject_type="alert", subject_id=alert_id,
+            detail={"policy_id": body.policy_id},
+        )
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -298,6 +361,7 @@ async def arm_alert(alert_id: str, request: Request,
 async def disarm_alert(alert_id: str, request: Request,
                        tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    actor = _actor(request)
     async with db_tenant_connection(tenant) as conn:
         try:
             async with conn.transaction():
@@ -311,6 +375,14 @@ async def disarm_alert(alert_id: str, request: Request,
                 raise HTTPException(status_code=404,
                                     detail="no active escalation on this alert")
             raise
+        await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="escalation.alert.disarmed",
+            actor_kind="principal", actor_id=actor,
+            subject_type="alert", subject_id=alert_id,
+            detail={},
+        )
         await conn.commit()
     return row[0] if row else {}
 

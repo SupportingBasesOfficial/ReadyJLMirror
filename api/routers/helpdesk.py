@@ -22,6 +22,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 logger = logging.getLogger(__name__)
@@ -123,13 +124,20 @@ async def create_category(request: Request, body: CategoryCreate) -> dict:
             (category_id, tenant_id, name, body.description,
              body.response_secs, body.resolve_secs),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="helpdesk.category.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="helpdesk_category", subject_id=category_id,
+            detail={"name": name},
+        )
         await conn.commit()
     return {"category_id": category_id, "name": name}
 
 
 @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_category(request: Request, category_id: str) -> Response:
-    _principal_id, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "SELECT category_id FROM g1.helpdesk_category "
@@ -142,6 +150,13 @@ async def disable_category(request: Request, category_id: str) -> Response:
             "UPDATE g1.helpdesk_category SET enabled=false, updated_at=now() "
             "WHERE category_id=%s",
             (category_id,),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="helpdesk.category.disabled",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="helpdesk_category", subject_id=category_id,
+            detail={},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -235,6 +250,13 @@ async def create_ticket(request: Request, body: TicketCreate) -> dict:
             (ticket_id, tenant_id, body.category_id, title,
              body.description, body.priority, principal_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="helpdesk.ticket.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="helpdesk_ticket", subject_id=ticket_id,
+            detail={"title": title, "priority": body.priority},
+        )
         await conn.commit()
     return {"ticket_id": ticket_id, "title": title, "status": "open"}
 
@@ -316,6 +338,13 @@ async def update_ticket(request: Request, ticket_id: str, body: TicketUpdate) ->
             f"UPDATE g1.helpdesk_ticket SET {', '.join(set_parts)} "
             "WHERE tenant_id=%s AND ticket_id=%s",
             params,
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="helpdesk.ticket.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="helpdesk_ticket", subject_id=ticket_id,
+            detail={k: v for k, v in updates.items() if v not in ("now()",)},
         )
         await conn.commit()
     return {"ticket_id": ticket_id, "updated": True}
@@ -408,5 +437,12 @@ async def add_comment(request: Request, ticket_id: str, body: CommentCreate) -> 
                 (ticket_id,),
             )
 
+        await record_audit_event(
+            conn, tenant_id,
+            action="helpdesk.comment.added",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="helpdesk_ticket", subject_id=ticket_id,
+            detail={"comment_id": comment_id, "is_internal": body.is_internal},
+        )
         await conn.commit()
     return {"comment_id": comment_id, "is_internal": body.is_internal}
