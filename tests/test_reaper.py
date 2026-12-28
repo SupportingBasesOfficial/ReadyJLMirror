@@ -135,9 +135,14 @@ def _run(conn):
 
 def test_orphaned_running_requeued(source):
     with _conn() as conn:
+        # Pass valid poll epochs so the zombie-pending sweep does not
+        # immediately re-terminate the op after it is requeued.
+        # Zombie check: s.problem_poll_generation == o.prob_gen - 1
+        # → source has problem_poll_generation=1, so op needs prob_gen=2.
         op = _mk_op(
             conn, source["src"], source["gen"], state="running",
-            started="now() - interval '1 hour'")
+            started="now() - interval '1 hour'",
+            prob_epoch=1, prob_gen=2)
         n = _run(conn)
         st = _op_state(conn, op)
     assert n >= 1

@@ -11,13 +11,13 @@ import email.mime.text
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 from shared.smtp_crypto import decrypt_password, encrypt_password
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/tenant-settings", tags=["tenant-settings"])
 
@@ -72,18 +72,18 @@ async def get_settings(request: Request) -> dict:
 
 
 class SettingsUpdate(BaseModel):
-    smtp_host: str | None = None
+    smtp_host: str | None = Field(None, max_length=255)
     smtp_port: int | None = None
-    smtp_user: str | None = None
-    smtp_password: str | None = None
-    smtp_from_name: str | None = None
-    smtp_from_email: str | None = None
+    smtp_user: str | None = Field(None, max_length=255)
+    smtp_password: str | None = Field(None, max_length=512)
+    smtp_from_name: str | None = Field(None, max_length=255)
+    smtp_from_email: EmailStr | None = None
     smtp_tls: bool | None = None
     notify_on_alert_critical: bool | None = None
     notify_on_incident_open: bool | None = None
     notify_on_sla_breach: bool | None = None
-    timezone: str | None = None
-    date_format: str | None = None
+    timezone: str | None = Field(None, max_length=64)
+    date_format: str | None = Field(None, max_length=64)
 
 
 @router.put("")
@@ -152,7 +152,7 @@ async def get_usage(request: Request) -> dict:
         runs_30d = (await cur.fetchone())[0]
 
         cur = await conn.execute(
-            "SELECT COUNT(*) FROM g1.client_companies WHERE msp_tenant_id = %s",
+            "SELECT COUNT(*) FROM g1.client_companies WHERE tenant_id = %s",
             (tenant,),
         )
         companies = (await cur.fetchone())[0]
@@ -199,7 +199,7 @@ async def test_smtp(request: Request, body: SmtpTestBody) -> dict:
         raise HTTPException(status_code=400, detail="SMTP not configured")
 
     host, port, user, pwd_stored, from_name, from_email, use_tls, pwd_enc = row
-    ssrf_err = validate_outbound_url(f"https://{host}/")
+    ssrf_err = await validate_outbound_url_async(f"https://{host}/")
     if ssrf_err:
         raise HTTPException(status_code=422, detail=f"smtp_host blocked: {ssrf_err}")
     try:

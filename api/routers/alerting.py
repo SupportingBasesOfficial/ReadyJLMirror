@@ -14,8 +14,8 @@ import hashlib
 import json
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared.audit import record_audit_event
@@ -48,18 +48,20 @@ def _ser(row) -> dict:
 
 
 class PolicyVersionCreate(BaseModel):
-    policy_id: str
-    source_kind: str                     # monitoring_problem | monitoring_health_projection
-    problem_min_severity: str | None = None
+    policy_id: str = Field(..., max_length=255)
+    source_kind: str = Field(..., max_length=64)  # monitoring_problem | monitoring_health_projection
+    problem_min_severity: str | None = Field(None, max_length=64)
     health_classes: list[str] = []
-    monitoring_source_id: str | None = None
-    monitoring_resource_id: str | None = None
+    monitoring_source_id: str | None = Field(None, max_length=255)
+    monitoring_resource_id: str | None = Field(None, max_length=255)
     make_effective: bool = True
 
 
 @router.get("/policies")
 async def list_policies(request: Request,
-                        tenant_id: str | None = None) -> list[dict]:
+                        tenant_id: str | None = None,
+                        limit: int = Query(default=200, ge=1, le=1000),
+                        offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -78,7 +80,8 @@ async def list_policies(request: Request,
                AND ev.policy_id = pv.policy_id
              WHERE pv.tenant_id = %s
              ORDER BY pv.policy_id, pv.policy_version
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         cols = [d.name for d in cur.description]
         return [_ser(dict(zip(cols, r))) for r in await cur.fetchall()]
 
@@ -390,7 +393,7 @@ _SNOOZE_ROLE = "jlmirror_g21_snooze_app_invoker"
 
 class SnoozeBody(BaseModel):
     duration_minutes: int
-    reason: str | None = None
+    reason: str | None = Field(None, max_length=1024)
 
 
 def _snooze_actor(request: Request,
@@ -463,7 +466,7 @@ async def unsnooze_alert(
 
 
 class AcknowledgeBody(BaseModel):
-    reason: str | None = None
+    reason: str | None = Field(None, max_length=1024)
 
 
 @router.post("/alerts/{alert_id}/acknowledge", status_code=status.HTTP_200_OK)

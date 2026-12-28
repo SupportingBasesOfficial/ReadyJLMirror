@@ -14,8 +14,8 @@ import json
 import os
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
@@ -33,13 +33,13 @@ _G22_ROLE = "jlmirror_g22_dest_app_invoker"
 
 
 class IntentCreate(BaseModel):
-    recipient_principal_id: str | None = None
-    destination_ref: str            # phone/email/webhook depending on channel_class
-    channel_class: str = "whatsapp_business@1"
-    reason: str = "alert_requires_attention"
-    payload_ref: str = "alert_notification"
-    visibility_requirement_id: str | None = None
-    logical_action_id: str | None = None
+    recipient_principal_id: str | None = Field(None, max_length=255)
+    destination_ref: str = Field(..., max_length=2048)
+    channel_class: str = Field("whatsapp_business@1", max_length=64)
+    reason: str = Field("alert_requires_attention", max_length=255)
+    payload_ref: str = Field("alert_notification", max_length=64)
+    visibility_requirement_id: str | None = Field(None, max_length=255)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/notifications",
@@ -385,14 +385,16 @@ async def provider_callback(request: Request) -> dict:
 
 
 class DestinationCreate(BaseModel):
-    channel_class: str = "email_smtp@1"
-    destination_ref: str      # email address, phone ref, or webhook URL
-    label: str                # human-readable name
+    channel_class: str = Field("email_smtp@1", max_length=64)
+    destination_ref: str = Field(..., max_length=2048)
+    label: str = Field(..., max_length=255)
 
 
 @router.get("/notification-channels")
 async def list_destinations(request: Request,
-                            tenant_id: str | None = None) -> list[dict]:
+                            tenant_id: str | None = None,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -402,7 +404,8 @@ async def list_destinations(request: Request,
               FROM notification.notification_destination_config
              WHERE tenant_id = %s AND deleted_at IS NULL
              ORDER BY created_at DESC
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         cols = [d.name for d in cur.description]
         rows = []
         for r in await cur.fetchall():

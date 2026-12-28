@@ -6,6 +6,7 @@ a tenant admin cannot configure a webhook that reaches internal services.
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import socket
 from urllib.parse import urlparse
@@ -65,3 +66,12 @@ def validate_outbound_url(url: str) -> str | None:
             return f"hostname '{hostname}' resolves to a private/internal address"
 
     return None
+
+
+async def validate_outbound_url_async(url: str) -> str | None:
+    """Async wrapper for validate_outbound_url.
+
+    Runs the synchronous DNS resolution in a thread so it does not block
+    the event loop. Use this from async FastAPI handlers.
+    """
+    return await asyncio.to_thread(validate_outbound_url, url)

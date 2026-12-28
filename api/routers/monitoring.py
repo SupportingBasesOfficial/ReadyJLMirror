@@ -19,7 +19,7 @@ import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.config import settings
 from shared.audit import record_audit_event
@@ -111,12 +111,12 @@ class ProviderScopeRequest(BaseModel):
 
 
 class SourcePlanRequest(BaseModel):
-    tenant_id: str
-    display_name: str
-    provider_instance_ref: str
-    base_url: str
+    tenant_id: str = Field(..., max_length=255)
+    display_name: str = Field(..., max_length=255)
+    provider_instance_ref: str = Field(..., max_length=255)
+    base_url: str = Field(..., max_length=2048)
     host_group_refs: list[str]
-    credential_binding_ref: str
+    credential_binding_ref: str = Field(..., max_length=255)
 
 
 class SourcePlanResponse(BaseModel):
@@ -162,15 +162,15 @@ async def plan_source(
 
 
 class HealthDeriveRequest(BaseModel):
-    tenant_id: str
-    monitoring_source_id: str
-    source_instance_generation: str
-    monitoring_resource_id: str
+    tenant_id: str = Field(..., max_length=255)
+    monitoring_source_id: str = Field(..., max_length=255)
+    source_instance_generation: str = Field(..., max_length=64)
+    monitoring_resource_id: str = Field(..., max_length=255)
     source_is_current: bool
     resource_present: bool
     scope_is_current_and_in_scope: bool
     problem_completeness_is_current: bool
-    evidence_state: str
+    evidence_state: str = Field(..., max_length=64)
     active_problem_severities: list[str]
     reason_refs: list[str] = []
 
@@ -226,20 +226,20 @@ class SourceCreateRequest(BaseModel):
     """Accepts the canonical create-source contract shape
     (provider_configuration.base_url + configured_provider_scope) and
     the legacy flat dev shape (provider_base_url + host_group_refs)."""
-    tenant_id: str | None = None  # dev-sandbox only; BFF ctx wins when present
-    provider_profile: str | None = None
-    display_name: str
-    provider_instance_ref: str | None = None
+    tenant_id: str | None = Field(None, max_length=255)  # dev-sandbox only; BFF ctx wins when present
+    provider_profile: str | None = Field(None, max_length=64)
+    display_name: str = Field(..., max_length=255)
+    provider_instance_ref: str | None = Field(None, max_length=255)
     provider_configuration: ProviderConfiguration | None = None
     configured_provider_scope: ConfiguredScope | None = None
-    provider_base_url: str | None = None   # legacy flat shape
+    provider_base_url: str | None = Field(None, max_length=2048)  # legacy flat shape
     host_group_refs: list[str] | None = None
-    credential_binding_ref: str
-    idempotency_key: str | None = None
+    credential_binding_ref: str = Field(..., max_length=255)
+    idempotency_key: str | None = Field(None, max_length=255)
     # Optional: tenant supplies the provider token once — the API
     # writes it to the secrets store (0600, atomic) under the binding
     # ref. It is never logged and never reaches the database.
-    api_token: str | None = None
+    api_token: str | None = Field(None, max_length=512)
 
     def resolved_base_url(self) -> str:
         url = (self.provider_configuration.base_url
@@ -369,11 +369,11 @@ async def create_source(body: SourceCreateRequest, request: Request) -> SourceRe
 
 
 class DiscoverGroupsRequest(BaseModel):
-    provider_base_url: str
+    provider_base_url: str = Field(..., max_length=2048)
     # Transient token — used once for the discovery call, never
     # persisted or logged. The onboarding form supplies the same
     # token it will later submit as `api_token` on source creation.
-    api_token: str
+    api_token: str = Field(..., max_length=512)
 
 
 class DiscoveredGroup(BaseModel):
@@ -506,6 +506,16 @@ async def recheck_source(source_id: str, request: Request,
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="source not found")
+        ctx = getattr(request.state, "jlmirror_context", {}) or {}
+        await record_audit_event(
+            conn, tenant,
+            action="monitoring.source.rechecked",
+            actor_kind="principal",
+            actor_id=ctx.get("principal_id"),
+            subject_type="monitoring_source",
+            subject_id=source_id,
+            correlation_id=ctx.get("correlation_id"),
+        )
         await conn.commit()
     return {"source_id": source_id, "status": "recheck_queued"}
 
@@ -529,7 +539,7 @@ async def get_source_endpoint(source_id: str, request: Request, tenant_id: str |
 
 
 class CredentialUpdateRequest(BaseModel):
-    api_token: str
+    api_token: str = Field(..., max_length=512)
 
 
 @router.put("/sources/{source_id}/credential", status_code=200)
@@ -722,6 +732,18 @@ async def enqueue_inventory(source_id: str, request: Request,
                 conn, tenant_id=tenant, source_id=source_id,
                 responsibility_kind="host_inventory_sync",
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.inventory.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -839,6 +861,18 @@ async def enqueue_metric_poll(source_id: str, request: Request,
             op_id = await enqueue_metric_definition_poll(
                 conn, tenant_id=tenant, source_id=source_id
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.metrics.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -892,6 +926,18 @@ async def enqueue_current_poll(source_id: str, request: Request,
             op_id = await enqueue_current_state_poll(
                 conn, tenant_id=tenant, source_id=source_id
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.current_state.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -952,6 +998,20 @@ async def enqueue_history_poll(source_id: str, request: Request,
         op_id = await enqueue_history_sync(
             conn, tenant, source_id, time_from=frm, time_till=till
         )
+        if op_id is not None:
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.history.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id,
+                        "time_from": frm, "time_till": till},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     if op_id is None:
         raise HTTPException(status_code=404, detail="source not found")
     return {
@@ -1085,6 +1145,19 @@ async def enqueue_problem_poll(source_id: str, request: Request,
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         op_id = await enqueue_problem_state_sync(conn, tenant, source_id)
+        if op_id is not None:
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.problems.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     if op_id is None:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}

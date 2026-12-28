@@ -104,8 +104,32 @@ def main() -> None:
         "set TLS_CERT_FILE+TLS_KEY_FILE or PUBLIC_DOMAIN for Caddy",
     ))
 
-    api_mtls = os.environ.get("API_MTLS", "").lower() in ("1", "true", "yes")
-    results.append(_check("API mTLS enabled", api_mtls, "API_MTLS=1"))
+    # T1-3: mTLS is now required in production — certs, not a flag.
+    api_cert = os.environ.get("API_TLS_CERT_FILE", "")
+    api_key = os.environ.get("API_TLS_KEY_FILE", "")
+    api_ca = os.environ.get("API_CA_FILE", "")
+    results.append(_check(
+        "API mTLS certs set (API_TLS_CERT_FILE, API_TLS_KEY_FILE, API_CA_FILE)",
+        bool(api_cert and api_key and api_ca),
+        "mTLS required at runtime — missing certs abort API startup",
+    ))
+
+    bff_cert = os.environ.get("BFF_CLIENT_CERT_FILE", "")
+    bff_key_file = os.environ.get("BFF_CLIENT_KEY_FILE", "")
+    results.append(_check(
+        "BFF client cert set (BFF_CLIENT_CERT_FILE, BFF_CLIENT_KEY_FILE)",
+        bool(bff_cert and bff_key_file),
+        "BFF must present a client cert to reach the API",
+    ))
+
+    amgr_cn = os.environ.get("ALERTMANAGER_CERT_CN", "")
+    if not amgr_cn:
+        _warn(
+            "ALERTMANAGER_CERT_CN not set — Alertmanager CN validation disabled "
+            "(global mTLS still enforces cert validity on /ingest)"
+        )
+    else:
+        print(f"  [INFO] ALERTMANAGER_CERT_CN={amgr_cn!r} — CN validation active")
 
     db_user = os.environ.get("DB_USER", "")
     results.append(_check("DB_USER is not owner",
@@ -125,6 +149,11 @@ def main() -> None:
                           bool(bao_addr),
                           "credential fallback to env vars is not acceptable "
                           "in production"))
+
+    enc_key = os.environ.get("AUTOMATION_CRED_ENC_KEY", "")
+    results.append(_check("AUTOMATION_CRED_ENC_KEY set (SSH keys encrypted at rest)",
+                          bool(enc_key),
+                          "SSH private keys will be stored plaintext in DB without this"))
 
     # ------------------------------------------------------------------
     # Data plane
@@ -179,6 +208,58 @@ def main() -> None:
             except Exception as rls_exc:
                 results.append(_check("RLS enforced: no GUC → 0 rows",
                                       False, str(rls_exc)))
+
+            # T3-3: Schema-level RLS invariant check.
+            # Every table in application schemas must have BOTH
+            # relrowsecurity (RLS enabled) AND relforcerowsecurity (RLS
+            # forced even for table owner) set to true.
+            # Exempt schemas:
+            #   g1       — deliberately RLS-free (tenant-scoped connection)
+            #   public   — migration tracking, extensions
+            #   pg_*     — system catalogs
+            #   information_schema — system catalog
+            #   _timescaledb_* — TimescaleDB internals
+            try:
+                cur = conn.execute(
+                    """
+                    SELECT t.schemaname, t.tablename,
+                           c.relrowsecurity, c.relforcerowsecurity
+                      FROM pg_tables t
+                      JOIN pg_class c
+                        ON c.relname = t.tablename
+                       AND c.relnamespace = (
+                             SELECT oid FROM pg_namespace
+                              WHERE nspname = t.schemaname)
+                     WHERE t.schemaname NOT IN (
+                               'g1', 'public', 'information_schema',
+                               'pg_catalog', 'pg_toast')
+                       AND t.schemaname NOT LIKE '_timescaledb%'
+                       AND t.schemaname NOT LIKE 'pg_%'
+                       AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity)
+                     ORDER BY t.schemaname, t.tablename
+                    """
+                )
+                violators = cur.fetchall()
+                if violators:
+                    for schema, table, rls_on, rls_forced in violators:
+                        flag = []
+                        if not rls_on:
+                            flag.append("RLS_DISABLED")
+                        if not rls_forced:
+                            flag.append("FORCE_MISSING")
+                        results.append(_check(
+                            f"RLS invariant: {schema}.{table}",
+                            False,
+                            ", ".join(flag),
+                        ))
+                else:
+                    results.append(_check(
+                        "RLS schema invariants: all application tables",
+                        True,
+                        "relrowsecurity + relforcerowsecurity on all non-g1 tables",
+                    ))
+            except Exception as rls_inv_exc:
+                _warn(f"RLS invariant check failed: {rls_inv_exc}")
 
     except ImportError:
         results.append(_check("DB reachable", False,

@@ -9,10 +9,11 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/platform", tags=["branding"])
@@ -21,9 +22,9 @@ _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 class BrandingConfig(BaseModel):
-    brand_name: str | None = None
-    brand_color: str | None = None
-    logo_url: str | None = None
+    brand_name: str | None = Field(None, max_length=255)
+    brand_color: str | None = Field(None, max_length=16)
+    logo_url: str | None = Field(None, max_length=2048)
 
 
 @router.get("/branding")
@@ -69,6 +70,7 @@ async def upsert_branding(
 ) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     await _require_admin(request, tenant)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id", "")
 
     if body.brand_color is not None and not _HEX_RE.match(body.brand_color):
         raise HTTPException(
@@ -94,6 +96,13 @@ async def upsert_branding(
                 updated_at  = now()
             """,
             (tenant, name, body.brand_color, body.logo_url),
+        )
+        await record_audit_event(
+            conn, tenant,
+            action="branding.config.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant_branding", subject_id=tenant,
+            detail={"brand_name": name, "brand_color": body.brand_color},
         )
         await conn.commit()
     return {

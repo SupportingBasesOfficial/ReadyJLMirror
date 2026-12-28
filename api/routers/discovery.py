@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.access import _require_ctx, _require_operate
 from shared.audit import record_audit_event
@@ -31,12 +31,12 @@ def _ser(row) -> dict:
 # ---------------------------------------------------------------------------
 
 class SessionCreate(BaseModel):
-    name: str
-    description: str | None = None
-    scan_type: str = "ping+snmp"
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    scan_type: str = Field("ping+snmp", max_length=64)
     cidr_ranges: list[str] = []
-    snmp_community: str = "public"
-    snmp_version: str = "v2c"
+    snmp_community: str = Field("public", max_length=64)
+    snmp_version: str = Field("v2c", max_length=16)
     snmp_port: int = 161
     snmp_timeout_ms: int = 2000
     snmp_retries: int = 1
@@ -45,12 +45,12 @@ class SessionCreate(BaseModel):
 
 
 class SessionUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    scan_type: str | None = None
+    name: str | None = Field(None, max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    scan_type: str | None = Field(None, max_length=64)
     cidr_ranges: list[str] | None = None
-    snmp_community: str | None = None
-    snmp_version: str | None = None
+    snmp_community: str | None = Field(None, max_length=64)
+    snmp_version: str | None = Field(None, max_length=16)
     snmp_port: int | None = None
     snmp_timeout_ms: int | None = None
     snmp_retries: int | None = None
@@ -60,8 +60,7 @@ class SessionUpdate(BaseModel):
 
 @router.get("/sessions")
 async def list_sessions(request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -101,9 +100,8 @@ async def list_sessions(request: Request):
 
 @router.post("/sessions", status_code=status.HTTP_201_CREATED)
 async def create_session(body: SessionCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.scan_type not in _SCAN_TYPES:
         raise HTTPException(400, f"scan_type inválido: {body.scan_type}")
     if body.snmp_version not in _SNMP_VERSIONS:
@@ -125,16 +123,60 @@ async def create_session(body: SessionCreate, request: Request):
         )
         row = await cur.fetchone()
         session_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "discovery_session.created", session_id, {"name": body.name})
+        await record_audit_event(conn, tid, action="discovery_session.created", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id), detail={"name": body.name})
         await conn.commit()
     return {"session_id": session_id}
 
 
+@router.get("/sessions/{session_id}")
+async def get_session(session_id: str, request: Request):
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT session_id, name, description, scan_type,
+                   cidr_ranges, snmp_community, snmp_version, snmp_port,
+                   snmp_timeout_ms, snmp_retries, probe_ports,
+                   status, last_scan_at, last_scan_duration_s,
+                   discovered_count, enabled, created_at
+            FROM g1.discovery_session
+            WHERE session_id = %s AND tenant_id = %s
+            """,
+            (session_id, tid),
+        )
+        row = await cur.fetchone()
+    if not row:
+        raise HTTPException(404, "sessão não encontrada")
+    cols = [d[0] for d in cur.description]
+    return _ser(dict(zip(cols, row)))
+
+
+@router.get("/results")
+async def list_all_results(request: Request, limit: int = 100):
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            """
+            SELECT r.result_id, r.session_id, r.ip_address, r.hostname,
+                   r.mac_address, r.os_hint, r.open_ports,
+                   r.snmp_reachable, r.first_seen_at, r.last_seen_at
+            FROM g1.discovery_result r
+            JOIN g1.discovery_session s ON s.session_id = r.session_id
+            WHERE s.tenant_id = %s
+            ORDER BY r.last_seen_at DESC
+            LIMIT %s
+            """,
+            (tid, limit),
+        )
+        rows = await cur.fetchall()
+        cols = [d[0] for d in cur.description]
+    return [_ser(dict(zip(cols, r))) for r in rows]
+
+
 @router.put("/sessions/{session_id}")
 async def update_session(session_id: str, body: SessionUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     updates: list[str] = []
     vals: list = []
     for field, col in [
@@ -158,16 +200,15 @@ async def update_session(session_id: str, body: SessionUpdate, request: Request)
         )
         if not await cur.fetchone():
             raise HTTPException(404, "sessão não encontrada")
-        await record_audit_event(conn, tid, actor, "discovery_session.updated", session_id, {})
+        await record_audit_event(conn, tid, action="discovery_session.updated", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id))
         await conn.commit()
     return {"ok": True}
 
 
 @router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_session(session_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s RETURNING session_id",
@@ -175,7 +216,7 @@ async def delete_session(session_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "sessão não encontrada")
-        await record_audit_event(conn, tid, actor, "discovery_session.deleted", session_id, {})
+        await record_audit_event(conn, tid, action="discovery_session.deleted", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id))
         await conn.commit()
 
 
@@ -185,9 +226,8 @@ async def delete_session(session_id: str, request: Request):
 
 @router.post("/sessions/{session_id}/scan", status_code=status.HTTP_201_CREATED)
 async def trigger_scan(session_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT cidr_ranges, status FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -215,25 +255,23 @@ async def trigger_scan(session_id: str, request: Request):
             "UPDATE g1.discovery_session SET status = 'running' WHERE session_id = %s",
             (session_id,),
         )
-        await record_audit_event(conn, tid, actor, "discovery_session.scan_triggered", session_id,
-                                 {"log_id": log_id, "cidr_ranges": cidr_ranges})
+        await record_audit_event(conn, tid, action="discovery_session.scan_triggered", actor_kind="principal", actor_id=actor, subject_type="discovery_session", subject_id=str(session_id), detail={"log_id": log_id, "cidr_ranges": cidr_ranges})
         await conn.commit()
     return {"log_id": log_id}
 
 
 class ScanLogUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     total_scanned: int | None = None
     new_devices: int | None = None
     updated_devices: int | None = None
-    error_message: str | None = None
+    error_message: str | None = Field(None, max_length=4096)
     duration_s: int | None = None
 
 
 @router.put("/scan-logs/{log_id}")
 async def update_scan_log(log_id: str, body: ScanLogUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if body.status not in ("completed", "failed", "cancelled"):
         raise HTTPException(400, f"status inválido: {body.status}")
     async with db_connection() as conn:
@@ -275,8 +313,7 @@ async def update_scan_log(log_id: str, body: ScanLogUpdate, request: Request):
 
 @router.get("/sessions/{session_id}/scan-logs")
 async def list_scan_logs(session_id: str, request: Request, limit: int = 20):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT session_id FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -306,16 +343,16 @@ async def list_scan_logs(session_id: str, request: Request, limit: int = 20):
 # ---------------------------------------------------------------------------
 
 class ResultItem(BaseModel):
-    ip_address: str
-    mac_address: str | None = None
-    hostname: str | None = None
-    sys_name: str | None = None
-    sys_descr: str | None = None
-    sys_object_id: str | None = None
-    sys_location: str | None = None
-    sys_contact: str | None = None
-    device_type: str | None = None
-    os_hint: str | None = None
+    ip_address: str = Field(..., max_length=64)
+    mac_address: str | None = Field(None, max_length=32)
+    hostname: str | None = Field(None, max_length=255)
+    sys_name: str | None = Field(None, max_length=255)
+    sys_descr: str | None = Field(None, max_length=4096)
+    sys_object_id: str | None = Field(None, max_length=64)
+    sys_location: str | None = Field(None, max_length=255)
+    sys_contact: str | None = Field(None, max_length=255)
+    device_type: str | None = Field(None, max_length=64)
+    os_hint: str | None = Field(None, max_length=255)
     open_ports: list[int] = []
     snmp_reachable: bool = False
     ping_rtt_ms: float | None = None
@@ -328,8 +365,7 @@ class BulkResultsBody(BaseModel):
 
 @router.post("/sessions/{session_id}/results", status_code=status.HTTP_201_CREATED)
 async def bulk_upsert_results(session_id: str, body: BulkResultsBody, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
+    tid, pid = await _require_operate(request)
     if not body.results:
         return {"upserted": 0}
     async with db_connection() as conn:
@@ -398,8 +434,7 @@ async def list_results(
     search: Optional[str] = Query(None),
     limit: int = 100,
 ):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT session_id FROM g1.discovery_session WHERE session_id = %s AND tenant_id = %s",
@@ -445,9 +480,8 @@ async def list_results(
 
 @router.post("/sessions/{session_id}/results/{result_id}/import")
 async def mark_imported(session_id: str, result_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -460,15 +494,14 @@ async def mark_imported(session_id: str, result_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "resultado não encontrado")
-        await record_audit_event(conn, tid, actor, "discovery_result.imported", result_id, {})
+        await record_audit_event(conn, tid, action="discovery_result.imported", actor_kind="principal", actor_id=actor, subject_type="discovery_result", subject_id=str(result_id))
         await conn.commit()
     return {"ok": True}
 
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """

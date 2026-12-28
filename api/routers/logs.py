@@ -5,7 +5,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared.db import db_tenant_connection
 
@@ -34,10 +34,10 @@ def _require_admin_ctx(request: Request) -> tuple[str, str]:
 
 
 class LogEntry(BaseModel):
-    resource_id: Optional[str] = None
-    level: str = "INFO"
-    message: str
-    source: Optional[str] = None
+    resource_id: Optional[str] = Field(None, max_length=255)
+    level: str = Field("INFO", max_length=32)
+    message: str = Field(..., max_length=16384)
+    source: Optional[str] = Field(None, max_length=255)
     metadata: Optional[dict] = None
 
     @field_validator("level")
@@ -91,31 +91,22 @@ async def ingest_log(request: Request, body: LogEntry) -> dict:
         )
         row = await cur.fetchone()
         await conn.commit()
-    return {"entry_id": str(row[0]), "logged_at": row[1].isoformat()}
+    return {"log_id": str(row[0]), "logged_at": row[1].isoformat()}
 
 
 @router.post("/batch", status_code=201)
 async def ingest_batch(request: Request, body: LogBatch) -> dict:
     tenant_id = _require_tenant(request)
     async with db_tenant_connection(tenant_id) as conn:
-        await conn.executemany(
-            """
-            INSERT INTO g1.log_entry
-                (tenant_id, resource_id, level, message, source, metadata)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            [
-                (
-                    tenant_id,
-                    e.resource_id,
-                    e.level,
-                    e.message,
-                    e.source,
-                    e.metadata,
-                )
-                for e in body.entries
-            ],
-        )
+        for e in body.entries:
+            await conn.execute(
+                """
+                INSERT INTO g1.log_entry
+                    (tenant_id, resource_id, level, message, source, metadata)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (tenant_id, e.resource_id, e.level, e.message, e.source, e.metadata),
+            )
         await conn.commit()
     return {"inserted": len(body.entries)}
 
@@ -129,7 +120,7 @@ async def search_logs(
     hours: int = Query(24, ge=1, le=720),
     limit: int = Query(100, ge=1, le=MAX_RESULTS),
     offset: int = Query(0, ge=0),
-) -> dict:
+) -> list:
     tenant_id = _require_tenant(request)
 
     if level and level.upper() not in VALID_LEVELS:
@@ -168,29 +159,19 @@ async def search_logs(
             [*params, limit, offset],
         )
         rows = await cur.fetchall()
-        count_cur = await conn.execute(
-            f"SELECT count(*) FROM g1.log_entry WHERE {where}",
-            params,
-        )
-        total_row = await count_cur.fetchone()
 
-    return {
-        "total": total_row[0] if total_row else 0,
-        "limit": limit,
-        "offset": offset,
-        "entries": [
-            {
-                "entry_id": str(r[0]),
-                "resource_id": r[1],
-                "level": r[2],
-                "message": r[3],
-                "source": r[4],
-                "metadata": r[5],
-                "logged_at": r[6].isoformat(),
-            }
-            for r in rows
-        ],
-    }
+    return [
+        {
+            "entry_id": str(r[0]),
+            "resource_id": r[1],
+            "level": r[2],
+            "message": r[3],
+            "source": r[4],
+            "metadata": r[5],
+            "logged_at": r[6].isoformat(),
+        }
+        for r in rows
+    ]
 
 
 @router.get("/stats")

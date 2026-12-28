@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/components/ui/toast";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
-import { X, Plus, Building2, Server, FileText, Activity, Tv2, Network, Copy, Trash2, Users, GitMerge, KeyRound, ShieldOff, ShieldCheck, Search, Package, Eye, EyeOff, Archive, RotateCcw, Tag, Gauge, ClipboardList, BarChart3, CreditCard, PauseCircle, PlayCircle, ShoppingBag, ToggleLeft, ToggleRight, Edit2 } from "lucide-react";
+import { X, Plus, Building2, Server, FileText, Activity, Tv2, Network, Copy, Trash2, Users, GitMerge, KeyRound, ShieldOff, ShieldCheck, Search, Package, Eye, EyeOff, Archive, RotateCcw, Tag, Gauge, ClipboardList, BarChart3, CreditCard, PauseCircle, PlayCircle, ShoppingBag, ToggleLeft, ToggleRight, Edit2, Settings, CheckCircle2, AlertCircle } from "lucide-react";
 import { InfoIcon } from "@/components/ui/tooltip";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
@@ -256,11 +256,11 @@ function OrgDetailPanel({ orgId, orgKind, onClose }: {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
-                    <th className="text-left py-1 font-medium">Usuário</th>
-                    <th className="text-left py-1 font-medium">E-mail</th>
-                    <th className="text-left py-1 font-medium">Workspace</th>
-                    <th className="text-left py-1 font-medium">Papel</th>
-                    <th className="text-left py-1 font-medium">Estado</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.user", "Usuário")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.email", "E-mail")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.workspace", "Workspace")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.role", "Papel")}</th>
+                    <th className="text-left py-1 font-medium">{t("platform.table.state", "Estado")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3256,7 +3256,7 @@ function AuditTab() {
     <Card className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <CardHeader>
-          <span className="text-sm font-semibold">Audit Log</span>
+          <span className="text-sm font-semibold">{t("platform.audit.title", "Audit Log")}</span>
           <span className="text-xs text-[var(--text-muted)]">cross-tenant · atualiza a cada 15s</span>
         </CardHeader>
         {q.isFetching && <Spinner className="w-3 h-3" />}
@@ -3268,7 +3268,7 @@ function AuditTab() {
           value={filterTenant}
           onChange={(e) => setFilterTenant(e.target.value)}
         >
-          <option value="">Todos os tenants</option>
+          <option value="">{t("platform.audit.all_tenants", "Todos os tenants")}</option>
           {tenants.map((t) => (
             <option key={t.tenant_id} value={t.tenant_id}>
               {t.display_name || t.tenant_id}
@@ -3280,7 +3280,7 @@ function AuditTab() {
           value={filterCategory}
           onChange={(e) => { setFilterCategory(e.target.value); setFilterAction(""); }}
         >
-          <option value="">Todas categorias</option>
+          <option value="">{t("platform.audit.all_categories", "Todas categorias")}</option>
           {categories.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -3305,20 +3305,20 @@ function AuditTab() {
       {q.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : q.isError ? (
-        <p className="text-xs text-[var(--red)]">Erro ao carregar audit log</p>
+        <p className="text-xs text-[var(--red)]">{t("platform.audit.load_error", "Erro ao carregar audit log")}</p>
       ) : events.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Nenhum evento encontrado.</p>
+        <p className="text-xs text-[var(--text-muted)]">{t("platform.audit.none", "Nenhum evento encontrado.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[700px]">
             <thead>
               <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                 <th className="text-left px-2 py-1.5 font-medium w-4"></th>
-                <th className="text-left px-2 py-1.5 font-medium">Quando</th>
-                <th className="text-left px-2 py-1.5 font-medium">Tenant</th>
-                <th className="text-left px-2 py-1.5 font-medium">Ação</th>
-                <th className="text-left px-2 py-1.5 font-medium">Actor</th>
-                <th className="text-left px-2 py-1.5 font-medium">Sujeito</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_when", "Quando")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_tenant", "Tenant")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_action", "Ação")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_actor", "Actor")}</th>
+                <th className="text-left px-2 py-1.5 font-medium">{t("platform.audit.col_subject", "Sujeito")}</th>
               </tr>
             </thead>
             <tbody>
@@ -3399,6 +3399,7 @@ function quotaUsage(key: string, health: TenantHealth): number {
 
 function QuotaHealthTab() {
   const fmt = useFmt();
+  const { t } = useTranslation();
   const q = useQuery<TenantHealth[]>({
     queryKey: ["platform-quota-health"],
     queryFn: () => api.get("/api/v1/platform/quota-health"),
@@ -3411,7 +3412,7 @@ function QuotaHealthTab() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <span className="text-sm font-semibold">Quota Health</span>
+        <span className="text-sm font-semibold">{t("platform.quota.title", "Quota Health")}</span>
         <span className="text-xs text-[var(--text-muted)]">por tenant · atualiza a cada 30s</span>
         {q.isFetching && <Spinner className="w-3 h-3" />}
       </div>
@@ -3419,9 +3420,9 @@ function QuotaHealthTab() {
       {q.isLoading ? (
         <div className="flex justify-center py-6"><Spinner /></div>
       ) : q.isError ? (
-        <p className="text-xs text-[var(--red)]">Erro ao carregar quota health</p>
+        <p className="text-xs text-[var(--red)]">{t("platform.quota.load_error", "Erro ao carregar quota health")}</p>
       ) : tenants.length === 0 ? (
-        <p className="text-xs text-[var(--text-muted)]">Nenhum tenant ativo.</p>
+        <p className="text-xs text-[var(--text-muted)]">{t("platform.quota.none", "Nenhum tenant ativo.")}</p>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
           {tenants.map((th) => (
@@ -3515,6 +3516,278 @@ function daysBadge(days: number | null, state: string): "success" | "warning" | 
   return "success";
 }
 
+// ── G15 Billing Provider Config types ────────────────────────────────────────
+
+interface BillingConfig {
+  adapter: string;
+  stripe_pk: string | null;
+  stripe_sk_configured: boolean;
+  stripe_wh_configured: boolean;
+  billing_cycle: string;
+  trial_days: number;
+  default_currency: string;
+  portal_return_url: string | null;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+function StripeConfigPanel() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const { t } = useTranslation();
+
+  const cfg = useQuery<BillingConfig>({
+    queryKey: ["platform-billing-config"],
+    queryFn: () => api.get("/api/v1/platform/billing-config"),
+    staleTime: 30_000,
+  });
+
+  const [form, setForm] = useState({
+    adapter: "stub",
+    stripe_pk: "",
+    stripe_sk: "",
+    stripe_wh_secret: "",
+    billing_cycle: "monthly",
+    trial_days: 0,
+    default_currency: "BRL",
+    portal_return_url: "",
+  });
+  const [showSk, setShowSk] = useState(false);
+  const [showWh, setShowWh] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  // Populate form from query once loaded
+  React.useEffect(() => {
+    if (cfg.data && !loaded) {
+      setForm(f => ({
+        ...f,
+        adapter: cfg.data!.adapter ?? "stub",
+        stripe_pk: cfg.data!.stripe_pk ?? "",
+        billing_cycle: cfg.data!.billing_cycle ?? "monthly",
+        trial_days: cfg.data!.trial_days ?? 0,
+        default_currency: cfg.data!.default_currency ?? "BRL",
+        portal_return_url: cfg.data!.portal_return_url ?? "",
+      }));
+      setLoaded(true);
+    }
+  }, [cfg.data, loaded]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      const payload: Record<string, unknown> = {
+        adapter: form.adapter,
+        billing_cycle: form.billing_cycle,
+        trial_days: Number(form.trial_days),
+        default_currency: form.default_currency,
+        portal_return_url: form.portal_return_url || null,
+      };
+      if (form.stripe_pk) payload.stripe_pk = form.stripe_pk;
+      if (form.stripe_sk) payload.stripe_sk = form.stripe_sk;
+      if (form.stripe_wh_secret) payload.stripe_wh_secret = form.stripe_wh_secret;
+      return api.put("/api/v1/platform/billing-config", payload);
+    },
+    onSuccess: () => {
+      toast({ title: "Configuração salva", variant: "success" });
+      qc.invalidateQueries({ queryKey: ["platform-billing-config"] });
+      setLoaded(false);
+      // Clear sensitive fields after save
+      setForm(f => ({ ...f, stripe_sk: "", stripe_wh_secret: "" }));
+    },
+    onError: (e: Error) => toast({ title: "Erro", description: e.message, variant: "destructive" }),
+  });
+
+  const data = cfg.data;
+
+  return (
+    <Card className="p-4 space-y-4">
+      <div className="flex items-center gap-2">
+        <Settings className="w-4 h-4 text-[var(--brand)]" />
+        <span className="text-sm font-semibold">{t("platform.billing.title", "Configuração do Provedor de Billing")}</span>
+        {cfg.isFetching && <Spinner className="w-3 h-3" />}
+      </div>
+
+      {/* Adapter selector */}
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-[var(--text-muted)]">Adapter</label>
+        <div className="flex gap-2">
+          {["stub", "stripe"].map(a => (
+            <button
+              key={a}
+              onClick={() => setForm(f => ({ ...f, adapter: a }))}
+              className={`text-xs px-3 py-1.5 rounded border transition-colors font-mono ${
+                form.adapter === a
+                  ? "bg-[var(--brand)] text-white border-transparent"
+                  : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--brand)]"
+              }`}
+            >
+              {a}
+            </button>
+          ))}
+        </div>
+        <p className="text-[10px] text-[var(--text-muted)]">
+          {form.adapter === "stub"
+            ? "Stub: registra uso localmente sem cobrar. Ideal para desenvolvimento."
+            : "Stripe: cobrança real via Stripe Billing. Configure as chaves abaixo."}
+        </p>
+      </div>
+
+      {/* Stripe fields */}
+      {form.adapter === "stripe" && (
+        <div className="space-y-3 border border-[var(--border)] rounded p-3">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--text-muted)] mb-1">
+            <CreditCard className="w-3.5 h-3.5" /> Stripe
+          </div>
+
+          {/* Status indicators */}
+          {data && (
+            <div className="flex gap-3 text-xs flex-wrap">
+              <span className={`flex items-center gap-1 ${data.stripe_sk_configured ? "text-green-500" : "text-[var(--text-muted)]"}`}>
+                {data.stripe_sk_configured
+                  ? <CheckCircle2 className="w-3 h-3" />
+                  : <AlertCircle className="w-3 h-3" />}
+                Secret key {data.stripe_sk_configured ? "configurada" : "não configurada"}
+              </span>
+              <span className={`flex items-center gap-1 ${data.stripe_wh_configured ? "text-green-500" : "text-[var(--text-muted)]"}`}>
+                {data.stripe_wh_configured
+                  ? <CheckCircle2 className="w-3 h-3" />
+                  : <AlertCircle className="w-3 h-3" />}
+                Webhook secret {data.stripe_wh_configured ? "configurada" : "não configurada"}
+              </span>
+            </div>
+          )}
+
+          {/* Publishable key */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Publishable Key <span className="text-[10px] opacity-60">(pk_live_ ou pk_test_)</span>
+            </label>
+            <input
+              type="text"
+              value={form.stripe_pk}
+              onChange={e => setForm(f => ({ ...f, stripe_pk: e.target.value }))}
+              placeholder="pk_live_..."
+              className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+            />
+          </div>
+
+          {/* Secret key */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Secret Key <span className="text-[10px] opacity-60">(salva em OpenBao, nunca no banco)</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showSk ? "text" : "password"}
+                value={form.stripe_sk}
+                onChange={e => setForm(f => ({ ...f, stripe_sk: e.target.value }))}
+                placeholder={data?.stripe_sk_configured ? "••••• (já configurada — deixe em branco para manter)" : "sk_live_..."}
+                className="w-full text-xs px-2 py-1.5 pr-8 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowSk(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                {showSk ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Webhook secret */}
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Webhook Secret <span className="text-[10px] opacity-60">(whsec_ — salvo em OpenBao)</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showWh ? "text" : "password"}
+                value={form.stripe_wh_secret}
+                onChange={e => setForm(f => ({ ...f, stripe_wh_secret: e.target.value }))}
+                placeholder={data?.stripe_wh_configured ? "••••• (já configurada — deixe em branco para manter)" : "whsec_..."}
+                className="w-full text-xs px-2 py-1.5 pr-8 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowWh(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text)]"
+              >
+                {showWh ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Billing settings */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Ciclo</label>
+          <select
+            value={form.billing_cycle}
+            onChange={e => setForm(f => ({ ...f, billing_cycle: e.target.value }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          >
+            <option value="monthly">Mensal</option>
+            <option value="annual">Anual</option>
+          </select>
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Trial (dias)</label>
+          <input
+            type="number"
+            min={0}
+            max={365}
+            value={form.trial_days}
+            onChange={e => setForm(f => ({ ...f, trial_days: Number(e.target.value) }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="text-xs font-medium text-[var(--text-muted)]">Moeda padrão</label>
+          <select
+            value={form.default_currency}
+            onChange={e => setForm(f => ({ ...f, default_currency: e.target.value }))}
+            className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          >
+            <option value="BRL">BRL</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <label className="text-xs font-medium text-[var(--text-muted)]">URL de retorno do portal (após Customer Portal)</label>
+        <input
+          type="url"
+          value={form.portal_return_url}
+          onChange={e => setForm(f => ({ ...f, portal_return_url: e.target.value }))}
+          placeholder="https://app.seudominio.com/billing"
+          className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+        />
+      </div>
+
+      <div className="flex items-center justify-between pt-1">
+        {data?.updated_at && (
+          <p className="text-[10px] text-[var(--text-muted)]">
+            Atualizado em {new Date(data.updated_at).toLocaleString("pt-BR")}
+            {data.updated_by && ` por ${data.updated_by}`}
+          </p>
+        )}
+        <Button
+          size="sm"
+          onClick={() => save.mutate()}
+          disabled={save.isPending}
+          className="ml-auto"
+        >
+          {save.isPending ? <Spinner className="w-3 h-3" /> : <Settings className="w-3 h-3" />}
+          Salvar configuração
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function BillingTab() {
   const q = useQuery<BillingOverview>({
     queryKey: ["platform-billing"],
@@ -3527,6 +3800,12 @@ function BillingTab() {
 
   return (
     <div className="space-y-4">
+      {/* G15: Stripe configuration */}
+      <StripeConfigPanel />
+
+      {/* G15: Provision Stripe customer per tenant */}
+      <StripeProvisionPanel />
+
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold">Billing Overview</span>
         {q.isFetching && <Spinner className="w-3 h-3" />}
@@ -3588,6 +3867,208 @@ function BillingTab() {
         </>
       )}
     </div>
+  );
+}
+
+// ── Stripe Provision Panel ────────────────────────────────────────────────────
+
+interface TenantStripeRow {
+  tenant_id: string;
+  display_name: string | null;
+  state: string;
+  organization_id: string;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+}
+
+function StripeProvisionPanel() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const tenantsQ = useQuery<TenantStripeRow[]>({
+    queryKey: ["platform-tenants-stripe"],
+    queryFn: () => api.get("/api/v1/platform/tenants"),
+    staleTime: 15_000,
+  });
+
+  const [selected, setSelected] = useState<TenantStripeRow | null>(null);
+  const [form, setForm] = useState({ email: "", name: "", price_id: "" });
+  const [search, setSearch] = useState("");
+
+  const tenants = tenantsQ.data ?? [];
+  const filtered = tenants.filter(t =>
+    !search || (t.display_name ?? t.tenant_id).toLowerCase().includes(search.toLowerCase())
+  );
+
+  const provision = useMutation({
+    mutationFn: () => api.post("/api/v1/billing/stripe/provision-customer", {
+      tenant_id: selected!.tenant_id,
+      email: form.email.trim(),
+      name: form.name.trim(),
+      price_id: form.price_id.trim() || undefined,
+    }),
+    onSuccess: (res: { stripe_customer_id: string; stripe_subscription_id?: string }) => {
+      toast({
+        title: "Cliente Stripe criado",
+        description: `customer_id: ${res.stripe_customer_id}`,
+        variant: "success",
+      });
+      qc.invalidateQueries({ queryKey: ["platform-tenants-stripe"] });
+      setSelected(null);
+      setForm({ email: "", name: "", price_id: "" });
+    },
+    onError: (e: Error) => toast({ title: "Erro", description: e.message, variant: "destructive" }),
+  });
+
+  return (
+    <Card className="p-4 space-y-4">
+      <div className="flex items-center gap-2">
+        <CreditCard className="w-4 h-4 text-[var(--brand)]" />
+        <span className="text-sm font-semibold">Provisionar Cliente Stripe</span>
+        {tenantsQ.isFetching && <Spinner className="w-3 h-3" />}
+      </div>
+
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-[var(--text-muted)]" />
+          <input
+            type="text"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Filtrar tenants…"
+            className="w-full text-xs pl-7 pr-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+          />
+        </div>
+        <div className="max-h-48 overflow-y-auto rounded border border-[var(--border)]">
+          <table className="w-full text-xs">
+            <thead className="sticky top-0 bg-[var(--surface-2)]">
+              <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
+                <th className="text-left px-3 py-2 font-medium">Tenant</th>
+                <th className="text-left px-3 py-2 font-medium">Estado</th>
+                <th className="text-left px-3 py-2 font-medium">Stripe Customer</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody>
+              {tenantsQ.isLoading ? (
+                <tr><td colSpan={4} className="px-3 py-4 text-center"><Spinner className="inline w-4 h-4" /></td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={4} className="px-3 py-3 text-center text-[var(--text-muted)]">Nenhum tenant encontrado</td></tr>
+              ) : filtered.map(t => (
+                <tr
+                  key={t.tenant_id}
+                  className={`border-b border-[var(--border)] cursor-pointer transition-colors ${
+                    selected?.tenant_id === t.tenant_id
+                      ? "bg-[var(--brand-muted)]"
+                      : "hover:bg-[var(--surface-2)]"
+                  }`}
+                  onClick={() => {
+                    setSelected(t);
+                    setForm({ email: "", name: t.display_name ?? "", price_id: "" });
+                  }}
+                >
+                  <td className="px-3 py-2">
+                    <div className="font-medium">{t.display_name ?? t.tenant_id}</div>
+                    <div className="font-mono text-[10px] text-[var(--text-muted)]">{t.tenant_id}</div>
+                  </td>
+                  <td className="px-3 py-2">
+                    <Badge variant={t.state === "active" ? "success" : "secondary"}>{t.state}</Badge>
+                  </td>
+                  <td className="px-3 py-2">
+                    {t.stripe_customer_id ? (
+                      <span className="flex items-center gap-1 text-green-500">
+                        <CheckCircle2 className="w-3 h-3" />
+                        <span className="font-mono text-[10px]">{t.stripe_customer_id.slice(0, 18)}…</span>
+                      </span>
+                    ) : (
+                      <span className="text-[var(--text-muted)]">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <Button
+                      size="sm"
+                      variant={t.stripe_customer_id ? "outline" : "default"}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setSelected(t);
+                        setForm({ email: "", name: t.display_name ?? "", price_id: "" });
+                      }}
+                    >
+                      {t.stripe_customer_id ? "Re-provisionar" : "Provisionar"}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {selected && (
+        <div className="border border-[var(--border)] rounded p-3 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold">{selected.display_name ?? selected.tenant_id}</span>
+            <button onClick={() => setSelected(null)} className="text-[var(--text-muted)] hover:text-[var(--text)]">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {selected.stripe_customer_id && (
+            <div className="text-xs text-amber-500 flex items-center gap-1">
+              <AlertCircle className="w-3 h-3" />
+              Já possui customer <span className="font-mono ml-1">{selected.stripe_customer_id}</span>. Re-provisionar vai sobrescrever.
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[var(--text-muted)]">Email de faturamento</label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
+                placeholder="billing@empresa.com"
+                className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-[var(--text-muted)]">Nome do cliente</label>
+              <input
+                type="text"
+                value={form.name}
+                onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
+                placeholder="Empresa Ltda"
+                className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-[var(--text-muted)]">
+              Stripe Price ID <span className="opacity-60">(opcional — cria subscription imediatamente)</span>
+            </label>
+            <input
+              type="text"
+              value={form.price_id}
+              onChange={e => setForm(f => ({ ...f, price_id: e.target.value }))}
+              placeholder="price_1..."
+              className="w-full text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--surface)] text-[var(--text)] font-mono focus:outline-none focus:border-[var(--brand)]"
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              onClick={() => provision.mutate()}
+              disabled={provision.isPending || !form.email.trim() || !form.name.trim()}
+            >
+              {provision.isPending ? <Spinner className="w-3 h-3" /> : <CreditCard className="w-3 h-3" />}
+              Criar no Stripe
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
   );
 }
 

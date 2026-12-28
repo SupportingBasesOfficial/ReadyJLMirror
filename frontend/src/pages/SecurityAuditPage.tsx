@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useFmt } from "@/hooks/usePreferences";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ShieldAlert, Plus, Trash2, ScanSearch, CheckCircle2, XCircle, Pencil } from "lucide-react";
@@ -7,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { api } from "@/api/client";
 import { useToast } from "@/hooks/use-toast";
 import { PageInfoButton } from "@/components/PageInfoButton";
+import { useTranslation } from "react-i18next";
 
 interface Props {
   tenantId: string;
@@ -52,17 +54,19 @@ function statusVariant(s: string): "danger" | "muted" | "warning" {
 }
 
 export function SecurityAuditPage({ tenantId }: Props) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const { toast } = useToast();
   const qc = useQueryClient();
   const [tab, setTab] = useState<Tab>("findings");
   const [statusFilter, setStatusFilter] = useState<string>("open");
+  const [deleteRuleId, setDeleteRuleId] = useState<string | null>(null);
 
   // ── Queries ──────────────────────────────────────────────────────────────
 
   const rulesQ = useQuery<Rule[]>({
     queryKey: ["sec-rules", tenantId],
-    queryFn: () => api.get("/api/v1/security-audit/rules").then(r => r.data),
+    queryFn: () => api.get("/api/v1/security-audit/rules"),
   });
 
   const findingsQ = useQuery<Finding[]>({
@@ -70,7 +74,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
     queryFn: () =>
       api.get("/api/v1/security-audit/findings", {
         params: { status_filter: statusFilter || undefined, limit: 200 },
-      }).then(r => r.data),
+      }),
   });
 
   // ── Mutations ─────────────────────────────────────────────────────────────
@@ -82,28 +86,28 @@ export function SecurityAuditPage({ tenantId }: Props) {
       toast(`Scan concluído: ${created} finding(s) criados, ${rules_evaluated} regras avaliadas.`, "success");
       qc.invalidateQueries({ queryKey: ["sec-findings", tenantId] });
     },
-    onError: () => toast("Erro ao executar scan.", "error"),
+    onError: () => toast(t("audit.scan_error", "Erro ao executar scan."), "error"),
   });
 
   const deleteRuleMut = useMutation({
     mutationFn: (rule_id: string) =>
       api.delete(`/api/v1/security-audit/rules/${rule_id}`),
     onSuccess: () => {
-      toast("Regra removida.", "success");
+      toast(t("audit.rule_deleted", "Regra removida."), "success");
       qc.invalidateQueries({ queryKey: ["sec-rules", tenantId] });
       qc.invalidateQueries({ queryKey: ["sec-findings", tenantId] });
     },
-    onError: () => toast("Erro ao remover regra.", "error"),
+    onError: () => toast(t("audit.delete_rule_error", "Erro ao remover regra."), "error"),
   });
 
   const resolveFindingMut = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       api.patch(`/api/v1/security-audit/findings/${id}`, { status }),
     onSuccess: () => {
-      toast("Finding atualizado.", "success");
+      toast(t("audit.finding_updated", "Finding atualizado."), "success");
       qc.invalidateQueries({ queryKey: ["sec-findings", tenantId] });
     },
-    onError: () => toast("Erro ao atualizar finding.", "error"),
+    onError: () => toast(t("audit.update_finding_error", "Erro ao atualizar finding."), "error"),
   });
 
   // ── New Rule Form ─────────────────────────────────────────────────────────
@@ -123,7 +127,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
         condition_config: {},
       }),
     onSuccess: () => {
-      toast("Regra criada.", "success");
+      toast(t("audit.rule_created", "Regra criada."), "success");
       setForm({ name: "", description: "", severity: "medium", condition_type: "manual" });
       setShowForm(false);
       qc.invalidateQueries({ queryKey: ["sec-rules", tenantId] });
@@ -147,7 +151,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <ShieldAlert size={20} className="text-[var(--red)]" />
-          <h1 className="text-lg font-semibold text-[var(--fg)]">Auditoria de Segurança</h1>
+          <h1 className="text-lg font-semibold text-[var(--fg)]">{t("nav.security_audit", "Auditoria de Segurança")}</h1>
           {openCount > 0 && (
             <Badge variant="danger" className="ml-1">{openCount} aberto{openCount !== 1 ? "s" : ""}</Badge>
           )}
@@ -161,23 +165,23 @@ export function SecurityAuditPage({ tenantId }: Props) {
           className="flex items-center gap-1.5"
         >
           <ScanSearch size={14} />
-          {scanMut.isPending ? "Executando..." : "Executar Scan"}
+          {scanMut.isPending ? t("audit.scanning", "Executando...") : t("audit.run_scan", "Executar Scan")}
         </Button>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-[var(--border)]">
-        {(["findings", "rules"] as Tab[]).map(t => (
+        {(["findings", "rules"] as Tab[]).map(tabItem => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={tabItem}
+            onClick={() => setTab(tabItem)}
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === t
+              tab === tabItem
                 ? "border-[var(--accent)] text-[var(--accent)]"
                 : "border-transparent text-[var(--muted)] hover:text-[var(--fg)]"
             }`}
           >
-            {t === "findings" ? "Findings" : "Regras"}
+            {tabItem === "findings" ? "Findings" : t("audit.tab_rules", "Regras")}
           </button>
         ))}
       </div>
@@ -197,26 +201,26 @@ export function SecurityAuditPage({ tenantId }: Props) {
                     : "bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--fg)]"
                 }`}
               >
-                {s === "" ? "Todos" : s === "open" ? "Abertos" : s === "resolved" ? "Resolvidos" : "Falso positivo"}
+                {s === "" ? t("common.all", "Todos") : s === "open" ? t("audit.status_open", "Abertos") : s === "resolved" ? t("audit.status_resolved", "Resolvidos") : t("audit.status_fp", "Falso positivo")}
               </button>
             ))}
           </div>
 
           {findingsQ.isLoading ? (
-            <p className="text-sm text-[var(--muted)]">Carregando...</p>
+            <p className="text-sm text-[var(--muted)]">{t("common.loading", "Carregando...")}</p>
           ) : findings.length === 0 ? (
-            <p className="text-sm text-[var(--muted)] py-8 text-center">Nenhum finding encontrado.</p>
+            <p className="text-sm text-[var(--muted)] py-8 text-center">{t("audit.no_findings", "Nenhum finding encontrado.")}</p>
           ) : (
             <div className="border border-[var(--border)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-[var(--surface)] text-[var(--muted)] text-xs uppercase">
                   <tr>
-                    <th className="px-4 py-2.5 text-left">Regra</th>
-                    <th className="px-4 py-2.5 text-left">Severidade</th>
-                    <th className="px-4 py-2.5 text-left">Recurso</th>
-                    <th className="px-4 py-2.5 text-left">Status</th>
-                    <th className="px-4 py-2.5 text-left">Encontrado</th>
-                    <th className="px-4 py-2.5 text-left">Ações</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_rule", "Regra")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_severity", "Severidade")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_resource", "Recurso")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_status", "Status")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_found", "Encontrado")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_actions", "Ações")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -236,7 +240,7 @@ export function SecurityAuditPage({ tenantId }: Props) {
                       </td>
                       <td className="px-4 py-2.5">
                         <Badge variant={statusVariant(f.status)}>
-                          {f.status === "open" ? "aberto" : f.status === "resolved" ? "resolvido" : "falso positivo"}
+                          {f.status === "open" ? t("audit.finding_open", "aberto") : f.status === "resolved" ? t("audit.finding_resolved", "resolvido") : t("audit.finding_fp", "falso positivo")}
                         </Badge>
                       </td>
                       <td className="px-4 py-2.5 text-[var(--muted)] text-xs whitespace-nowrap">
@@ -250,14 +254,14 @@ export function SecurityAuditPage({ tenantId }: Props) {
                               disabled={resolveFindingMut.isPending}
                               className="text-[10px] text-[var(--green)] underline whitespace-nowrap disabled:opacity-50"
                             >
-                              Resolver
+                              {t("audit.resolve", "Resolver")}
                             </button>
                             <button
                               onClick={() => resolveFindingMut.mutate({ id: f.finding_id, status: "false_positive" })}
                               disabled={resolveFindingMut.isPending}
                               className="text-[10px] text-[var(--muted)] underline whitespace-nowrap disabled:opacity-50"
                             >
-                              Falso+
+                              {t("audit.false_positive_short", "Falso+")}
                             </button>
                           </div>
                         )}
@@ -283,19 +287,19 @@ export function SecurityAuditPage({ tenantId }: Props) {
 
           {showForm && (
             <div className="border border-[var(--border)] rounded-lg p-4 space-y-3 bg-[var(--surface)]">
-              <h3 className="text-sm font-semibold text-[var(--fg)]">Nova Regra</h3>
+              <h3 className="text-sm font-semibold text-[var(--fg)]">{t("audit.new_rule", "Nova Regra")}</h3>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--muted)] mb-1">Nome *</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">{t("audit.form_name", "Nome *")}</label>
                   <input
                     className="w-full px-3 py-1.5 text-sm rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)]"
                     value={form.name}
                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                    placeholder="Ex: CPU alta"
+                    placeholder={t("audit.form_name_ph", "Ex: CPU alta")}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--muted)] mb-1">Severidade</label>
+                  <label className="block text-xs text-[var(--muted)] mb-1">{t("audit.col_severity", "Severidade")}</label>
                   <select
                     className="w-full px-3 py-1.5 text-sm rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)]"
                     value={form.severity}
@@ -309,55 +313,55 @@ export function SecurityAuditPage({ tenantId }: Props) {
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Descrição</label>
+                <label className="block text-xs text-[var(--muted)] mb-1">{t("audit.form_desc", "Descrição")}</label>
                 <input
                   className="w-full px-3 py-1.5 text-sm rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)]"
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                  placeholder="Descreva o que esta regra verifica"
+                  placeholder={t("audit.form_desc_ph", "Descreva o que esta regra verifica")}
                 />
               </div>
               <div>
-                <label className="block text-xs text-[var(--muted)] mb-1">Tipo de condição</label>
+                <label className="block text-xs text-[var(--muted)] mb-1">{t("audit.form_cond_type", "Tipo de condição")}</label>
                 <select
                   className="w-full px-3 py-1.5 text-sm rounded border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)]"
                   value={form.condition_type}
                   onChange={e => setForm(f => ({ ...f, condition_type: e.target.value }))}
                 >
-                  <option value="manual">Manual (checklist)</option>
-                  <option value="metric_threshold">Threshold de métrica</option>
+                  <option value="manual">{t("audit.cond_manual_opt", "Manual (checklist)")}</option>
+                  <option value="metric_threshold">{t("audit.cond_threshold_opt", "Threshold de métrica")}</option>
                 </select>
               </div>
               <div className="flex gap-2 justify-end pt-1">
-                <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancelar</Button>
+                <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>{t("common.cancel", "Cancelar")}</Button>
                 <Button
                   size="sm"
                   onClick={() => createRuleMut.mutate()}
                   disabled={createRuleMut.isPending || !form.name.trim()}
                 >
-                  {createRuleMut.isPending ? "Salvando..." : "Criar Regra"}
+                  {createRuleMut.isPending ? t("common.saving", "Salvando...") : t("audit.create_rule", "Criar Regra")}
                 </Button>
               </div>
             </div>
           )}
 
           {rulesQ.isLoading ? (
-            <p className="text-sm text-[var(--muted)]">Carregando...</p>
+            <p className="text-sm text-[var(--muted)]">{t("common.loading", "Carregando...")}</p>
           ) : rules.length === 0 ? (
             <p className="text-sm text-[var(--muted)] py-8 text-center">
-              Nenhuma regra criada. Crie a primeira regra para iniciar a auditoria.
+              {t("audit.no_rules", "Nenhuma regra criada. Crie a primeira regra para iniciar a auditoria.")}
             </p>
           ) : (
             <div className="border border-[var(--border)] rounded-lg overflow-hidden">
               <table className="w-full text-sm">
                 <thead className="bg-[var(--surface)] text-[var(--muted)] text-xs uppercase">
                   <tr>
-                    <th className="px-4 py-2.5 text-left">Nome</th>
-                    <th className="px-4 py-2.5 text-left">Severidade</th>
-                    <th className="px-4 py-2.5 text-left">Tipo</th>
-                    <th className="px-4 py-2.5 text-left">Status</th>
-                    <th className="px-4 py-2.5 text-left">Criado</th>
-                    <th className="px-4 py-2.5 text-left">Ações</th>
+                    <th className="px-4 py-2.5 text-left">{t("common.name", "Nome")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_severity", "Severidade")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_type", "Tipo")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_status", "Status")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_created", "Criado")}</th>
+                    <th className="px-4 py-2.5 text-left">{t("audit.col_actions", "Ações")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -373,16 +377,16 @@ export function SecurityAuditPage({ tenantId }: Props) {
                         <Badge variant={severityVariant(r.severity)}>{r.severity}</Badge>
                       </td>
                       <td className="px-4 py-2.5 text-[var(--muted)] text-xs">
-                        {r.condition_type === "manual" ? "Manual" : "Threshold"}
+                        {r.condition_type === "manual" ? t("audit.cond_manual", "Manual") : t("audit.cond_threshold", "Threshold")}
                       </td>
                       <td className="px-4 py-2.5">
                         {r.enabled ? (
                           <span className="text-xs text-[var(--green)] flex items-center gap-1">
-                            <CheckCircle2 size={12} /> Ativa
+                            <CheckCircle2 size={12} /> {t("audit.rule_active", "Ativa")}
                           </span>
                         ) : (
                           <span className="text-xs text-[var(--muted)] flex items-center gap-1">
-                            <XCircle size={12} /> Inativa
+                            <XCircle size={12} /> {t("audit.rule_inactive", "Inativa")}
                           </span>
                         )}
                       </td>
@@ -391,14 +395,10 @@ export function SecurityAuditPage({ tenantId }: Props) {
                       </td>
                       <td className="px-4 py-2.5">
                         <button
-                          onClick={() => {
-                            if (confirm(`Remover regra "${r.name}"? Os findings associados também serão removidos.`)) {
-                              deleteRuleMut.mutate(r.rule_id);
-                            }
-                          }}
+                          onClick={() => setDeleteRuleId(r.rule_id)}
                           disabled={deleteRuleMut.isPending}
                           className="text-[var(--red)] hover:opacity-70 disabled:opacity-30"
-                          title="Remover regra"
+                          title={t("audit.remove_rule", "Remover regra")}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -411,6 +411,14 @@ export function SecurityAuditPage({ tenantId }: Props) {
           )}
         </div>
       )}
+      <ConfirmModal
+        open={!!deleteRuleId}
+        title={t("audit.remove_rule", "Remover regra")}
+        message={t("audit.remove_rule_msg", "Os findings associados a esta regra também serão removidos. Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.remove", "Remover")}
+        onConfirm={() => { deleteRuleMut.mutate(deleteRuleId!); setDeleteRuleId(null); }}
+        onCancel={() => setDeleteRuleId(null)}
+      />
     </div>
   );
 }

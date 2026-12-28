@@ -4,6 +4,8 @@
 
 BEGIN;
 
+CREATE SCHEMA IF NOT EXISTS monitoring;
+
 CREATE TABLE IF NOT EXISTS g1.client_companies (
     company_id  TEXT        PRIMARY KEY,
     tenant_id   TEXT        NOT NULL REFERENCES g1.tenants(tenant_id),

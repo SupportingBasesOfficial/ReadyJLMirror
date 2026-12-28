@@ -9,7 +9,7 @@ from typing import AsyncIterator
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.access import _require_ctx, _require_operate
 from shared.audit import record_audit_event
@@ -17,7 +17,7 @@ from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/correlation", tags=["correlation"])
 
-_SEVERITIES = ("unknown", "informational", "warning", "degraded", "critical")
+_SEVERITIES = ("unknown", "informational", "warning", "low", "medium", "high", "degraded", "critical")
 _STATUSES = ("firing", "acknowledged", "resolved")
 _SEV_ORDER = {s: i for i, s in enumerate(_SEVERITIES)}
 
@@ -42,11 +42,11 @@ def _fingerprint(tenant_id: str, group_by: list[str], labels: dict) -> str:
 # ---------------------------------------------------------------------------
 
 class RuleCreate(BaseModel):
-    name: str
-    description: str | None = None
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
     enabled: bool = True
     match_severity: list[str] = []
-    match_source_kind: str = "*"
+    match_source_kind: str = Field("*", max_length=64)
     match_labels: dict = {}
     group_by: list[str] = []
     group_window_seconds: int = 300
@@ -55,11 +55,11 @@ class RuleCreate(BaseModel):
 
 
 class RuleUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
+    name: str | None = Field(None, max_length=255)
+    description: str | None = Field(None, max_length=4096)
     enabled: bool | None = None
     match_severity: list[str] | None = None
-    match_source_kind: str | None = None
+    match_source_kind: str | None = Field(None, max_length=64)
     match_labels: dict | None = None
     group_by: list[str] | None = None
     group_window_seconds: int | None = None
@@ -69,8 +69,7 @@ class RuleUpdate(BaseModel):
 
 @router.get("/rules")
 async def list_rules(request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -91,11 +90,10 @@ async def list_rules(request: Request):
 
 @router.post("/rules", status_code=status.HTTP_201_CREATED)
 async def create_rule(body: RuleCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     for sev in body.match_severity:
-        if sev not in _SEVERITIES:
+        if sev.lower() not in _SEVERITIES:
             raise HTTPException(400, f"severity inválida: {sev}")
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -116,16 +114,15 @@ async def create_rule(body: RuleCreate, request: Request):
         )
         row = await cur.fetchone()
         rule_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "correlation_rule.created", rule_id, {"name": body.name})
+        await record_audit_event(conn, tid, action="correlation_rule.created", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id), detail={"name": body.name})
         await conn.commit()
-    return {"rule_id": rule_id}
+    return {"rule_id": rule_id, "name": body.name}
 
 
 @router.put("/rules/{rule_id}")
 async def update_rule(rule_id: str, body: RuleUpdate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     updates: list[str] = []
     vals: list = []
     for field, col in [
@@ -151,16 +148,15 @@ async def update_rule(rule_id: str, body: RuleUpdate, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "regra não encontrada")
-        await record_audit_event(conn, tid, actor, "correlation_rule.updated", rule_id, {})
+        await record_audit_event(conn, tid, action="correlation_rule.updated", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id))
         await conn.commit()
     return {"ok": True}
 
 
 @router.delete("/rules/{rule_id}", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def delete_rule(rule_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "DELETE FROM g1.correlation_rule WHERE rule_id = %s AND tenant_id = %s RETURNING rule_id",
@@ -168,7 +164,7 @@ async def delete_rule(rule_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "regra não encontrada")
-        await record_audit_event(conn, tid, actor, "correlation_rule.deleted", rule_id, {})
+        await record_audit_event(conn, tid, action="correlation_rule.deleted", actor_kind="principal", actor_id=actor, subject_type="correlation_rule", subject_id=str(rule_id))
         await conn.commit()
 
 
@@ -177,21 +173,21 @@ async def delete_rule(rule_id: str, request: Request):
 # ---------------------------------------------------------------------------
 
 class GroupCreate(BaseModel):
-    rule_id: str | None = None
-    fingerprint: str | None = None
-    severity: str = "unknown"
+    rule_id: str | None = Field(None, max_length=255)
+    fingerprint: str | None = Field(None, max_length=255)
+    severity: str = Field("unknown", max_length=64)
     labels: dict = {}
-    summary: str | None = None
+    summary: str | None = Field(None, max_length=4096)
     group_by: list[str] = []
 
 
 class MemberAdd(BaseModel):
-    alert_occurrence_id: str | None = None
-    alert_name: str
-    host_id: str | None = None
-    severity: str = "unknown"
+    alert_occurrence_id: str | None = Field(None, max_length=255)
+    alert_name: str = Field(..., max_length=255)
+    host_id: str | None = Field(None, max_length=255)
+    severity: str = Field("unknown", max_length=64)
     labels: dict = {}
-    summary: str | None = None
+    summary: str | None = Field(None, max_length=4096)
 
 
 @router.get("/alert-groups")
@@ -201,8 +197,7 @@ async def list_alert_groups(
     severity: str | None = None,
     limit: int = 50,
 ):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     where = ["ag.tenant_id = %s"]
     vals: list = [tid]
     if status_filter and status_filter in _STATUSES:
@@ -234,9 +229,8 @@ async def list_alert_groups(
 
 @router.post("/alert-groups", status_code=status.HTTP_201_CREATED)
 async def create_alert_group(body: GroupCreate, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     if body.severity not in _SEVERITIES:
         raise HTTPException(400, f"severity inválida: {body.severity}")
     fp = body.fingerprint or _fingerprint(tid, body.group_by, body.labels)
@@ -257,15 +251,14 @@ async def create_alert_group(body: GroupCreate, request: Request):
         )
         row = await cur.fetchone()
         group_id = str(row[0])
-        await record_audit_event(conn, tid, actor, "alert_group.created", group_id, {"fingerprint": fp})
+        await record_audit_event(conn, tid, action="alert_group.created", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id), detail={"fingerprint": fp})
         await conn.commit()
     return {"group_id": group_id, "fingerprint": fp}
 
 
 @router.get("/alert-groups/{group_id}")
 async def get_alert_group(group_id: str, request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -304,9 +297,8 @@ async def get_alert_group(group_id: str, request: Request):
 
 @router.post("/alert-groups/{group_id}/acknowledge")
 async def acknowledge_group(group_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -320,16 +312,15 @@ async def acknowledge_group(group_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "grupo não encontrado ou já não está firing")
-        await record_audit_event(conn, tid, actor, "alert_group.acknowledged", group_id, {})
+        await record_audit_event(conn, tid, action="alert_group.acknowledged", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id))
         await conn.commit()
     return {"ok": True}
 
 
 @router.post("/alert-groups/{group_id}/resolve")
 async def resolve_group(group_id: str, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -342,16 +333,15 @@ async def resolve_group(group_id: str, request: Request):
         )
         if not await cur.fetchone():
             raise HTTPException(404, "grupo não encontrado ou já resolvido")
-        await record_audit_event(conn, tid, actor, "alert_group.resolved", group_id, {})
+        await record_audit_event(conn, tid, action="alert_group.resolved", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id))
         await conn.commit()
     return {"ok": True}
 
 
 @router.post("/alert-groups/{group_id}/members", status_code=status.HTTP_201_CREATED)
 async def add_member(group_id: str, body: MemberAdd, request: Request):
-    ctx = await _require_operate(request)
-    tid = ctx["tenant_id"]
-    actor = ctx["principal_id"]
+    tid, pid = await _require_operate(request)
+    actor = pid
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT group_id FROM g1.alert_group WHERE group_id = %s AND tenant_id = %s",
@@ -391,16 +381,14 @@ async def add_member(group_id: str, body: MemberAdd, request: Request):
             """,
             (body.severity, body.severity, body.severity, group_id),
         )
-        await record_audit_event(conn, tid, actor, "alert_group.member_added", group_id,
-                                 {"alert_name": body.alert_name, "member_id": member_id})
+        await record_audit_event(conn, tid, action="alert_group.member_added", actor_kind="principal", actor_id=actor, subject_type="alert_group", subject_id=str(group_id), detail={"alert_name": body.alert_name, "member_id": member_id})
         await conn.commit()
     return {"member_id": member_id}
 
 
 @router.get("/stats")
 async def get_stats(request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
@@ -474,8 +462,7 @@ async def _sse_generator(tid: str) -> AsyncIterator[str]:
 
 @router.get("/stream")
 async def stream_alert_groups(request: Request):
-    ctx = await _require_ctx(request)
-    tid = ctx["tenant_id"]
+    tid, pid = _require_ctx(request)
 
     async def _gen():
         async for chunk in _sse_generator(tid):

@@ -40,14 +40,31 @@ def new_correlation_id() -> str:
 
 
 def extract_correlation_id(headers) -> str:
-    """traceparent trace-id > X-Correlation-Id > generate."""
+    """traceparent trace-id > X-Correlation-Id > X-Request-ID > generate."""
     tp = headers.get("traceparent") if headers else None
     if tp:
         m = _TRACEPARENT_RE.match(tp.strip().lower())
         if m:
             return m.group(1)
-    cid = headers.get("x-correlation-id") if headers else None
-    return cid.strip() if cid and cid.strip() else new_correlation_id()
+    for header in ("x-correlation-id", "x-request-id"):
+        cid = headers.get(header) if headers else None
+        if cid and cid.strip():
+            return cid.strip()
+    return new_correlation_id()
+
+
+def to_traceparent(corr_id: str) -> str:
+    """Convert our correlation id to a W3C traceparent header value.
+
+    Traceparent format: 00-<32-hex trace-id>-<16-hex parent-id>-01
+    Our corr_... ids are URL-safe base64; we derive a stable 32-hex
+    trace-id from them so OTel-aware proxies (Caddy, Envoy, Jaeger) can
+    stitch spans together across BFF→API→worker hops.
+    """
+    import hashlib
+    trace_id = hashlib.sha256(corr_id.encode()).hexdigest()[:32]
+    parent_id = secrets.token_hex(8)
+    return f"00-{trace_id}-{parent_id}-01"
 
 
 @contextmanager

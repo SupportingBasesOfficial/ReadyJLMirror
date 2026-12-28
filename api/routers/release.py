@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from jlmirror_release.model import OutcomeClass
 from jlmirror_release.recovery import (
@@ -15,9 +15,9 @@ router = APIRouter(prefix="/api/v1/release", tags=["release"])
 
 
 class OutcomeClassifyRequest(BaseModel):
-    evidence_reference: str
-    authority_profile_and_version: str
-    scope_binding: str
+    evidence_reference: str = Field(..., max_length=255)
+    authority_profile_and_version: str = Field(..., max_length=64)
+    scope_binding: str = Field(..., max_length=255)
     current: bool
     effect_outcome_ambiguous: bool
     irreversible_without_governed_migration: bool

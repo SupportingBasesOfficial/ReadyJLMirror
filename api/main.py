@@ -34,6 +34,7 @@ from api.routers import (
     account_security,
     me,
     aiops,
+    stripe_webhooks,
     apm,
     client_portal,
     config_drift,
@@ -98,49 +99,72 @@ from api.routers import (
     portal_invites,
 )
 
+from shared.logging_config import configure_logging
+configure_logging(level=settings.log_level, fmt=settings.log_format)
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=settings.log_level)
 
 _CONTEXT_MAX_SKEW_SECONDS = 60
 
 # ---------------------------------------------------------------------------
 # SEC-08: IP-based rate limiter for unauthenticated external endpoints
 # (alertmanager/ingest, alerting/notifications/callback)
-# In-memory sliding window — per-process, fail-open on exception.
+# PostgreSQL-backed sliding window — cross-replica, same table as G27.
+# IP keys are prefixed "ext:" so they never collide with API key digests.
+# Fail-open: a DB blip allows the request rather than blocking legitimate traffic.
 # ---------------------------------------------------------------------------
 
-_EXT_RATE_LIMIT_RPM = 120  # per IP per minute
-_ext_rate_lock = asyncio.Lock()
-_ext_rate_counters: dict[str, list[float]] = {}
-
-
-async def _ext_rate_ok(ip: str) -> bool:
-    now = time.time()
-    cutoff = now - 60.0
-    async with _ext_rate_lock:
-        hits = _ext_rate_counters.get(ip, [])
-        hits = [t for t in hits if t > cutoff]
-        if len(hits) >= _EXT_RATE_LIMIT_RPM:
-            _ext_rate_counters[ip] = hits
-            return False
-        hits.append(now)
-        _ext_rate_counters[ip] = hits
-        return True
+_EXT_RATE_LIMIT_RPM = 120    # per IP per minute (unauthenticated external callers)
+_RATE_LIMIT_RPM = 60         # per API key per minute (G27)
+_SESSION_RATE_LIMIT_RPM = 1200   # per tenant per minute (BFF-authenticated operators)
+_DISPLAY_RATE_LIMIT_RPM = 300    # per tenant per minute (display/TV tokens)
+_PORTAL_RATE_LIMIT_RPM = 120     # per tenant per minute (portal sessions)
+_MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
+_SLOW_REQUEST_MS = 3_000           # warn when a single request exceeds this latency
 
 # ---------------------------------------------------------------------------
-# G27 API key rate limiter — PostgreSQL-backed sliding window, cross-replica
+# T1-4: Alertmanager ingest — optional CN verification for client certs.
+# When ALERTMANAGER_CERT_CN is set (e.g. "alertmanager") and mTLS is active,
+# requests to /ingest paths must present a client cert with that CN.
+# The SSL layer (T1-3) already enforces cert validity; this is defence-in-depth
+# — an extra check that the cert belongs to the expected Alertmanager service,
+# not just any cert issued by the same CA.
+#
+# Peer-cert extraction: uvicorn does not expose the peer cert in the ASGI scope
+# as a standard field. We reach it via the asyncio SSL transport stored on the
+# running protocol object. This is implementation-specific to uvicorn; if the
+# cert cannot be retrieved the check is skipped (fail-open) since the SSL layer
+# already verified the cert's CA chain.
 # ---------------------------------------------------------------------------
 
-_RATE_LIMIT_RPM = 60
+_ALERTMANAGER_CERT_CN = os.environ.get("ALERTMANAGER_CERT_CN", "").strip()
 
 
-async def _rate_ok(key_digest: str) -> bool:
-    """True when the key is within the 60 req/min window.
+def _peer_cert_cn(scope: dict) -> str | None:
+    """Return the peer-cert CN from the asyncio SSL transport, or None."""
+    try:
+        transport: object = scope.get("_transport") or scope.get("transport")
+        if transport is None:
+            return None
+        ssl_obj = getattr(transport, "get_extra_info", lambda *_: None)("ssl_object")
+        if ssl_obj is None:
+            return None
+        cert = ssl_obj.getpeercert()
+        if not cert:
+            return None
+        for field, value in cert.get("subject", ()):
+            if field == "commonName":
+                return value
+        return None
+    except Exception:
+        return None
 
-    Uses a PostgreSQL UPSERT so the limit is enforced correctly when
-    multiple API replicas run in parallel. Falls back to allowing the
-    request if the DB is temporarily unavailable — fail-open is safer
-    than rejecting legitimate traffic during a DB blip.
+
+async def _rate_window_ok(key: str, limit: int) -> bool:
+    """PostgreSQL sliding-window rate limiter, cross-replica.
+
+    Returns True when the key is within `limit` requests for the current
+    minute window. Fail-open: a DB blip allows the request rather than
+    blocking legitimate traffic.
     """
     window = int(time.time() // 60)
     try:
@@ -153,11 +177,10 @@ async def _rate_ok(key_digest: str) -> bool:
                 DO UPDATE SET req_count = g1.api_rate_limit.req_count + 1
                 RETURNING req_count
                 """,
-                (key_digest, window),
+                (key, window),
             )
             row = await cur.fetchone()
             count = row[0] if row else 1
-            # Prune windows older than 5 minutes — fire-and-forget
             try:
                 await conn.execute(
                     "DELETE FROM g1.api_rate_limit WHERE window_min < %s",
@@ -166,11 +189,22 @@ async def _rate_ok(key_digest: str) -> bool:
             except Exception:
                 pass
             await conn.commit()
-        return count <= _RATE_LIMIT_RPM
+        return count <= limit
     except Exception:
-        # DB unavailable — fail open so a DB blip doesn't block all API keys
-        logger.warning("rate limiter DB unavailable; allowing request")
+        logger.warning("rate limiter DB unavailable; allowing request (fail-open)")
         return True
+
+
+async def _ext_rate_ok(ip: str) -> bool:
+    return await _rate_window_ok(f"ext:{ip}", _EXT_RATE_LIMIT_RPM)
+
+# ---------------------------------------------------------------------------
+# G27 API key rate limiter — PostgreSQL-backed sliding window, cross-replica
+# ---------------------------------------------------------------------------
+
+
+async def _rate_ok(key_digest: str) -> bool:
+    return await _rate_window_ok(key_digest, _RATE_LIMIT_RPM)
 
 
 @asynccontextmanager
@@ -189,6 +223,76 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="ReadyJLMirror API", version="0.1.0", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def _body_size_guard(request: Request, call_next) -> Response:
+    """Reject requests whose Content-Length exceeds 1 MiB before body parsing."""
+    cl = request.headers.get("content-length")
+    if cl:
+        try:
+            if int(cl) > _MAX_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={"error": "request_too_large",
+                             "detail": "Request body exceeds 1 MiB limit"},
+                )
+        except ValueError:
+            pass
+    return await call_next(request)
+
+
+# ---------------------------------------------------------------------------
+# Global exception handler — prevents internal stack traces leaking to clients
+# ---------------------------------------------------------------------------
+
+try:
+    from psycopg_pool import PoolTimeout as _PoolTimeout
+except ImportError:
+    _PoolTimeout = None  # type: ignore[assignment,misc]
+
+try:
+    from psycopg.errors import QueryCanceled as _QueryCanceled
+    from psycopg.errors import LockNotAvailable as _LockNotAvailable
+except ImportError:
+    _QueryCanceled = None  # type: ignore[assignment,misc]
+    _LockNotAvailable = None  # type: ignore[assignment,misc]
+
+
+@app.exception_handler(Exception)
+async def _global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    if _PoolTimeout is not None and isinstance(exc, _PoolTimeout):
+        logger.error(
+            "DB pool exhausted: %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"error": "service_unavailable", "detail": "Database pool exhausted"},
+        )
+    if _QueryCanceled is not None and isinstance(exc, _QueryCanceled):
+        logger.warning(
+            "Statement timeout: %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"error": "service_unavailable", "detail": "Query exceeded statement timeout"},
+        )
+    if _LockNotAvailable is not None and isinstance(exc, _LockNotAvailable):
+        logger.warning(
+            "Lock timeout: %s %s", request.method, request.url.path
+        )
+        return JSONResponse(
+            status_code=503,
+            content={"error": "service_unavailable", "detail": "Resource locked by concurrent operation"},
+        )
+    logger.error(
+        "Unhandled exception: %s %s", request.method, request.url.path,
+        exc_info=exc,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"error": "internal_server_error", "detail": "An unexpected error occurred"},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -439,17 +543,47 @@ async def verify_context(request: Request, call_next):
 
     # G34 Alertmanager ingest — external callers (Alertmanager/Prometheus)
     # carry no session; authenticity is token-verified inside the endpoint.
+    # T1-4: When ALERTMANAGER_CERT_CN is configured, also verify the client
+    # cert CN to ensure the request comes from the expected Alertmanager service
+    # (defense-in-depth on top of the global mTLS enforced by T1-3).
     if (path.startswith("/api/v1/sources/alertmanager/")
             and path.endswith("/ingest")):
         client_ip = request.client.host if request.client else "unknown"
         if not await _ext_rate_ok(client_ip):
             return JSONResponse({"detail": "rate limit exceeded"},
                                 status_code=status.HTTP_429_TOO_MANY_REQUESTS)
+        if _ALERTMANAGER_CERT_CN:
+            cn = _peer_cert_cn(request.scope)
+            if cn is None:
+                # Could not extract cert — log but allow; SSL layer already
+                # verified the cert chain (fail-open for CN check only).
+                logger.warning(
+                    "alertmanager ingest: ALERTMANAGER_CERT_CN=%r configured "
+                    "but peer cert CN could not be extracted from transport",
+                    _ALERTMANAGER_CERT_CN,
+                )
+            elif cn != _ALERTMANAGER_CERT_CN:
+                logger.warning(
+                    "alertmanager ingest: rejected — cert CN %r does not match "
+                    "expected %r",
+                    cn, _ALERTMANAGER_CERT_CN,
+                )
+                return JSONResponse({"detail": "client cert CN mismatch"},
+                                    status_code=status.HTTP_403_FORBIDDEN)
         return await call_next(request)
 
     # Portal invite redeem — public endpoint, unauthenticated by design.
     # The invite token itself is the credential; validated inside the endpoint.
     if path == "/api/v1/portal/redeem":
+        return await call_next(request)
+
+    # G15: Stripe webhook — external caller (Stripe servers); authenticated
+    # by Stripe-Signature HMAC inside the endpoint. No BFF session involved.
+    if path == "/api/v1/stripe/webhook":
+        client_ip = request.client.host if request.client else "unknown"
+        if not await _ext_rate_ok(client_ip):
+            return JSONResponse({"detail": "rate limit exceeded"},
+                                status_code=status.HTTP_429_TOO_MANY_REQUESTS)
         return await call_next(request)
 
     # Dev sandbox routes stay open for local exploration in development
@@ -487,6 +621,24 @@ async def verify_context(request: Request, call_next):
                     status_code=status.HTTP_403_FORBIDDEN,
                 )
             portal_ctx = True
+
+    # G27-ext: Per-tenant rate limiting for session-authenticated requests.
+    # API keys are rate-limited inside _api_key_context (key-level, 60/min).
+    # BFF sessions, display tokens, and portal sessions get tenant-level limits
+    # so a single tenant cannot monopolise the shared connection pool.
+    # Fail-open: a DB blip allows the request rather than blocking traffic.
+    if ctx is not None and not api_key_ctx:
+        tid = (ctx.get("tenant_id") or "")
+        if tid:
+            if portal_ctx:
+                _rk, _rl = f"portal:{tid}", _PORTAL_RATE_LIMIT_RPM
+            elif display_ctx:
+                _rk, _rl = f"disp:{tid}", _DISPLAY_RATE_LIMIT_RPM
+            else:
+                _rk, _rl = f"tid:{tid}", _SESSION_RATE_LIMIT_RPM
+            if not await _rate_window_ok(_rk, _rl):
+                return JSONResponse({"state": "rate_limited"},
+                                    status_code=status.HTTP_429_TOO_MANY_REQUESTS)
 
     # Dev sandbox is open only to ANONYMOUS local exploration — a
     # presented credential (signed ctx or display token) always gets
@@ -575,6 +727,18 @@ async def apm_middleware(request: Request, call_next) -> Response:
     if request.url.path.startswith("/api/"):
         duration_ms = (time.perf_counter() - start) * 1000
         ctx = getattr(request.state, "jlmirror_context", None)
+        if duration_ms > _SLOW_REQUEST_MS:
+            logger.warning(
+                "slow_request",
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "duration_ms": round(duration_ms, 2),
+                    "status_code": response.status_code,
+                    "tenant_id": ctx.get("tenant_id") if ctx else None,
+                    "trace_id": ctx.get("correlation_id") if ctx else None,
+                },
+            )
         asyncio.create_task(_apm_write(
             request.method,
             request.url.path,
@@ -721,6 +885,7 @@ app.include_router(assets.router)
 app.include_router(workflows.router)
 app.include_router(marketplace.router)
 app.include_router(audit.router)
+app.include_router(stripe_webhooks.router)
 
 
 @app.get("/metrics", tags=["health"])
@@ -806,27 +971,44 @@ async def health_readiness() -> JSONResponse:
 
 
 def _mtls_kwargs() -> dict:
-    """mTLS on the internal API boundary — opt-in via env.
+    """mTLS on the internal BFF→API boundary.
 
-    API_MTLS=1 + cert paths: the API requires and verifies a client
-    certificate against the CA — service identity, not just an
-    encrypted channel. No client cert -> TLS handshake fails.
+    Production: required automatically when cert paths are set. Startup
+    fails if any path is missing — mTLS is not optional in production.
+
+    Development: opt-in via API_MTLS=1 + cert paths (keeps local dev
+    working without certificates). API_MTLS=0 or unset → plain HTTP.
+
+    Callers that must present a client cert:
+      - BFF (BFF_CLIENT_CERT_FILE / BFF_CLIENT_KEY_FILE)
+      - Prometheus scraper (worker-cert.pem — see prometheus.yml)
+      - Alertmanager webhook (alertmanager-cert.pem — T1-4)
     """
-    if os.environ.get("API_MTLS", "").strip().lower() not in (
-            "1", "true", "yes"):
-        return {}
-    cert = os.environ.get("API_TLS_CERT_FILE")
-    key = os.environ.get("API_TLS_KEY_FILE")
-    ca = os.environ.get("API_CA_FILE")
-    if not (cert and key and ca):
-        raise RuntimeError(
-            "API_MTLS=1 requires API_TLS_CERT_FILE, API_TLS_KEY_FILE "
-            "and API_CA_FILE")
+    cert = os.environ.get("API_TLS_CERT_FILE", "").strip()
+    key = os.environ.get("API_TLS_KEY_FILE", "").strip()
+    ca = os.environ.get("API_CA_FILE", "").strip()
+
+    if settings.is_production:
+        if not (cert and key and ca):
+            raise RuntimeError(
+                "mTLS is required in production. "
+                "Set API_TLS_CERT_FILE, API_TLS_KEY_FILE, and API_CA_FILE."
+            )
+    else:
+        # Dev: opt-in only
+        if os.environ.get("API_MTLS", "").strip().lower() not in ("1", "true", "yes"):
+            return {}
+        if not (cert and key and ca):
+            raise RuntimeError(
+                "API_MTLS=1 requires API_TLS_CERT_FILE, API_TLS_KEY_FILE "
+                "and API_CA_FILE"
+            )
+
     return {
         "ssl_certfile": cert,
         "ssl_keyfile": key,
         "ssl_ca_certs": ca,
-        "ssl_cert_reqs": 2,  # ssl.CERT_REQUIRED
+        "ssl_cert_reqs": 2,  # ssl.CERT_REQUIRED — no client cert = handshake fails
     }
 
 

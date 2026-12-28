@@ -10,29 +10,35 @@ from datetime import datetime, timezone
 from croniter import croniter
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared import quota as quota_enforcement
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/reports", tags=["reports"])
 
 _VALID_TYPES = {
     "alert_summary",
-    "sla_summary",
+    "audit_summary",
+    "capacity_report",
+    "compliance_report",
     "incident_summary",
     "inventory_report",
+    "patch_report",
+    "performance_report",
     "security_report",
+    "sla_summary",
     "synthetic_report",
     "uptime_report",
 }
 
 
 class CreateTemplate(BaseModel):
-    name: str
-    report_type: str
-    delivery_email: str
+    name: str = Field(..., max_length=255)
+    report_type: str = Field(..., max_length=64)
+    delivery_email: str = Field(..., max_length=255)
 
 
 def _validate_schedule_mode(interval_secs: int | None, cron_expression: str | None) -> None:
@@ -48,10 +54,10 @@ def _validate_schedule_mode(interval_secs: int | None, cron_expression: str | No
 
 
 class CreateSchedule(BaseModel):
-    template_id: str
+    template_id: str = Field(..., max_length=255)
     interval_secs: int | None = None
-    cron_expression: str | None = None
-    timezone: str = "UTC"
+    cron_expression: str | None = Field(None, max_length=255)
+    timezone: str = Field("UTC", max_length=64)
 
 
 def _require_tenant(request: Request) -> str:
@@ -62,7 +68,7 @@ def _require_tenant(request: Request) -> str:
     return tid
 
 
-async def _require_operator(request: Request) -> str:
+async def _require_operator(request: Request) -> tuple[str, str]:
     """Require report:write or tenant:admin — write operations on reports."""
     ctx = getattr(request.state, "jlmirror_context", None) or {}
     tenant_id = ctx.get("tenant_id")
@@ -74,7 +80,7 @@ async def _require_operator(request: Request) -> str:
     if "report:write" not in perms and "tenant:admin" not in perms:
         raise HTTPException(status_code=403,
                             detail="report:write permission required")
-    return tenant_id
+    return principal_id, tenant_id
 
 
 # ── Templates ─────────────────────────────────────────────────────────────────
@@ -99,7 +105,7 @@ async def list_templates(request: Request) -> list:
 
 @router.post("/templates", status_code=status.HTTP_201_CREATED)
 async def create_template(request: Request, body: CreateTemplate) -> dict:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
@@ -130,19 +136,26 @@ async def create_template(request: Request, body: CreateTemplate) -> dict:
             """,
             (template_id, tenant_id, name, body.report_type, email),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.template.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_template", subject_id=template_id,
+            detail={"name": name, "report_type": body.report_type},
+        )
         await conn.commit()
     return {"template_id": template_id, "name": name}
 
 
 class PatchTemplate(BaseModel):
-    name: str | None = None
-    delivery_email: str | None = None
+    name: str | None = Field(None, max_length=255)
+    delivery_email: str | None = Field(None, max_length=255)
     enabled: bool | None = None
 
 
 @router.patch("/templates/{template_id}")
 async def patch_template(request: Request, template_id: str, body: PatchTemplate) -> dict:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
 
     if body.name is not None:
         name = body.name.strip()
@@ -175,6 +188,13 @@ async def patch_template(request: Request, template_id: str, body: PatchTemplate
             "WHERE tenant_id=%s AND template_id=%s",
             (new_name, new_email, new_enabled, tenant_id, template_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.template.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_template", subject_id=template_id,
+            detail={},
+        )
         await conn.commit()
     return {"template_id": template_id, "name": new_name,
             "delivery_email": new_email, "enabled": new_enabled}
@@ -182,7 +202,7 @@ async def patch_template(request: Request, template_id: str, body: PatchTemplate
 
 @router.delete("/templates/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_template(request: Request, template_id: str) -> Response:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT template_id FROM g1.report_template "
@@ -196,6 +216,13 @@ async def disable_template(request: Request, template_id: str) -> Response:
             "WHERE tenant_id=%s AND template_id=%s",
             (tenant_id, template_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.template.disabled",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_template", subject_id=template_id,
+            detail={},
+        )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -203,7 +230,7 @@ async def disable_template(request: Request, template_id: str) -> Response:
 @router.post("/templates/{template_id}/trigger", status_code=status.HTTP_202_ACCEPTED)
 async def trigger_template(request: Request, template_id: str) -> dict:
     """Enqueue an immediate one-off report generation for the template."""
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT template_id, report_type FROM g1.report_template "
@@ -223,6 +250,13 @@ async def trigger_template(request: Request, template_id: str) -> dict:
             VALUES (%s, %s, %s, %s, 'manual_trigger', 'pending')
             """,
             (job_id, tenant_id, template_id, record[1]),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.template.triggered",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_template", subject_id=template_id,
+            detail={"job_id": job_id},
         )
         await conn.commit()
     return {"job_id": job_id, "status": "queued"}
@@ -254,7 +288,7 @@ async def list_schedules(request: Request) -> list:
 
 @router.post("/schedules", status_code=status.HTTP_201_CREATED)
 async def create_schedule(request: Request, body: CreateSchedule) -> dict:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     _validate_schedule_mode(body.interval_secs, body.cron_expression)
 
     async with db_tenant_connection(tenant_id) as conn:
@@ -278,20 +312,27 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
             (schedule_id, tenant_id, body.template_id,
              body.interval_secs, body.cron_expression, body.timezone),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.schedule.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_schedule", subject_id=schedule_id,
+            detail={"template_id": body.template_id},
+        )
         await conn.commit()
-    return {"report_schedule_id": schedule_id, "template_id": body.template_id}
+    return {"report_schedule_id": schedule_id, "schedule_id": schedule_id, "template_id": body.template_id}
 
 
 class PatchSchedule(BaseModel):
     interval_secs: int | None = None
-    cron_expression: str | None = None
-    timezone: str | None = None
+    cron_expression: str | None = Field(None, max_length=255)
+    timezone: str | None = Field(None, max_length=64)
     enabled: bool | None = None
 
 
 @router.patch("/schedules/{schedule_id}")
 async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule) -> dict:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
 
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
@@ -325,6 +366,13 @@ async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule
             "WHERE report_schedule_id=%s",
             (new_interval, new_cron, new_tz, new_enabled, schedule_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.schedule.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_schedule", subject_id=schedule_id,
+            detail={},
+        )
         await conn.commit()
     return {"report_schedule_id": schedule_id,
             "interval_secs": new_interval, "cron_expression": new_cron,
@@ -333,7 +381,7 @@ async def patch_schedule(request: Request, schedule_id: str, body: PatchSchedule
 
 @router.delete("/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_schedule(request: Request, schedule_id: str) -> Response:
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT report_schedule_id FROM g1.report_schedule "
@@ -347,6 +395,13 @@ async def delete_schedule(request: Request, schedule_id: str) -> Response:
             "WHERE report_schedule_id=%s",
             (schedule_id,),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.schedule.deleted",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_schedule", subject_id=schedule_id,
+            detail={},
+        )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -354,7 +409,7 @@ async def delete_schedule(request: Request, schedule_id: str) -> Response:
 # ── Subscribers (stored as comma-separated emails in report_template.delivery_email) ──
 
 class AddSubscriber(BaseModel):
-    email: str
+    email: EmailStr
 
 
 def _parse_subscribers(delivery_email: str) -> list[str]:
@@ -389,7 +444,7 @@ async def list_subscribers(request: Request, schedule_id: str) -> list:
 @router.post("/schedules/{schedule_id}/subscribers", status_code=status.HTTP_201_CREATED)
 async def add_subscriber(request: Request, schedule_id: str, body: AddSubscriber) -> dict:
     """Add an email address to the subscriber list of the given schedule."""
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     email = body.email.strip().lower()
     if not _valid_email(email):
         raise HTTPException(status_code=422, detail="invalid email address")
@@ -419,6 +474,13 @@ async def add_subscriber(request: Request, schedule_id: str, body: AddSubscriber
             "WHERE template_id=%s",
             (",".join(subscribers), template_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.subscriber.added",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_schedule", subject_id=schedule_id,
+            detail={"email": email},
+        )
         await conn.commit()
     return {"email": email, "subscribed": True}
 
@@ -429,7 +491,7 @@ async def add_subscriber(request: Request, schedule_id: str, body: AddSubscriber
 )
 async def remove_subscriber(request: Request, schedule_id: str, email: str) -> Response:
     """Remove an email address from the subscriber list of the given schedule."""
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     email = email.strip().lower()
 
     async with db_tenant_connection(tenant_id) as conn:
@@ -461,6 +523,13 @@ async def remove_subscriber(request: Request, schedule_id: str, email: str) -> R
             "UPDATE g1.report_template SET delivery_email=%s, updated_at=now() "
             "WHERE template_id=%s",
             (",".join(subscribers), template_id),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.subscriber.removed",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_schedule", subject_id=schedule_id,
+            detail={"email": email},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -515,7 +584,7 @@ async def get_delivery(request: Request, delivery_id: str) -> dict:
 @router.post("/deliveries/{delivery_id}/retry", status_code=status.HTTP_202_ACCEPTED)
 async def retry_delivery(request: Request, delivery_id: str) -> dict:
     """Reset a failed delivery back to 'pending' so the worker retries it."""
-    tenant_id = await _require_operator(request)
+    principal_id, tenant_id = await _require_operator(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT outcome FROM g1.report_delivery "
@@ -533,6 +602,13 @@ async def retry_delivery(request: Request, delivery_id: str) -> dict:
             "SET outcome='pending', error_detail=NULL, delivered_at=NULL "
             "WHERE delivery_id=%s",
             (delivery_id,),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="reports.delivery.retry_queued",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="report_delivery", subject_id=delivery_id,
+            detail={},
         )
         await conn.commit()
     return {"delivery_id": delivery_id, "status": "queued"}

@@ -11,8 +11,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import secrets
 from datetime import timedelta
+
+logger = logging.getLogger(__name__)
 
 # Monotonic rank — evidence can only advance, never downgrade.
 _STATE_RANK = {
@@ -220,6 +223,16 @@ def complete_dispatch(conn, *, tenant_id: str, dispatch_id: str,
             (tenant_id, f"dsp_{secrets.token_urlsafe(12)}", intent_id,
              f"{logical_dispatch_id}:retry:{attempt_number + 1}",
              attempt_number + 1, backoff))
+    elif outcome in ("failed", "unknown") and attempt_number >= MAX_ATTEMPTS:
+        logger.warning(
+            "notification.exhausted",
+            extra={
+                "tenant_id": tenant_id,
+                "intent_id": intent_id,
+                "attempt_number": attempt_number,
+                "failure_class": failure_class,
+            },
+        )
 
 
 def record_evidence(conn, *, tenant_id: str, intent_id: str,

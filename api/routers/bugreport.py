@@ -6,9 +6,10 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/bugs", tags=["bugs"])
@@ -31,17 +32,17 @@ async def _require_admin(request: Request) -> tuple[str, str]:
 
 
 class CreateBugReport(BaseModel):
-    screen_id: str
-    screen_url: Optional[str] = None
-    title: str
-    description: str = ""
+    screen_id: str = Field(..., max_length=255)
+    screen_url: Optional[str] = Field(None, max_length=2048)
+    title: str = Field(..., max_length=512)
+    description: str = Field("", max_length=16384)
     error_info: Optional[dict] = None
-    user_agent: Optional[str] = None
+    user_agent: Optional[str] = Field(None, max_length=1024)
 
 
 class UpdateBugReport(BaseModel):
-    status: Optional[str] = None
-    resolution: Optional[str] = None
+    status: Optional[str] = Field(None, max_length=64)
+    resolution: Optional[str] = Field(None, max_length=4096)
 
 
 @router.post("", status_code=201)
@@ -62,6 +63,13 @@ async def create_bug_report(request: Request, body: CreateBugReport) -> dict:
                 __import__("json").dumps(body.error_info) if body.error_info else None,
                 body.user_agent, principal_id,
             ),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="bugreport.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="bug_report", subject_id=report_id,
+            detail={"screen_id": body.screen_id, "title": body.title},
         )
         await conn.commit()
     return {"report_id": report_id}
@@ -112,7 +120,7 @@ async def list_bug_reports(
 async def update_bug_report(
     request: Request, report_id: str, body: UpdateBugReport
 ) -> dict:
-    tenant_id, _ = await _require_admin(request)
+    tenant_id, principal_id = await _require_admin(request)
     valid_statuses = {"open", "in_progress", "resolved", "wont_fix"}
     if body.status and body.status not in valid_statuses:
         raise HTTPException(status_code=422, detail=f"invalid status: {body.status}")
@@ -136,6 +144,13 @@ async def update_bug_report(
         await conn.execute(
             f"UPDATE g1.bug_reports SET {', '.join(sets)} WHERE report_id = %s AND tenant_id = %s",
             tuple(params),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="bugreport.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="bug_report", subject_id=report_id,
+            detail={"status": body.status},
         )
         await conn.commit()
     return {"report_id": report_id, "updated": True}

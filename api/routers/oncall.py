@@ -6,13 +6,19 @@ import secrets
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import quota as quota_enforcement
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/oncall", tags=["oncall"])
+
+def _actor_id(request: Request) -> str:
+    ctx = getattr(request.state, "jlmirror_context", None) or {}
+    return ctx.get("principal_id", "")
+
 
 _TIMEZONES = {
     "UTC", "America/Sao_Paulo", "America/New_York", "America/Chicago",
@@ -23,17 +29,17 @@ _TIMEZONES = {
 
 
 class ScheduleCreate(BaseModel):
-    name: str
-    description: str | None = None
-    timezone: str = "America/Sao_Paulo"
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    timezone: str = Field("America/Sao_Paulo", max_length=64)
     enabled: bool = True
 
 
 class ShiftCreate(BaseModel):
-    principal_id: str
-    display_name: str | None = None
-    starts_at: str  # ISO8601
-    ends_at: str    # ISO8601
+    principal_id: str = Field(..., max_length=255)
+    display_name: str | None = Field(None, max_length=255)
+    starts_at: str = Field(..., max_length=64)   # ISO8601
+    ends_at: str = Field(..., max_length=64)     # ISO8601
 
 
 def _parse_iso(s: str, field: str) -> datetime:
@@ -110,6 +116,13 @@ async def create_schedule(request: Request, body: ScheduleCreate,
                 (schedule_id, tenant, body.name.strip(),
                  body.description, body.timezone, body.enabled))
             row = await cur.fetchone()
+            await record_audit_event(
+                conn, tenant,
+                action="oncall.schedule.created",
+                actor_kind="principal", actor_id=_actor_id(request),
+                subject_type="oncall_schedule", subject_id=schedule_id,
+                detail={"name": body.name.strip()},
+            )
             await conn.commit()
         except Exception as exc:
             if "unique" in str(exc).lower():
@@ -131,6 +144,13 @@ async def delete_schedule(schedule_id: str, request: Request,
             (tenant, schedule_id))
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="schedule not found")
+        await record_audit_event(
+            conn, tenant,
+            action="oncall.schedule.deleted",
+            actor_kind="principal", actor_id=_actor_id(request),
+            subject_type="oncall_schedule", subject_id=schedule_id,
+            detail={},
+        )
         await conn.commit()
     return {"ok": True}
 
@@ -220,6 +240,14 @@ async def add_shift(schedule_id: str, request: Request, body: ShiftCreate,
             (shift_id, schedule_id, tenant, body.principal_id.strip(),
              body.display_name, starts, ends))
         row = await cur.fetchone()
+        await record_audit_event(
+            conn, tenant,
+            action="oncall.shift.added",
+            actor_kind="principal", actor_id=_actor_id(request),
+            subject_type="oncall_shift", subject_id=shift_id,
+            detail={"schedule_id": schedule_id,
+                    "principal_id": body.principal_id.strip()},
+        )
         await conn.commit()
     return {"shift_id": row[0], "principal_id": row[1],
             "display_name": row[2],
@@ -241,6 +269,13 @@ async def delete_shift(schedule_id: str, shift_id: str, request: Request,
             """, (shift_id, schedule_id, tenant))
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="shift not found")
+        await record_audit_event(
+            conn, tenant,
+            action="oncall.shift.deleted",
+            actor_kind="principal", actor_id=_actor_id(request),
+            subject_type="oncall_shift", subject_id=shift_id,
+            detail={"schedule_id": schedule_id},
+        )
         await conn.commit()
     return {"ok": True}
 

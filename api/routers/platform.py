@@ -12,11 +12,11 @@ import asyncio
 import re as _re
 import secrets
 from datetime import datetime
-from typing import Literal
+from typing import Literal, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -52,7 +52,9 @@ class OrganizationCreate(BaseModel):
 
 
 @router.get("/organizations")
-async def list_organizations(request: Request) -> list[dict]:
+async def list_organizations(request: Request,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -68,7 +70,8 @@ async def list_organizations(request: Request) -> list[dict]:
             LEFT JOIN g1.tenants t ON t.organization_id = o.organization_id
             GROUP BY o.organization_id, o.display_name, o.state, o.created_at, o.org_kind
             ORDER BY o.organization_id
-            """)
+             LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"organization_id": r[0], "display_name": r[1],
                  "state": r[2],
                  "created_at": r[3].isoformat(),
@@ -120,14 +123,17 @@ class RelationshipCreate(BaseModel):
 
 
 @router.get("/relationships")
-async def list_relationships(request: Request) -> list[dict]:
+async def list_relationships(request: Request,
+                            limit: int = Query(default=200, ge=1, le=1000),
+                            offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT relationship_id, family, source_organization_id, "
             "target_organization_id, state, effective_from, "
             "effective_until FROM g1.organization_relationships "
-            "ORDER BY family, source_organization_id")
+            "ORDER BY family, source_organization_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"relationship_id": r[0], "family": r[1],
                  "source_organization_id": r[2],
                  "target_organization_id": r[3], "state": r[4],
@@ -178,7 +184,9 @@ class GrantCreate(BaseModel):
 
 
 @router.get("/delegated-grants")
-async def list_grants(request: Request) -> list[dict]:
+async def list_grants(request: Request,
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -188,7 +196,8 @@ async def list_grants(request: Request) -> list[dict]:
                    effective_until
               FROM g1.delegated_grants
              ORDER BY created_at DESC
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"grant_id": r[0], "source_organization_id": r[1],
                  "target_tenant_id": r[2], "principal_id": r[3],
                  "permissions": r[4], "state": r[5],
@@ -510,7 +519,9 @@ class DisplayTokenCreate(BaseModel):
 
 
 @router.get("/display-principals")
-async def list_display_principals(request: Request) -> list[dict]:
+async def list_display_principals(request: Request,
+                                  limit: int = Query(default=200, ge=1, le=1000),
+                                  offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -520,7 +531,8 @@ async def list_display_principals(request: Request) -> list[dict]:
               FROM g1.display_tokens t
               JOIN g1.principals p USING (principal_id)
              ORDER BY t.created_at DESC
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"principal_id": r[0], "tenant_id": r[1],
                  "label": r[2], "created_at": r[3].isoformat(),
                  "expires_at": r[4].isoformat() if r[4] else None,
@@ -606,7 +618,9 @@ class CommercialAccountCreate(BaseModel):
 
 
 @router.get("/commercial-accounts")
-async def list_commercial_accounts(request: Request) -> list[dict]:
+async def list_commercial_accounts(request: Request,
+                                   limit: int = Query(default=200, ge=1, le=1000),
+                                   offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Return commercial accounts with nested contracts and entitlements.
 
     Field names are aligned with the frontend CommercialAccount interface:
@@ -623,7 +637,8 @@ async def list_commercial_accounts(request: Request) -> list[dict]:
               FROM g1.commercial_accounts ca
               LEFT JOIN g1.organizations o USING (organization_id)
              ORDER BY ca.account_id
-            """)
+              LIMIT %s OFFSET %s
+            """, (limit, offset))
         accounts = [{"commercial_account_id": r[0], "name": r[1],
                      "org_id": r[2], "state": r[3],
                      "created_at": r[4].isoformat()}
@@ -712,13 +727,16 @@ class ContractCreate(BaseModel):
 
 
 @router.get("/contracts")
-async def list_contracts(request: Request) -> list[dict]:
+async def list_contracts(request: Request,
+                        limit: int = Query(default=200, ge=1, le=1000),
+                        offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT contract_id, account_id, plan_ref, state, "
             "effective_from, effective_until "
-            "FROM g1.contracts ORDER BY contract_id")
+            "FROM g1.contracts ORDER BY contract_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"contract_id": r[0], "account_id": r[1],
                  "plan_ref": r[2], "state": r[3],
                  "effective_from": r[4].isoformat(),
@@ -753,13 +771,16 @@ class EntitlementCreate(BaseModel):
 
 
 @router.get("/entitlements")
-async def list_entitlements(request: Request) -> list[dict]:
+async def list_entitlements(request: Request,
+                           limit: int = Query(default=200, ge=1, le=1000),
+                           offset: int = Query(default=0, ge=0)) -> list[dict]:
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT entitlement_id, contract_id, capability, "
             "assigned_organization_id, state "
-            "FROM g1.entitlements ORDER BY contract_id")
+            "FROM g1.entitlements ORDER BY contract_id LIMIT %s OFFSET %s",
+            (limit, offset))
         return [{"entitlement_id": r[0], "contract_id": r[1],
                  "capability": r[2],
                  "assigned_organization_id": r[3], "state": r[4]}
@@ -1075,18 +1096,24 @@ async def platform_teia(request: Request) -> list[dict]:
 
 
 @router.get("/tenants")
-async def list_tenants(request: Request) -> list[dict]:
+async def list_tenants(request: Request,
+                      limit: int = Query(default=200, ge=1, le=1000),
+                      offset: int = Query(default=0, ge=0)) -> list[dict]:
     """Platform sovereign view of tenants (§14) — read-only."""
     await _require_platform_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             """
             SELECT t.tenant_id, t.display_name, t.state,
-                   t.organization_id
+                   t.organization_id,
+                   t.stripe_customer_id, t.stripe_subscription_id
               FROM g1.tenants t ORDER BY t.tenant_id
-            """)
+             LIMIT %s OFFSET %s
+            """, (limit, offset))
         return [{"tenant_id": r[0], "display_name": r[1],
-                 "state": r[2], "organization_id": r[3]}
+                 "state": r[2], "organization_id": r[3],
+                 "stripe_customer_id": r[4],
+                 "stripe_subscription_id": r[5]}
                 for r in await cur.fetchall()]
 
 
@@ -1151,11 +1178,11 @@ PROVISION_ROLES = ("admin", "operator", "viewer", "auditor")
 
 
 class UserProvision(BaseModel):
-    email: str
-    first_name: str
-    last_name: str
-    tenant_id: str
-    role: str = "viewer"
+    email: EmailStr
+    first_name: str = Field(..., max_length=255)
+    last_name: str = Field(..., max_length=255)
+    tenant_id: str = Field(..., max_length=255)
+    role: str = Field("viewer", max_length=64)
     temp_password: str | None = None
 
 
@@ -1431,6 +1458,7 @@ async def list_plans(request: Request) -> list[dict]:
         return [
             {
                 "plan_id": r[0],
+                "name": r[1],
                 "display_name": r[1],
                 "description": r[2],
                 "visible": r[3],
@@ -1877,6 +1905,186 @@ async def set_tenant_state(
         )
         await conn.commit()
     return {"tenant_id": row[0], "state": row[1]}
+
+
+# ── G15: Billing Provider Configuration ──────────────────────────────────────
+
+class _BillingConfigRead(BaseModel):
+    adapter: str
+    stripe_pk: Optional[str] = None
+    stripe_sk_configured: bool = False   # True if secret key is set (never return value)
+    stripe_wh_configured: bool = False   # True if webhook secret is set
+    billing_cycle: str = "monthly"
+    trial_days: int = 0
+    default_currency: str = "BRL"
+    portal_return_url: Optional[str] = None
+    updated_at: Optional[str] = None
+    updated_by: Optional[str] = None
+
+
+class _BillingConfigUpdate(BaseModel):
+    adapter: Optional[str] = None           # 'stub' | 'stripe'
+    stripe_pk: Optional[str] = None
+    stripe_sk: Optional[str] = None         # raw secret key — stored in OpenBao
+    stripe_wh_secret: Optional[str] = None  # raw webhook secret — stored in OpenBao
+    billing_cycle: Optional[str] = None
+    trial_days: Optional[int] = None
+    default_currency: Optional[str] = None
+    portal_return_url: Optional[str] = None
+
+
+@router.get("/billing-config")
+async def get_billing_config(request: Request) -> dict:
+    """Return current billing provider configuration.
+
+    Secret key and webhook secret values are NEVER returned; only
+    their presence is indicated via stripe_sk_configured / stripe_wh_configured.
+    """
+    await _require_platform_admin(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT adapter, stripe_pk, stripe_sk_ref, stripe_wh_secret_ref, "
+            "billing_cycle, trial_days, default_currency, portal_return_url, "
+            "updated_at, updated_by "
+            "FROM g1.billing_provider_config WHERE config_key = 'default'",
+        )
+        row = await cur.fetchone()
+
+    if not row:
+        return _BillingConfigRead().model_dump()
+
+    return {
+        "adapter": row[0],
+        "stripe_pk": row[1],
+        "stripe_sk_configured": bool(row[2]),
+        "stripe_wh_configured": bool(row[3]),
+        "billing_cycle": row[4],
+        "trial_days": row[5],
+        "default_currency": row[6],
+        "portal_return_url": row[7],
+        "updated_at": row[8].isoformat() if row[8] else None,
+        "updated_by": row[9],
+    }
+
+
+@router.put("/billing-config")
+async def update_billing_config(
+    request: Request, body: _BillingConfigUpdate
+) -> dict:
+    """Update billing provider configuration.
+
+    If stripe_sk or stripe_wh_secret are provided, they are stored in
+    OpenBao and their refs are saved to the DB (raw secrets never persisted).
+    If OpenBao is not configured, secrets are not accepted.
+    """
+    actor = await _require_platform_admin(request)
+
+    sk_ref: Optional[str] = None
+    wh_ref: Optional[str] = None
+
+    # Store secrets in OpenBao if provided
+    if body.stripe_sk:
+        try:
+            from providers.credentials import BaoCredentialResolver
+            bao = BaoCredentialResolver()
+            if not bao.available:
+                raise HTTPException(
+                    status_code=409,
+                    detail="OpenBao not configured — cannot store Stripe secret key securely"
+                )
+            sk_ref = bao.store_billing_secret("stripe-sk", body.stripe_sk)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to store Stripe secret key in OpenBao: {exc}"
+            ) from exc
+
+    if body.stripe_wh_secret:
+        try:
+            from providers.credentials import BaoCredentialResolver
+            bao = BaoCredentialResolver()
+            if not bao.available:
+                raise HTTPException(
+                    status_code=409,
+                    detail="OpenBao not configured — cannot store Stripe webhook secret securely"
+                )
+            wh_ref = bao.store_billing_secret("stripe-wh-secret", body.stripe_wh_secret)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Failed to store Stripe webhook secret in OpenBao: {exc}"
+            ) from exc
+
+    # Build update SET clause dynamically
+    updates: dict = {}
+    if body.adapter is not None:
+        updates["adapter"] = body.adapter
+    if body.stripe_pk is not None:
+        updates["stripe_pk"] = body.stripe_pk
+    if sk_ref is not None:
+        updates["stripe_sk_ref"] = sk_ref
+    if wh_ref is not None:
+        updates["stripe_wh_secret_ref"] = wh_ref
+    if body.billing_cycle is not None:
+        updates["billing_cycle"] = body.billing_cycle
+    if body.trial_days is not None:
+        updates["trial_days"] = body.trial_days
+    if body.default_currency is not None:
+        updates["default_currency"] = body.default_currency
+    if body.portal_return_url is not None:
+        updates["portal_return_url"] = body.portal_return_url
+
+    updates["updated_at"] = "now()"  # will be handled specially below
+    updates["updated_by"] = actor
+
+    if len(updates) <= 2:  # only updated_at + updated_by = nothing changed
+        raise HTTPException(status_code=400, detail="no fields to update")
+
+    # Build parameterized SET clause
+    set_parts = []
+    params = []
+    for key, val in updates.items():
+        if key == "updated_at":
+            set_parts.append("updated_at = now()")
+        else:
+            set_parts.append(f"{key} = %s")
+            params.append(val)
+
+    sql = (
+        f"UPDATE g1.billing_provider_config "
+        f"SET {', '.join(set_parts)} "
+        f"WHERE config_key = 'default' RETURNING adapter, updated_at"
+    )
+
+    async with db_connection() as conn:
+        cur = await conn.execute(sql, params)
+        row = await cur.fetchone()
+        if not row:
+            # Row doesn't exist — insert it
+            await conn.execute(
+                "INSERT INTO g1.billing_provider_config (config_key) "
+                "VALUES ('default') ON CONFLICT DO NOTHING"
+            )
+            cur2 = await conn.execute(sql, params)
+            row = await cur2.fetchone()
+        await record_audit_event(
+            conn, "platform",
+            action="platform.billing_config.updated",
+            actor_kind="platform_admin", actor_id=actor,
+            subject_type="billing_config", subject_id="default",
+            detail={"fields_changed": [k for k in updates if k not in ("updated_at", "updated_by")]},
+        )
+        await conn.commit()
+
+    return {
+        "updated": True,
+        "adapter": row[0] if row else None,
+        "updated_at": row[1].isoformat() if row and row[1] else None,
+    }
 
 
 # ── Billing overview (cross-tenant contracts) ─────────────────────────────────

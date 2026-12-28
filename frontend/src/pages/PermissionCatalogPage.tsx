@@ -237,6 +237,7 @@ const CATALOG: RouteGroup[] = [
 ];
 
 function AccessCell({ access }: { access: Access }) {
+  const { t: tAC } = useTranslation();
   if (access === "full")
     return (
       <span
@@ -272,7 +273,7 @@ function AccessCell({ access }: { access: Access }) {
           fontWeight: 700,
           border: "1px solid #60a5fa55",
         }}
-        title="Apenas leitura"
+        title={tAC("permissions.readOnlyTooltip","Apenas leitura")}
       >
         R
       </span>
@@ -298,6 +299,25 @@ function AccessCell({ access }: { access: Access }) {
 
 export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: string }) {
   const { t } = useTranslation();
+  const ROLE_LABELS_I18N: Record<Role, string> = {
+    platform_admin: ROLE_LABELS.platform_admin,
+    msp_admin: ROLE_LABELS.msp_admin,
+    msp_operator: t("permissions.roles.msp_operator", "MSP Operador"),
+    tenant_admin: ROLE_LABELS.tenant_admin,
+    tenant_operator: t("permissions.roles.tenant_operator", "Operador"),
+    tenant_viewer: ROLE_LABELS.tenant_viewer,
+    tenant_auditor: ROLE_LABELS.tenant_auditor,
+  };
+  const tGroup = (label: string) => t(`permissions.groups.${label}`, label);
+  const tRoute = (name: string) => t(`permissions.routeNames.${name}`, name);
+  const NOTE_MAP: Record<string, string> = {
+    "Viewer: apenas leitura": t("permissions.routeNotes.viewerReadOnly", "Viewer: apenas leitura"),
+    "Edição restrita a admins": t("permissions.routeNotes.editAdminsOnly", "Edição restrita a admins"),
+    "Requer permissão monitoring:operate": t("permissions.routeNotes.requiresOperate", "Requer permissão monitoring:operate"),
+    "Criação restrita a admins": t("permissions.routeNotes.createAdminsOnly", "Criação restrita a admins"),
+    "Requer monitoring:operate": t("permissions.routeNotes.requiresOperate2", "Requer monitoring:operate"),
+    "Página pública, sem autenticação": t("permissions.routeNotes.publicPage", "Página pública, sem autenticação"),
+  };
   const [filterRole, setFilterRole] = useState<Role | "all">("all");
   const [search, setSearch] = useState("");
 
@@ -330,7 +350,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
 
       {/* Legend */}
       <div style={{ display: "flex", gap: 16, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}>
-        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Legenda:</span>
+        <span style={{ fontSize: 12, color: "var(--text-muted)" }}>{t("permissions.legend","Legenda:")}</span>
         <span style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12 }}>
           <AccessCell access="full" /> {t("permissions.legendFull", "Acesso completo")}
         </span>
@@ -373,7 +393,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
           <option value="all">{t("permissions.allRoles", "Todos os papéis")}</option>
           {ALL_ROLES.map((r) => (
             <option key={r} value={r}>
-              {ROLE_LABELS[r]}
+              {ROLE_LABELS_I18N[r]}
             </option>
           ))}
         </select>
@@ -434,7 +454,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
                     whiteSpace: "nowrap",
                   }}
                 >
-                  {ROLE_LABELS[role]}
+                  {ROLE_LABELS_I18N[role]}
                 </th>
               ))}
               <th
@@ -470,7 +490,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
                       borderBottom: "1px solid var(--border)",
                     }}
                   >
-                    {group.label}
+                    {tGroup(group.label)}
                   </td>
                 </tr>
                 {group.routes.map((route, ri) => (
@@ -489,7 +509,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
                         whiteSpace: "nowrap",
                       }}
                     >
-                      {route.name}
+                      {tRoute(route.name)}
                     </td>
                     <td
                       style={{
@@ -523,7 +543,7 @@ export function PermissionCatalogPage({ tenantId: _tenantId }: { tenantId: strin
                         color: "var(--text-muted)",
                       }}
                     >
-                      {route.notes ?? ""}
+                      {route.notes ? (NOTE_MAP[route.notes] ?? route.notes) : ""}
                     </td>
                   </tr>
                 ))}

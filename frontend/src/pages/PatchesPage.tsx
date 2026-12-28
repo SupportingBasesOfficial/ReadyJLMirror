@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { PackageCheck, AlertTriangle, CheckCircle, Server, RefreshCw, Zap, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface Props { tenantId: string }
 
@@ -50,33 +51,34 @@ function StatusBadge({ status }: { status: string }) {
 
 function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: string }) {
   const qc = useQueryClient();
+  const { t: tSM } = useTranslation();
   const [host, setHost] = useState("");
   const [type, setType] = useState("host");
   const mut = useMutation({
-    mutationFn: () => api.post("/patches/scans", { target_host: host, target_type: type }),
+    mutationFn: () => api.post("/api/v1/patches/scans", { target_host: host, target_type: type }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches-scans", tenantId] }); onClose(); },
   });
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,.5)" }}>
       <div className="w-full max-w-md rounded-xl p-5 space-y-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-        <h3 className="font-semibold" style={{ color: "var(--text)" }}>Iniciar Scan de Patches</h3>
+        <h3 className="font-semibold" style={{ color: "var(--text)" }}>{tSM("patches.scan_modal.title", "Iniciar Scan de Patches")}</h3>
         <div className="space-y-3">
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Host alvo</label>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>{tSM("patches.scan_modal.host", "Host alvo")}</label>
             <input className="w-full px-3 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} placeholder="192.168.1.10 ou hostname" value={host} onChange={e => setHost(e.target.value)} />
           </div>
           <div>
-            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Tipo</label>
+            <label className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>{tSM("patches.form.type", "Tipo")}</label>
             <select className="w-full px-3 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={type} onChange={e => setType(e.target.value)}>
-              <option value="host">Host único</option>
-              <option value="device_group">Grupo de dispositivos</option>
-              <option value="all">Todos os hosts</option>
+              <option value="host">{tSM("patches.target.host", "Host único")}</option>
+              <option value="device_group">{tSM("patches.target.device_group", "Grupo de dispositivos")}</option>
+              <option value="all">{tSM("patches.target.all", "Todos os hosts")}</option>
             </select>
           </div>
         </div>
         <div className="flex gap-2 justify-end pt-1">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>Cancelar</button>
-          <button onClick={() => mut.mutate()} disabled={!host || mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: !host || mut.isPending ? 0.6 : 1 }}>Iniciar scan</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>{tSM("common.cancel", "Cancelar")}</button>
+          <button onClick={() => mut.mutate()} disabled={!host || mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: !host || mut.isPending ? 0.6 : 1 }}>{tSM("patches.scan_modal.start", "Iniciar scan")}</button>
         </div>
       </div>
     </div>
@@ -85,9 +87,10 @@ function ScanModal({ onClose, tenantId }: { onClose: () => void; tenantId: strin
 
 function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; tenantId: string; host: string; patchIds: string[] }) {
   const qc = useQueryClient();
+  const { t: tJM } = useTranslation();
   const [allowReboot, setAllowReboot] = useState(false);
   const mut = useMutation({
-    mutationFn: () => api.post("/patches/jobs", { target_host: host, patch_ids: patchIds, allow_reboot: allowReboot }),
+    mutationFn: () => api.post("/api/v1/patches/jobs", { target_host: host, patch_ids: patchIds, allow_reboot: allowReboot }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["patches", tenantId] });
       qc.invalidateQueries({ queryKey: ["patches-jobs", tenantId] });
@@ -97,17 +100,17 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(0,0,0,.5)" }}>
       <div className="w-full max-w-md rounded-xl p-5 space-y-4" style={{ background: "var(--surface)", border: "1px solid var(--border)" }}>
-        <h3 className="font-semibold" style={{ color: "var(--text)" }}>Criar Job de Instalação</h3>
+        <h3 className="font-semibold" style={{ color: "var(--text)" }}>{tJM("patches.job_modal.title", "Criar Job de Instalação")}</h3>
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
           {patchIds.length} patches aprovados para <strong style={{ color: "var(--text)" }}>{host}</strong>
         </p>
         <label className="flex items-center gap-2 cursor-pointer">
           <input type="checkbox" checked={allowReboot} onChange={e => setAllowReboot(e.target.checked)} className="rounded" />
-          <span className="text-sm" style={{ color: "var(--text)" }}>Permitir reboot automático</span>
+          <span className="text-sm" style={{ color: "var(--text)" }}>{tJM("patches.job_modal.allow_reboot", "Permitir reboot automático")}</span>
         </label>
         <div className="flex gap-2 justify-end pt-1">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>Cancelar</button>
-          <button onClick={() => mut.mutate()} disabled={mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: mut.isPending ? 0.6 : 1 }}>Criar job</button>
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm" style={{ background: "var(--surface-2)", color: "var(--text-muted)" }}>{tJM("common.cancel", "Cancelar")}</button>
+          <button onClick={() => mut.mutate()} disabled={mut.isPending} className="px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff", opacity: mut.isPending ? 0.6 : 1 }}>{tJM("patches.job_modal.create", "Criar job")}</button>
         </div>
       </div>
     </div>
@@ -115,6 +118,7 @@ function JobModal({ onClose, tenantId, host, patchIds }: { onClose: () => void; 
 }
 
 export function PatchesPage({ tenantId }: Props) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<"patches" | "scans" | "jobs">("patches");
@@ -127,7 +131,7 @@ export function PatchesPage({ tenantId }: Props) {
 
   const { data: stats } = useQuery({
     queryKey: ["patches-stats", tenantId],
-    queryFn: () => api.get("/patches/stats").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/stats"),
     refetchInterval: 10000,
   });
 
@@ -138,39 +142,39 @@ export function PatchesPage({ tenantId }: Props) {
       if (filterSev) params.set("severity", filterSev);
       if (filterStatus) params.set("status", filterStatus);
       params.set("limit", "300");
-      return api.get(`/patches/?${params}`).then(r => r.data);
+      return api.get(`/api/v1/patches/?${params}`);
     },
     enabled: tab === "patches",
   });
 
   const { data: scans = [] } = useQuery({
     queryKey: ["patches-scans", tenantId],
-    queryFn: () => api.get("/patches/scans").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/scans"),
     enabled: tab === "scans",
     refetchInterval: 5000,
   });
 
   const { data: jobs = [] } = useQuery({
     queryKey: ["patches-jobs", tenantId],
-    queryFn: () => api.get("/patches/jobs").then(r => r.data),
+    queryFn: () => api.get("/api/v1/patches/jobs"),
     enabled: tab === "jobs",
     refetchInterval: 5000,
   });
 
   const approveMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/${id}/approve`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/${id}/approve`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const rejectMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/${id}/reject`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/${id}/reject`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const bulkApproveMut = useMutation({
-    mutationFn: () => api.post("/patches/bulk-approve", { patch_ids: selected }),
+    mutationFn: () => api.post("/api/v1/patches/bulk-approve", { patch_ids: selected }),
     onSuccess: () => { setSelected([]); qc.invalidateQueries({ queryKey: ["patches", tenantId] }); qc.invalidateQueries({ queryKey: ["patches-stats", tenantId] }); },
   });
   const cancelJobMut = useMutation({
-    mutationFn: (id: string) => api.post(`/patches/jobs/${id}/cancel`),
+    mutationFn: (id: string) => api.post(`/api/v1/patches/jobs/${id}/cancel`),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["patches-jobs", tenantId] }); },
   });
 
@@ -190,8 +194,8 @@ export function PatchesPage({ tenantId }: Props) {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-lg font-semibold" style={{ color: "var(--text)" }}>Gerenciamento de Patches</h1>
-          <p className="text-sm" style={{ color: "var(--text-muted)" }}>Scan, aprovação e instalação de patches por host</p>
+          <h1 className="text-lg font-semibold" style={{ color: "var(--text)" }}>{t("nav.patches", "Gerenciamento de Patches")}</h1>
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.subtitle", "Scan, aprovação e instalação de patches por host")}</p>
         </div>
         <button onClick={() => setShowScanModal(true)} className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium" style={{ background: "var(--brand)", color: "#fff" }}>
           <RefreshCw size={14} /> Novo scan
@@ -199,11 +203,11 @@ export function PatchesPage({ tenantId }: Props) {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <StatCard label="Disponíveis" value={stats?.available_count ?? 0} icon={PackageCheck} />
-        <StatCard label="Críticos" value={stats?.critical_available ?? 0} icon={AlertTriangle} color="#ef4444" />
-        <StatCard label="Aprovados" value={stats?.approved_count ?? 0} icon={CheckCircle} color="#3b82f6" />
-        <StatCard label="Instalados" value={stats?.installed_count ?? 0} icon={CheckCircle} color="#22c55e" />
-        <StatCard label="Jobs ativos" value={stats?.active_jobs ?? 0} icon={Zap} color="#f97316" />
+        <StatCard label={t("patches.stat_available", "Disponíveis")} value={stats?.available_count ?? 0} icon={PackageCheck} />
+        <StatCard label={t("patches.stat_critical", "Críticos")} value={stats?.critical_available ?? 0} icon={AlertTriangle} color="#ef4444" />
+        <StatCard label={t("patches.stat_approved", "Aprovados")} value={stats?.approved_count ?? 0} icon={CheckCircle} color="#3b82f6" />
+        <StatCard label={t("patches.stat_installed", "Instalados")} value={stats?.installed_count ?? 0} icon={CheckCircle} color="#22c55e" />
+        <StatCard label={t("patches.stat_active_jobs", "Jobs ativos")} value={stats?.active_jobs ?? 0} icon={Zap} color="#f97316" />
         <StatCard label="Scans" value={stats?.total_scans ?? 0} icon={Server} />
       </div>
 
@@ -222,11 +226,11 @@ export function PatchesPage({ tenantId }: Props) {
         <div className="space-y-3">
           <div className="flex flex-wrap gap-2 items-center">
             <select className="px-3 py-1.5 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={filterSev} onChange={e => setFilterSev(e.target.value)}>
-              <option value="">Todas as severidades</option>
+              <option value="">{t("patches.filter.all_severities", "Todas as severidades")}</option>
               {["critical", "high", "medium", "low", "info"].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <select className="px-3 py-1.5 rounded-lg text-sm" style={{ background: "var(--surface-2)", border: "1px solid var(--border)", color: "var(--text)" }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="">Todos os status</option>
+              <option value="">{t("patches.filter.all_status", "Todos os status")}</option>
               {["available", "approved", "rejected", "installing", "installed", "failed", "skipped"].map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             {selected.length > 0 && (
@@ -243,7 +247,7 @@ export function PatchesPage({ tenantId }: Props) {
                   <th className="px-3 py-2 text-left w-8">
                     <input type="checkbox" onChange={e => setSelected(e.target.checked ? patches.filter((p: any) => p.status === "available").map((p: any) => p.id) : [])} checked={selected.length > 0 && selected.length === patches.filter((p: any) => p.status === "available").length} />
                   </th>
-                  {["Sev", "Pacote", "Host", "Versão", "CVEs", "Reboot", "Status", ""].map(h => (
+                  {[t("patches.col_sev", "Sev"), t("patches.col_package", "Pacote"), t("patches.col_host", "Host"), t("patches.col_version", "Versão"), "CVEs", "Reboot", "Status", ""].map(h => (
                     <th key={h} className="px-3 py-2 text-left text-xs font-semibold" style={{ color: "var(--text-muted)" }}>{h}</th>
                   ))}
                 </tr>
@@ -272,14 +276,14 @@ export function PatchesPage({ tenantId }: Props) {
                       )}
                     </td>
                     <td className="px-3 py-2">
-                      {p.requires_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title="Requer reboot" />}
+                      {p.requires_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title={t("patches.requires_reboot", "Requer reboot")} />}
                     </td>
                     <td className="px-3 py-2"><StatusBadge status={p.status} /></td>
                     <td className="px-3 py-2">
                       {p.status === "available" && (
                         <div className="flex gap-1">
-                          <button onClick={() => approveMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(59,130,246,.15)", color: "#3b82f6" }}>Aprovar</button>
-                          <button onClick={() => rejectMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>Rejeitar</button>
+                          <button onClick={() => approveMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(59,130,246,.15)", color: "#3b82f6" }}>{t("patches.approve", "Aprovar")}</button>
+                          <button onClick={() => rejectMut.mutate(p.id)} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>{t("patches.reject", "Rejeitar")}</button>
                         </div>
                       )}
                       {p.status === "approved" && (
@@ -291,7 +295,7 @@ export function PatchesPage({ tenantId }: Props) {
                   </tr>
                 ))}
                 {patches.length === 0 && (
-                  <tr><td colSpan={9} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>Nenhum patch encontrado</td></tr>
+                  <tr><td colSpan={9} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.none_found", "Nenhum patch encontrado")}</td></tr>
                 )}
               </tbody>
             </table>
@@ -305,7 +309,7 @@ export function PatchesPage({ tenantId }: Props) {
           <table className="w-full text-sm">
             <thead>
               <tr style={{ background: "var(--surface-2)", borderBottom: "1px solid var(--border)" }}>
-                {["Host", "Tipo", "Status", "Patches", "Críticos", "Iniciado", "Concluído"].map(h => (
+                {[t("patches.col_host", "Host"), t("patches.col_type", "Tipo"), "Status", "Patches", t("patches.col_critical", "Críticos"), t("patches.col_started", "Iniciado"), t("patches.col_finished", "Concluído")].map(h => (
                   <th key={h} className="px-3 py-2 text-left text-xs font-semibold" style={{ color: "var(--text-muted)" }}>{h}</th>
                 ))}
               </tr>
@@ -326,7 +330,7 @@ export function PatchesPage({ tenantId }: Props) {
                 </tr>
               ))}
               {scans.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>Nenhum scan realizado ainda</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.no_scans", "Nenhum scan realizado ainda")}</td></tr>
               )}
             </tbody>
           </table>
@@ -347,10 +351,10 @@ export function PatchesPage({ tenantId }: Props) {
                   <span className="text-xs" style={{ color: "var(--text-muted)" }}>{j.patch_ids?.length ?? 0} patches</span>
                   {j.installed_count != null && <span className="text-xs" style={{ color: "#22c55e" }}>✓ {j.installed_count}</span>}
                   {j.failed_count > 0 && <span className="text-xs" style={{ color: "#ef4444" }}>✗ {j.failed_count}</span>}
-                  {j.allow_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title="Reboot permitido" />}
+                  {j.allow_reboot && <RotateCcw size={12} style={{ color: "#f97316" }} title={t("patches.reboot_allowed", "Reboot permitido")} />}
                   <span className="text-xs" style={{ color: "var(--text-dim)" }}>{fmtDate(j.created_at)}</span>
                   {j.status === "pending" && (
-                    <button onClick={e => { e.stopPropagation(); cancelJobMut.mutate(j.id); }} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>Cancelar</button>
+                    <button onClick={e => { e.stopPropagation(); cancelJobMut.mutate(j.id); }} className="text-[11px] px-2 py-0.5 rounded" style={{ background: "rgba(239,68,68,.1)", color: "#ef4444" }}>{t("common.cancel", "Cancelar")}</button>
                   )}
                 </div>
                 {isOpen && j.output && (
@@ -369,7 +373,7 @@ export function PatchesPage({ tenantId }: Props) {
             );
           })}
           {jobs.length === 0 && (
-            <div className="text-center py-8 text-sm" style={{ color: "var(--text-muted)" }}>Nenhum job de instalação criado ainda</div>
+            <div className="text-center py-8 text-sm" style={{ color: "var(--text-muted)" }}>{t("patches.no_jobs", "Nenhum job de instalação criado ainda")}</div>
           )}
         </div>
       )}

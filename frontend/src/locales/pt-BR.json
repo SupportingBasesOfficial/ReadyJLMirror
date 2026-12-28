@@ -63,7 +63,9 @@
       "Equipe & Acesso": "Equipe & Acesso",
       "MSP": "MSP",
       "Plataforma": "Plataforma"
-    }
+    },
+    "security_audit": "Auditoria de Segurança",
+    "workflows": "Workflows"
   },
   "plans": {
     "header": "Catálogo de Planos",
@@ -135,7 +137,7 @@
     "filter": "Filtrar",
     "export": "Exportar",
     "refresh": "Atualizar",
-    "back": "Voltar",
+    "back": "← Voltar",
     "next": "Próximo",
     "previous": "Anterior",
     "yes": "Sim",
@@ -171,7 +173,19 @@
     "collapse": "Recolher",
     "expand": "Expandir",
     "deactivate": "Desativar",
-    "reactivate": "Reativar"
+    "reactivate": "Reativar",
+    "continue": "Continuar",
+    "start": "Início",
+    "end": "Fim",
+    "confirmDelete": "Tem certeza? Esta ação não pode ser desfeita.",
+    "saving": "Salvando...",
+    "view_arrow": "Ver →",
+    "total": "Total",
+    "confirm_irreversible": "Tem certeza? Esta ação não pode ser desfeita.",
+    "by": "por",
+    "from": "de",
+    "select_placeholder": "Selecione…",
+    "understood": "Entendido"
   },
   "auth": {
     "title": "Argos",
@@ -194,7 +208,14 @@
   "msp": {
     "managedClient_one": "1 cliente gerenciado",
     "managedClient_other": "{{count}} clientes gerenciados",
-    "viewPortfolio": "Ver painel de clientes →"
+    "viewPortfolio": "Ver painel de clientes →",
+    "subtitle": "Resumo agregado de todos os tenants sob gestão",
+    "stat_clients": "Clientes",
+    "stat_active_alerts": "Alertas ativos",
+    "critical_plural": "críticos",
+    "stat_open_incidents": "Incidentes abertos",
+    "stat_in_progress": "Em andamento",
+    "empty": "Nenhum cliente MSP configurado. Crie relacionamentos MSP em Plataforma → MSP / Grants."
   },
   "bugs": {
     "title": "Informar bug",
@@ -218,7 +239,16 @@
     "resolutionPlaceholder": "Descreva como foi tratado ou por que não será corrigido…",
     "noReports": "Nenhum bug report encontrado.",
     "filterStatus": "Status:",
-    "allStatuses": "Todos"
+    "allStatuses": "Todos",
+    "status": {
+      "open": "Aberto",
+      "in_progress": "Em andamento",
+      "resolved": "Resolvido",
+      "wont_fix": "Não será corrigido"
+    },
+    "resolution_label": "Resolução",
+    "resolution_ph": "Descreva como foi resolvido...",
+    "save_error": "Erro ao salvar."
   },
   "pageInfo": {
     "permissions": "Permissões necessárias",
@@ -314,7 +344,26 @@
     "ackSuccess": "Alerta reconhecido",
     "ackError": "Erro ao reconhecer alerta",
     "incidentCreated": "Incidente criado",
-    "noteLogged": "Nota registrada"
+    "noteLogged": "Nota registrada",
+    "acknowledged": "Reconhecido",
+    "timeline_title": "Timeline de Ações",
+    "timeline_load_error": "Falha ao carregar timeline.",
+    "current_action": "Ação atual:",
+    "no_operator_actions": "Nenhuma ação de operador registrada.",
+    "action_assigned": "Ação atribuída",
+    "action_closed": "Ação encerrada",
+    "acknowledged_by": "Reconhecido",
+    "visibility_required": "Visibilidade exigida",
+    "visibility_confirmed": "Visibilidade confirmada",
+    "operator_notes": "Notas do operador",
+    "incident": {
+      "open": "Aberto",
+      "in_progress": "Em andamento",
+      "resolved": "Resolvido",
+      "closed": "Fechado",
+      "none": "Nenhum incidente vinculado."
+    },
+    "no_articles": "Nenhum artigo encontrado para este alerta."
   },
   "alertPolicies": {
     "title": "Políticas de alerta",
@@ -337,7 +386,105 @@
     "history": "Histórico ({{count}})"
   },
   "itsm": {
-    "title": "Gestão de Mudanças"
+    "title": "Gestão de Mudanças",
+    "rfcCancelled": "RFC cancelado",
+    "states": {
+      "draft": "Rascunho",
+      "review": "Em revisão",
+      "approved": "Aprovado",
+      "scheduled": "Agendado",
+      "implementing": "Implementando",
+      "complete": "Concluído",
+      "cancelled": "Cancelado"
+    },
+    "categories": {
+      "standard": "Padrão",
+      "normal": "Normal",
+      "emergency": "Emergência"
+    },
+    "risks": {
+      "low": "Baixo",
+      "medium": "Médio",
+      "high": "Alto",
+      "critical": "Crítico"
+    },
+    "form": {
+      "newRFC": "Nova solicitação de mudança (RFC)",
+      "titleLabel": "Título *",
+      "titlePlaceholder": "Resumo breve da mudança",
+      "descLabel": "Descrição — impacto, plano de rollback, passos de teste *",
+      "descPlaceholder": "Descreva o impacto esperado, como reverter se necessário e os passos para validar...",
+      "category": "Categoria",
+      "risk": "Risco",
+      "plannedStart": "Início planejado",
+      "plannedEnd": "Fim planejado",
+      "createBtn": "Criar RFC",
+      "cancelBtn": "Cancelar",
+      "createError": "Erro ao criar RFC."
+    },
+    "detail": {
+      "backLink": "← Mudanças",
+      "riskLabel": "Risco",
+      "cancelRFC": "Cancelar RFC",
+      "createdBy": "Criado por",
+      "createdAt": "Em",
+      "until": "até",
+      "incident": "Incidente",
+      "submitReview": "Enviar para revisão →",
+      "start": "Início",
+      "end": "Fim",
+      "schedule": "Agendar →",
+      "startImpl": "Iniciar implementação →",
+      "completeRFC": "Concluir RFC"
+    },
+    "tasks": {
+      "heading": "Tarefas",
+      "tasksDone": "tarefas concluídas",
+      "empty": "Nenhuma tarefa. Adicione as etapas de execução.",
+      "newTask": "Nova tarefa…",
+      "assignee": "Responsável",
+      "states": {
+        "open": "Aberta",
+        "in_progress": "Em andamento",
+        "done": "Concluída",
+        "skipped": "Ignorada"
+      }
+    },
+    "approvals": {
+      "heading": "Aprovações",
+      "rejectedMsg": "RFC rejeitado — revise e reenvie para revisão se necessário.",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "pending": "Pendente",
+      "decide": "Registrar decisão",
+      "selectApprover": "Selecionar aprovador…",
+      "approverPlaceholder": "Nome ou ID do aprovador",
+      "notesPlaceholder": "Notas (opcional)",
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "cancel": {
+      "title": "Cancelar RFC",
+      "message": "Tem certeza que deseja cancelar esta RFC? Esta ação não pode ser desfeita.",
+      "confirm": "Cancelar RFC",
+      "back": "Voltar"
+    },
+    "list": {
+      "subtitle": "RFCs, aprovações e tarefas de mudança.",
+      "newRFC": "Nova RFC",
+      "tabActive": "Em andamento",
+      "tabDone": "Concluídos",
+      "tabAll": "Todos",
+      "colState": "Estado",
+      "colTitle": "Título",
+      "colCategory": "Categoria",
+      "colRisk": "Risco",
+      "colScheduled": "Agendado",
+      "colCreated": "Criado",
+      "emptyActive": "Nenhuma RFC em andamento. Crie uma para começar.",
+      "emptyCategory": "Nenhuma RFC nesta categoria.",
+      "loadError": "Falha ao carregar mudanças."
+    }
   },
   "incidents": {
     "title": "Incidentes",
@@ -409,7 +556,13 @@
     "payloadRef": "Ref. de payload (opcional)",
     "after": "após",
     "remove": "remover",
-    "delete": "excluir"
+    "delete": "excluir",
+    "link_modal": {
+      "title": "Vincular a política de alerta",
+      "none": "Nenhuma política de alerta encontrada.",
+      "policy_label": "Política de alerta",
+      "link": "Vincular"
+    }
   },
   "sla": {
     "title": "Gestão de SLA",
@@ -442,7 +595,10 @@
     "noBreaches": "Nenhuma violação de SLA registrada.",
     "colType": "Tipo",
     "colDeadline": "Prazo",
-    "colBreachedAt": "Violado em"
+    "colBreachedAt": "Violado em",
+    "filter": {
+      "any_severity": "Qualquer severidade"
+    }
   },
   "automation": {
     "title": "Automação",
@@ -508,12 +664,100 @@
     "policyName": "Nome",
     "reportType": "Tipo de relatório",
     "deliveryEmail": "E-mail de entrega",
-    "intervalHours": "Intervalo (horas, mín. 1)"
+    "intervalHours": "Intervalo (horas, mín. 1)",
+    "not_configured": "Não configurado",
+    "edit_template": {
+      "title": "Editar template"
+    },
+    "edit_schedule": {
+      "title": "Editar agendamento"
+    },
+    "subscribers": {
+      "title": "Assinantes",
+      "none": "Nenhum assinante."
+    },
+    "preview": {
+      "load_error": "Erro ao carregar preview.",
+      "no_data": "Nenhum dado nos últimos 30 dias."
+    },
+    "form": {
+      "name": "Nome",
+      "email": "E-mail",
+      "interval_hours": "Intervalo (horas)",
+      "cron_expression": "Cron expression",
+      "presets": "Presets…",
+      "timezone": "Fuso horário"
+    }
   },
   "ir": {
     "title": "Resposta a Incidentes",
     "tabEvents": "Eventos",
-    "tabPolicy": "Política"
+    "tabPolicy": "Política",
+    "eventDetail": {
+      "title": "Evento de Erro — Detalhes",
+      "actions": "Ações",
+      "back": "Voltar",
+      "ticketCreated": "Ticket ITSM criado com sucesso.",
+      "ticketError": "Erro ao criar ticket ITSM.",
+      "markedProcessed": "Evento marcado como processado.",
+      "markProcessedError": "Erro ao marcar evento como processado.",
+      "assignError": "Erro ao atribuir evento.",
+      "colApp": "Aplicação",
+      "colCode": "Código do erro",
+      "colMsg": "Mensagem",
+      "colOccurredAt": "Ocorreu em",
+      "colReceivedAt": "Recebido em",
+      "colOperation": "Operação",
+      "colPrincipal": "Principal",
+      "openTicket": "Abrir ticket ITSM",
+      "ticketCreateFail": "Falha ao criar ticket.",
+      "ticketCreatedShort": "Ticket criado.",
+      "markProcessed": "Marcar como processado",
+      "markProcessedFail": "Falha ao atualizar status.",
+      "assignTo": "Atribuir a…",
+      "assignPlaceholder": "Nome ou e-mail do responsável",
+      "assign": "Atribuir",
+      "assignFail": "Falha ao atribuir."
+    },
+    "events": {
+      "description": "Eventos de erro de aplicações integradas via webhook G11.",
+      "loadError": "Falha ao carregar eventos.",
+      "empty": "Nenhum evento de erro registrado.",
+      "colSeverity": "Severidade",
+      "colApp": "Aplicação",
+      "colCode": "Código",
+      "colMsg": "Mensagem",
+      "colStatus": "Status",
+      "colOccurredAt": "Ocorreu em"
+    },
+    "policy": {
+      "description": "Define o comportamento automático ao receber eventos de erro de aplicações.",
+      "title": "Política de Resposta a Incidentes",
+      "updatedAt": "atualizado em ",
+      "loadError": "Falha ao carregar política.",
+      "severityLabel": "Severidade mínima para acionar",
+      "autoTicketLabel": "Abrir ticket automaticamente",
+      "autoTicketDesc": "Cria um ticket ITSM quando o limiar de severidade for atingido.",
+      "manualLabel": "Apenas ação manual",
+      "manualDesc": "Desativa todas as ações automáticas — requer intervenção manual.",
+      "channelsLabel": "Canais de notificação",
+      "selectHint": "(selecione um ou mais)",
+      "scriptsLabel": "Scripts de automação a disparar",
+      "save": "Salvar política",
+      "saveFail": "Falha ao salvar. Tente novamente.",
+      "saveSuccess": "Política salva com sucesso.",
+      "toastSuccess": "Política salva com sucesso."
+    },
+    "channels": {
+      "loading": "Carregando canais…",
+      "empty": "Nenhum canal configurado. ",
+      "configure": "Adicione em Canais de Notificação."
+    },
+    "scripts": {
+      "loading": "Carregando scripts…",
+      "empty": "Nenhum script de automação ativo. ",
+      "configure": "Crie em Automação."
+    }
   },
   "kb": {
     "title": "Base de Conhecimento",
@@ -567,7 +811,47 @@
     "prevPage": "← Anterior",
     "nextPage": "Próxima →",
     "page": "Página {{page}}",
-    "events": "{{count}} eventos · página {{page}}"
+    "events": "{{count}} eventos · página {{page}}",
+    "tab_findings": "Findings",
+    "tab_rules": "Regras",
+    "scan_error": "Erro ao executar scan.",
+    "rule_deleted": "Regra removida.",
+    "delete_rule_error": "Erro ao remover regra.",
+    "finding_updated": "Finding atualizado.",
+    "update_finding_error": "Erro ao atualizar finding.",
+    "rule_created": "Regra criada.",
+    "create_rule_error": "Erro ao criar regra.",
+    "scanning": "Escaneando...",
+    "run_scan": "Executar scan",
+    "status_open": "Aberto",
+    "status_resolved": "Resolvido",
+    "status_fp": "Falso Positivo",
+    "col_rule": "Regra",
+    "col_severity": "Severidade",
+    "col_resource": "Recurso",
+    "col_status": "Status",
+    "col_found": "Detectado",
+    "col_actions": "Ações",
+    "col_type": "Tipo",
+    "col_created": "Criado",
+    "finding_open": "Aberto",
+    "finding_resolved": "Resolvido",
+    "finding_fp": "Falso positivo",
+    "resolve": "Resolver",
+    "false_positive_short": "F.P.",
+    "no_findings": "Nenhum finding encontrado.",
+    "no_rules": "Nenhuma regra configurada.",
+    "cond_manual": "Manual",
+    "cond_threshold": "Threshold",
+    "rule_active": "Ativa",
+    "rule_inactive": "Inativa",
+    "remove_rule": "Remover regra",
+    "remove_rule_msg": "Esta ação não pode ser desfeita.",
+    "new_rule": "Nova regra",
+    "form_name": "Nome",
+    "form_desc": "Descrição",
+    "form_cond_type": "Tipo de condição",
+    "create_rule": "Criar regra"
   },
   "apikeys": {
     "title": "API Keys",
@@ -613,15 +897,33 @@
     "noLog": "Nenhuma entrega registrada."
   },
   "oncall": {
-    "title": "Plantão (On-Call)",
     "subtitle": "Escalas de plantão por período — quem atender alertas fora do horário.",
     "newSchedule": "Nova escala",
     "newScheduleTitle": "Nova escala de plantão",
-    "prevWeek": "← Semana anterior",
-    "nextWeek": "Próxima semana →",
+    "schedulePlaceholder": "ex: NOC On-Call",
+    "descOptional": "Descrição (opcional)",
+    "descPlaceholder": "ex: Plantão de madrugada e fins de semana",
+    "create": "Criar",
+    "noSchedules": "Nenhuma escala configurada.",
+    "noSchedulesHint": "Crie uma escala para definir quem está de plantão a cada período.",
+    "removeScheduleLink": "remover escala",
+    "removeSchedule": "Remover escala",
+    "removeSchedulePre": "Remover",
+    "removeSchedulePost": "e todos os turnos? Esta ação não pode ser desfeita.",
+    "scheduleCreated": "Escala criada.",
+    "scheduleCreateError": "Erro ao criar escala.",
+    "scheduleRemoved": "Escala removida.",
+    "scheduleRemoveError": "Erro ao remover escala.",
+    "prevWeek": "Semana anterior",
     "thisWeek": "esta semana",
     "today": "hoje",
-    "removeSchedule": "remover escala"
+    "nextWeek": "Próxima semana",
+    "removeShift": "Remover turno",
+    "removeShiftOf": "Remover turno de",
+    "shiftRemoved": "Turno removido.",
+    "shiftRemoveError": "Erro ao remover turno.",
+    "shiftAdded": "Turno adicionado.",
+    "shiftAddError": "Erro ao adicionar turno."
   },
   "noc": {
     "live": "ao vivo",
@@ -645,7 +947,8 @@
       "activeAlerts": "Alertas ativos",
       "critical": "Críticos",
       "degraded": "Degradados",
-      "activeSources": "Fontes ativas"
+      "activeSources": "Fontes ativas",
+      "maintenance": "manutenção"
     },
     "tableHeaders": {
       "severity": "Severidade",
@@ -664,7 +967,21 @@
     "noOpenIncidents": "Nenhum incidente aberto.",
     "viewAll": "Ver todos →",
     "noChanges": "Nenhuma mudança em andamento.",
-    "viewAllChanges": "Ver todas →"
+    "viewAllChanges": "Ver todas →",
+    "templateSaved": "✓ Template salvo!",
+    "followingTemplate": "Seguindo template do administrador",
+    "restoreTemplate": "Restaurar template do administrador",
+    "tvModeNote": "TV Mode e novos usuários seguirão este template.",
+    "incidentState": {
+      "inProgress": "em andamento",
+      "open": "aberto"
+    },
+    "rfcState": {
+      "implementing": "implementando",
+      "review": "em revisão",
+      "approved": "aprovado",
+      "scheduled": "agendado"
+    }
   },
   "users": {
     "title": "Usuários",
@@ -700,7 +1017,20 @@
     "confirmReactivate": "Reativar usuário",
     "msgDelete": "Isso vai remover {{name}} do workspace e revogar o acesso. O registro de auditoria é preservado.",
     "msgDeactivate": "{{name}} não conseguirá fazer login até ser reativado.",
-    "msgReactivate": "{{name}} voltará a ter acesso ao workspace."
+    "msgReactivate": "{{name}} voltará a ter acesso ao workspace.",
+    "search": "Buscar usuário…",
+    "colLastLogin": "Último login",
+    "tv_token": {
+      "new_title": "Novo token TV",
+      "token_label": "Token",
+      "label_field": "Rótulo",
+      "default_view": "Vista padrão",
+      "theme": "Tema",
+      "rotation": "Rotação",
+      "load_error": "Erro ao carregar tokens",
+      "none": "Nenhum token ativo.",
+      "col_label": "Rótulo"
+    }
   },
   "companies": {
     "title": "Empresas Clientes",
@@ -936,7 +1266,37 @@
     "statusPageTitle": "Página de Status Pública",
     "pageEnabled": "ativa",
     "pageDisabled": "inativa",
-    "statusPageNotConfigured": "Não configurada. Configure uma URL pública para que clientes consultem o status."
+    "statusPageNotConfigured": "Não configurada. Configure uma URL pública para que clientes consultem o status.",
+    "audit": {
+      "title": "Audit Log",
+      "all_tenants": "Todos os tenants",
+      "all_categories": "Todas categorias",
+      "load_error": "Erro ao carregar audit log",
+      "no_events": "Nenhum evento encontrado",
+      "col_when": "Quando",
+      "col_tenant": "Tenant",
+      "col_action": "Ação",
+      "col_actor": "Actor",
+      "col_subject": "Sujeito"
+    },
+    "quota": {
+      "title": "Quota Health",
+      "load_error": "Erro ao carregar quota health",
+      "no_active": "Nenhum tenant ativo."
+    },
+    "billing": {
+      "provider_config": "Configuração do Provedor de Billing"
+    },
+    "org": {
+      "col_user": "Usuário",
+      "col_email": "E-mail",
+      "col_workspace": "Workspace",
+      "col_role": "Papel",
+      "col_state": "Estado"
+    },
+    "form": {
+      "slug": "Slug (URL)"
+    }
   },
   "infra": {
     "domainPlaceholder": "domínio (ex: api.example.com)",
@@ -967,7 +1327,62 @@
     "colPath": "Rota",
     "colNotes": "Observações",
     "noResults": "Nenhuma tela encontrada para este filtro.",
-    "footnote": "As permissões são gerenciadas pelo Keycloak e validadas no backend. Este catálogo é uma referência de navegação."
+    "footnote": "As permissões são gerenciadas pelo Keycloak e validadas no backend. Este catálogo é uma referência de navegação.",
+    "legend": "Legenda:",
+    "readOnlyTooltip": "Apenas leitura",
+    "roles": {
+      "msp_operator": "MSP Operador",
+      "tenant_operator": "Operador"
+    },
+    "groups": {
+      "Operações": "Operações",
+      "ITSM": "ITSM",
+      "Inteligência": "Inteligência",
+      "Integrações": "Integrações",
+      "Infraestrutura": "Infraestrutura",
+      "Notificações": "Notificações",
+      "Base de Conhecimento": "Base de Conhecimento",
+      "Equipe & Acesso": "Equipe & Acesso",
+      "MSP": "MSP",
+      "Plataforma": "Plataforma"
+    },
+    "routeNames": {
+      "Meu Dashboard": "Meu Dashboard",
+      "Alertas": "Alertas",
+      "Incidentes": "Incidentes",
+      "Políticas de Alerta": "Políticas de Alerta",
+      "Mudanças (ITSM)": "Mudanças (ITSM)",
+      "Automação": "Automação",
+      "Relatórios": "Relatórios",
+      "Resposta a Incidentes": "Resposta a Incidentes",
+      "Monitoramento": "Monitoramento",
+      "Inventário": "Inventário",
+      "Sintético": "Sintético",
+      "Manutenção": "Manutenção",
+      "Configurações (Tenant)": "Configurações (Tenant)",
+      "Página de Status": "Página de Status",
+      "Canais de Notificação": "Canais de Notificação",
+      "Escalonamento": "Escalonamento",
+      "Plantão (On-call)": "Plantão (On-call)",
+      "Base de Conhecimento": "Base de Conhecimento",
+      "Usuários": "Usuários",
+      "Equipe": "Equipe",
+      "Auditoria": "Auditoria",
+      "Bugs Reportados": "Bugs Reportados",
+      "Empresas / Clientes": "Empresas / Clientes",
+      "Administração da Plataforma": "Administração da Plataforma",
+      "Catálogo de Permissões": "Catálogo de Permissões",
+      "TV / NOC Display": "TV / NOC Display",
+      "Status Público": "Status Público"
+    },
+    "routeNotes": {
+      "viewerReadOnly": "Viewer: apenas leitura",
+      "editAdminsOnly": "Edição restrita a admins",
+      "requiresOperate": "Requer permissão monitoring:operate",
+      "createAdminsOnly": "Criação restrita a admins",
+      "requiresOperate2": "Requer monitoring:operate",
+      "publicPage": "Página pública, sem autenticação"
+    }
   },
   "platformAdmin": {
     "subtitle": "Administração global da plataforma Argos · requer platform:admin",
@@ -1466,5 +1881,1057 @@
     "path": "Path",
     "count": "Req",
     "latencyLegend": "Latência:"
+  },
+  "workflows": {
+    "status": {
+      "running": "Executando",
+      "waiting_approval": "Ag. aprovação",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "cancelled": "Cancelado",
+      "pending": "Pendente",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado"
+    },
+    "tab": {
+      "flows": "Fluxos",
+      "runs": "Execuções"
+    },
+    "subtitle": "Fluxos sequenciais com aprovação por etapa",
+    "newFlow": "Novo fluxo",
+    "execute": "Executar",
+    "steps": "Passos",
+    "cloned": "Clonado",
+    "archived": "Arquivados ({{count}})",
+    "addStepsFirst": "Adicione passos primeiro",
+    "empty": "Nenhum fluxo criado. Clique em Novo fluxo para começar.",
+    "noRuns": "Nenhuma execução registrada.",
+    "viewDetails": "Ver detalhes",
+    "archiveTitle": "Arquivar fluxo",
+    "archiveConfirm": "Arquivar este fluxo? Execuções em andamento não são afetadas.",
+    "archive": "Arquivar",
+    "tableHeaders": {
+      "name": "Nome",
+      "steps": "Passos",
+      "lastRun": "Último run",
+      "actions": "Ações",
+      "flow": "Fluxo",
+      "status": "Status",
+      "progress": "Progresso",
+      "start": "Início"
+    },
+    "form": {
+      "namePlaceholder": "Nome do fluxo *",
+      "descPlaceholder": "Descrição",
+      "creating": "Criando…"
+    },
+    "stepsModal": {
+      "title": "Passos do fluxo",
+      "empty": "Nenhum passo. Adicione abaixo.",
+      "namePlaceholder": "Nome do passo",
+      "requireApproval": "Requer aprovação",
+      "newStep": "+ Novo passo",
+      "adding": "Adicionando…",
+      "addStep": "Adicionar passo",
+      "removeStep": "Remover passo",
+      "removeConfirm": "Remover este passo permanentemente?"
+    },
+    "runDetail": {
+      "title": "Detalhes da execução",
+      "cancelRun": "Cancelar execução",
+      "start": "Início:",
+      "end": "Fim:",
+      "stepsProgress": "Passos:",
+      "type": "Tipo:",
+      "rejectionReason": "Motivo de rejeição:",
+      "outputOptional": "Output (opcional)",
+      "completeStep": "Concluir passo",
+      "approve": "Aprovar",
+      "reject": "Rejeitar",
+      "rejectStep": "Rejeitar passo",
+      "rejectReason": "Informe o motivo da rejeição:",
+      "reasonOptional": "Motivo (opcional)"
+    },
+    "clone": {
+      "title": "Clonar",
+      "tenantLabel": "Tenant de destino (UUID)",
+      "newNameLabel": "Novo nome (opcional)",
+      "error": "Erro ao clonar. Verifique o UUID do tenant.",
+      "confirm": "Clonar"
+    }
+  },
+  "k8s": {
+    "table": {
+      "name": "Nome",
+      "namespace": "Namespace",
+      "status": "Status",
+      "ready": "Ready",
+      "updated": "Atualizado",
+      "date": "Data",
+      "resources": "Recursos",
+      "duration": "Duração",
+      "trigger": "Trigger",
+      "error": "Erro"
+    },
+    "empty": "Nenhum {{kind}} no cache.",
+    "noSyncLogs": "Nenhum sync realizado.",
+    "search": "buscar...",
+    "sync": "Sync",
+    "newCluster": "Novo cluster",
+    "loadingClusters": "Carregando clusters...",
+    "noClusters": "Nenhum cluster Kubernetes configurado.",
+    "disabled": "desabilitado",
+    "resourcesInCache": "{{count}} recursos em cache · ns:",
+    "resources": "recursos",
+    "noSync": "sem sync",
+    "modal": {
+      "editTitle": "Editar cluster",
+      "newTitle": "Novo cluster Kubernetes",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "apiServerLabel": "API Server *",
+      "nsLabel": "Namespace padrão",
+      "kubeconfigLabel": "Ref. kubeconfig (opcional)",
+      "credentialLabel": "Ref. credencial (opcional)",
+      "tlsVerify": "Verificar TLS",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "deleteTitle": "Excluir cluster",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "firewall": {
+    "newRuleset": "Novo ruleset",
+    "loading": "Carregando rulesets...",
+    "empty": "Nenhum ruleset configurado.",
+    "disabled": "desabilitado",
+    "noDeploy": "sem deploy",
+    "rule": "regra",
+    "rules_plural": "regras",
+    "ruleModal": {
+      "editTitle": "Editar regra",
+      "newTitle": "Nova regra",
+      "action": "Ação",
+      "direction": "Direção",
+      "protocol": "Protocolo",
+      "anyOption": "(qualquer)",
+      "srcIp": "IP origem",
+      "srcPort": "Porta origem",
+      "dstIp": "IP destino",
+      "dstPort": "Porta destino",
+      "position": "Posição",
+      "enabled": "Habilitada",
+      "comment": "Comentário",
+      "saving": "Salvando…"
+    },
+    "rulesetModal": {
+      "editTitle": "Editar ruleset",
+      "newTitle": "Novo ruleset",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "hostLabel": "Host SSH",
+      "portLabel": "Porta",
+      "userLabel": "Usuário",
+      "backendLabel": "Backend",
+      "credentialLabel": "Referência de credencial (opcional)",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "detail": {
+      "rulesTab": "Regras ({{count}})",
+      "deploysTab": "Deploys",
+      "versionsTab": "Versões",
+      "addRule": "+ Regra",
+      "noRules": "Nenhuma regra. Clique em \"+ Regra\" para adicionar.",
+      "colAction": "Ação",
+      "colDirection": "Direção",
+      "colProtocol": "Protocolo",
+      "colSrc": "Origem",
+      "colDst": "Destino",
+      "colComment": "Comentário",
+      "noDeploys": "Nenhum deploy realizado.",
+      "colStatus": "Status",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colTrigger": "Trigger",
+      "colError": "Erro",
+      "noVersions": "Nenhuma versão. Realize um deploy para criar um snapshot.",
+      "colDate": "Data",
+      "colRules": "Regras",
+      "colBy": "Por",
+      "colCommentV": "Comentário",
+      "deployTitle": "Confirmar deploy",
+      "deployConfirm": "Fazer deploy das regras atuais para o host?",
+      "deployLabel": "Deploy",
+      "deleteRuleTitle": "Excluir regra"
+    },
+    "deleteTitle": "Excluir ruleset",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "backup": {
+    "newJob": "Novo job",
+    "loading": "Carregando jobs...",
+    "empty": "Nenhum job de backup configurado.",
+    "disabled": "desabilitado",
+    "noSnapshot": "sem snapshot",
+    "stats": {
+      "activeJobs": "Jobs ativos",
+      "snapshots24h": "Snapshots 24h",
+      "success24h": "Sucesso 24h",
+      "failed24h": "Falhas 24h",
+      "pending": "Pendentes",
+      "totalStored": "Total armazenado"
+    },
+    "snapshotList": {
+      "loading": "Carregando...",
+      "empty": "Nenhum snapshot.",
+      "colStatus": "Status",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colSize": "Tamanho",
+      "colTrigger": "Trigger",
+      "colSha256": "SHA256",
+      "colPath": "Caminho",
+      "deleteTitle": "Excluir snapshot"
+    },
+    "jobModal": {
+      "editTitle": "Editar job",
+      "newTitle": "Novo job de backup",
+      "nameLabel": "Nome *",
+      "descLabel": "Descrição",
+      "cronLabel": "Agendamento (cron)",
+      "targetTypeLabel": "Tipo de destino",
+      "targetPathLabel": "Caminho / URL de destino",
+      "retentionLabel": "Retenção (dias)",
+      "maxSnapshotsLabel": "Máx. snapshots",
+      "preCommandsLabel": "Comandos pré-backup (um por linha)",
+      "postCommandsLabel": "Comandos pós-backup (um por linha)",
+      "enabled": "Habilitado",
+      "saving": "Salvando…"
+    },
+    "runNow": "Executar agora",
+    "deleteTitle": "Excluir job de backup",
+    "deleteConfirm": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "device": {
+    "sections": {
+      "overview": "Visão Geral",
+      "problems": "Problemas Ativos",
+      "inventory": "Dados do Dispositivo",
+      "tags": "Grupos & Tags",
+      "metrics": "Todas as Métricas"
+    },
+    "back": "Inventário",
+    "loadError": "Falha ao carregar dispositivo.",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "noData": "Sem dados",
+      "maintenance": "Manutenção",
+      "maintenanceNoData": " (sem coleta)",
+      "disabled": "Desabilitado",
+      "removed": "Removido"
+    },
+    "refresh": "Atualizar",
+    "kpi": {
+      "activeProblems": "Problemas ativos",
+      "metrics": "Métricas",
+      "ipAddress": "Endereço IP",
+      "system": "Sistema"
+    },
+    "inv": {
+      "ipAddress": "Endereço IP",
+      "dns": "DNS",
+      "port": "Porta",
+      "protocol": "Protocolo",
+      "os": "Sistema op.",
+      "vendor": "Fabricante",
+      "model": "Modelo",
+      "type": "Tipo",
+      "hardware": "Hardware",
+      "serial": "Serial",
+      "assetTag": "Asset tag",
+      "macPrimary": "MAC primário",
+      "macSecondary": "MAC secundário",
+      "lastSeen": "Último visto"
+    },
+    "location": {
+      "title": "Localização e contato",
+      "empty": "Nenhum dado de localização cadastrado no inventário do Zabbix.",
+      "mapTitle": "Mapa de localização",
+      "location": "Local",
+      "address": "Endereço",
+      "state": "Estado",
+      "country": "País",
+      "rack": "Rack",
+      "city": "Cidade",
+      "coords": "Coordenadas",
+      "notes": "Observações",
+      "contact": "Contato",
+      "poc1": "Responsável 1",
+      "email1": "E-mail 1",
+      "phone1": "Telefone 1",
+      "poc2": "Responsável 2",
+      "email2": "E-mail 2",
+      "remoteAccess": "Acesso remoto",
+      "viewMap": "Ver no mapa",
+      "openMaps": "Abrir no Google Maps",
+      "interfaces": "Interfaces",
+      "primary": "(primário)",
+      "agentError": "Erro agente: ",
+      "snmpError": "Erro SNMP: "
+    },
+    "metrics": {
+      "loadError": "Falha ao carregar métricas.",
+      "none": "Nenhuma métrica coletada. O agente Zabbix pode estar inativo ou sem itens configurados neste host.",
+      "allZero": "Todas as métricas estão com valor zero.",
+      "allInOverview": "Todas as métricas disponíveis já estão exibidas na seção Visão Geral acima.",
+      "showAll": "Mostrar todas",
+      "clickHint": "Clique em uma métrica numérica para ver o histórico."
+    },
+    "problems": {
+      "none": "Nenhum problema ativo.",
+      "openedAt": "Aberto "
+    },
+    "chart": {
+      "noData": "Sem dados no período.",
+      "noNumeric": "Sem valores numéricos.",
+      "alert": "Alerta",
+      "critical": "Crítico"
+    },
+    "period": {
+      "customTitle": "Selecionar intervalo personalizado",
+      "customLabel": "Personalizado",
+      "panelTitle": "Intervalo personalizado",
+      "from": "De",
+      "till": "Até",
+      "apply": "Aplicar"
+    },
+    "net": {
+      "both": "Ambos",
+      "in": "▼ Entrada",
+      "out": "▲ Saída",
+      "inLabel": "Entrada",
+      "outLabel": "Saída"
+    },
+    "section": {
+      "moveUp": "Mover seção para cima",
+      "moveDown": "Mover seção para baixo",
+      "show": "Mostrar seção",
+      "hide": "Ocultar seção"
+    },
+    "overviewTitles": {
+      "memory": "Memória",
+      "disk": "Disco",
+      "network": "Rede"
+    }
+  },
+  "discovery": {
+    "modal": {
+      "editTitle": "Editar sessão",
+      "newTitle": "Nova sessão de discovery",
+      "fieldName": "Nome *",
+      "fieldScanType": "Tipo de scan",
+      "fieldCidr": "Ranges CIDR (um por linha)",
+      "fieldSnmpVersion": "Versão SNMP",
+      "fieldSnmpPort": "Porta SNMP",
+      "fieldTimeout": "Timeout (ms)",
+      "fieldPorts": "Portas (vírgula)",
+      "enabled": "Habilitada",
+      "saving": "Salvando…"
+    },
+    "detail": {
+      "tabDevices": "Dispositivos ({{count}})",
+      "running": "Executando...",
+      "scan": "Scan",
+      "emptyDevices": "Nenhum dispositivo descoberto ainda.",
+      "emptyScanLogs": "Nenhum scan realizado.",
+      "colHostname": "Hostname/SysName",
+      "colType": "Tipo",
+      "colPorts": "Portas",
+      "colSeenAt": "Visto em",
+      "isNew": "novo",
+      "markImported": "Marcar como importado",
+      "colStarted": "Iniciado",
+      "colDuration": "Duração",
+      "colScanned": "Escaneados",
+      "colNew": "Novos",
+      "colUpdated": "Atualizados",
+      "colError": "Erro"
+    },
+    "newSession": "Nova sessão",
+    "stats": {
+      "activeSessions": "Sessões ativas",
+      "runningScans": "Scans em execução",
+      "totalDiscovered": "Total descobertos",
+      "newDevices": "Novos dispositivos",
+      "withSnmp": "Com SNMP",
+      "pendingImport": "Aguardando import"
+    },
+    "loading": "Carregando sessões...",
+    "empty": "Nenhuma sessão de discovery configurada.",
+    "disabled": "desabilitada",
+    "devices": "{{count}} dispositivo",
+    "devices_plural": "{{count}} dispositivos",
+    "deleteTitle": "Excluir sessão",
+    "deleteMessage": "Tem certeza? Esta ação não pode ser desfeita."
+  },
+  "team": {
+    "subtitle": "Escopo do tenant · requer tenant:admin",
+    "credCard": {
+      "title": "Usuário criado com sucesso",
+      "close": "✕ Fechar",
+      "notice1": "Anote as credenciais abaixo — a senha temporária",
+      "notice2": "não será exibida novamente",
+      "notice3": "O usuário deve trocá-la no primeiro acesso.",
+      "email": "Email",
+      "tempPwd": "Senha temporária",
+      "role": "Função",
+      "url": "URL",
+      "copied": "Copiado!",
+      "copyBtn": "Copiar credenciais"
+    },
+    "createUser": {
+      "title": "Criar novo usuário",
+      "firstName": "Nome",
+      "lastName": "Sobrenome",
+      "email": "E-mail (será o login)",
+      "role": "Função",
+      "roleViewer": "viewer — somente leitura (TV, monitor, stakeholder)",
+      "roleOperator": "operator — operações (ack, assign, notas)",
+      "roleAdmin": "admin — administrador do tenant",
+      "roleAuditor": "auditor — leitura + trilha de auditoria",
+      "createBtn": "Criar usuário",
+      "cancelBtn": "Cancelar"
+    },
+    "members": {
+      "heading": "Membros",
+      "activeCount": "{{n}} ativo{{s}}",
+      "searchPlaceholder": "Buscar membro…",
+      "loadError": "Não foi possível carregar membros.",
+      "empty": "Nenhum membro ativo.",
+      "colUser": "Usuário",
+      "colRole": "Função",
+      "colSince": "Desde",
+      "changeRole": "Alterar",
+      "revoke": "Revogar",
+      "revokedToast": "Acesso revogado",
+      "revokeError": "Erro ao revogar acesso",
+      "roleUpdated": "Função atualizada",
+      "roleUpdateError": "Erro ao atualizar função",
+      "revokedCount": "{{n}} revogado{{s}}"
+    },
+    "roles": {
+      "heading": "Funções personalizadas",
+      "activeCount": "{{n}} ativa{{s}}",
+      "createBtn": "Criar função",
+      "nameLabel": "Nome da função (slug)",
+      "permsLabel": "Permissões",
+      "createRoleBtn": "Criar",
+      "builtinLabel": "Funções padrão",
+      "customLabel": "Personalizadas",
+      "empty": "Nenhuma função personalizada definida.",
+      "retire": "Aposentar",
+      "retiredCount": "{{n}} aposentada{{s}}"
+    }
+  },
+  "statuspage": {
+    "badge": {
+      "active": "Ativa",
+      "inactive": "Desativada"
+    },
+    "viewPublic": "Ver página pública",
+    "loadError": "Falha ao carregar configuração.",
+    "notConfigured": "Nenhuma página de status configurada ainda. Preencha os campos abaixo para criar.",
+    "generalConfig": "Configuração Geral",
+    "slugLabel": "Slug público",
+    "publicNameLabel": "Nome público",
+    "enabledLabel": "Página pública ativa",
+    "componentsHeading": "Componentes",
+    "noComponents": "Nenhum componente. Adicione serviços para exibir o status na página pública.",
+    "linkPreview": "Pré-visualização do Link",
+    "saveBtn": "Salvar alterações",
+    "createBtn": "Criar página de status",
+    "savedToast": "Página de status salva",
+    "saveError": "Erro ao salvar",
+    "componentRow": {
+      "namePlaceholder": "Nome do componente",
+      "descPlaceholder": "Descrição (opcional)"
+    },
+    "status": {
+      "operational": "Operacional",
+      "degraded": "Degradado",
+      "outage": "Interrupção",
+      "maintenance": "Manutenção"
+    }
+  },
+  "onboarding": {
+    "creating": "Criando workspace…",
+    "binding": "Configurando sessão…",
+    "done": {
+      "title": "Workspace pronto!",
+      "loading": "Carregando…"
+    },
+    "features": {
+      "monitoring": {
+        "title": "Monitoramento unificado",
+        "desc": "Zabbix integrado nativamente — alertas, inventário e métricas em tempo real."
+      },
+      "alerts": {
+        "title": "Alertas inteligentes",
+        "desc": "Políticas de alerta com supressão, escalonamento e resposta automática."
+      },
+      "automation": {
+        "title": "Automação e ITSM",
+        "desc": "Tickets, SLA, mudanças e automações integrados ao fluxo de operação."
+      }
+    },
+    "welcome": {
+      "subtitle": "Plataforma de operações para MSPs e equipes de TI",
+      "createBtn": "Criar meu workspace",
+      "logout": "Sair"
+    },
+    "profile": {
+      "title": "Como você usa o Argos?",
+      "subtitle": "Escolha o perfil que melhor descreve sua organização.",
+      "selfManaged": {
+        "title": "Empresa com TI própria",
+        "desc": "Minha equipe gerencia o próprio ambiente, sem MSP externo."
+      },
+      "msp": {
+        "title": "MSP / Provedor de serviços",
+        "desc": "Monitoro e opero ambientes de múltiplos clientes."
+      }
+    },
+    "selfManaged": {
+      "orgTitle": "Sua organização",
+      "orgSubtitle": "Dados da empresa. Pode ser alterado depois nas configurações.",
+      "orgName": "Nome da empresa *",
+      "orgSlug": "Identificador único (slug) *",
+      "slugInvalid": "Mínimo 3 caracteres: letras minúsculas, dígitos e hífens.",
+      "slugHint": "Usado como identificador interno. Letras minúsculas, dígitos e hífens.",
+      "workspaceName": "Nome do workspace",
+      "workspaceNameDefault": "padrão: nome da empresa"
+    },
+    "generic": {
+      "title": "Nomeie seu workspace",
+      "subtitle": "Use o nome da sua empresa ou equipe. Pode ser alterado depois.",
+      "workspaceLabel": "Nome do workspace"
+    },
+    "createWorkspaceBtn": "Criar workspace"
+  },
+  "datatransfer": {
+    "status": {
+      "pending": "Aguardando",
+      "running": "Exportando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "validating": "Validando",
+      "importing": "Importando",
+      "cancelled": "Cancelado"
+    },
+    "entity": "Entidade",
+    "format": "Formato",
+    "fileSize": "Tamanho",
+    "rows": "linhas",
+    "row": "Linha",
+    "errors": "erro(s)",
+    "export": {
+      "title": "Nova Exportação",
+      "templateLabel": "Template (opcional)",
+      "noTemplate": "— sem template —",
+      "start": "Iniciar exportação"
+    },
+    "import": {
+      "title": "Nova Importação",
+      "fileName": "Nome do arquivo",
+      "create": "Criar importação",
+      "doImport": "Importar"
+    },
+    "template": "Template",
+    "no_exports": "Nenhuma exportação ainda"
+  },
+  "dashboard": {
+    "subtitle": "Widgets personalizáveis — arraste para reorganizar",
+    "saveLayout": "Salvar layout",
+    "customize": "Personalizar",
+    "layoutSaved": "Layout salvo.",
+    "layoutError": "Erro ao salvar layout.",
+    "alertsOpen": "Alertas abertos",
+    "total": "Total",
+    "critical": "Críticos",
+    "degraded": "Degradados",
+    "info": "Info",
+    "incidentsOpen": "Incidentes abertos",
+    "slaBreaches": "Brechas de SLA",
+    "activeBreaches": "Brechas ativas",
+    "oncallNow": "Plantão agora",
+    "nobodyOncall": "Ninguém em plantão",
+    "recentAlerts": "Alertas recentes",
+    "noAlertsOpen": "Nenhum alerta aberto.",
+    "resource": "Recurso",
+    "severity": "Severidade",
+    "openedAt": "Aberto em",
+    "syntheticHealth": "Saúde sintética",
+    "noSyntheticChecks": "Nenhum check sintético configurado.",
+    "monitoringSources": "Fontes de monitoramento",
+    "noSources": "Nenhuma fonte configurada.",
+    "state": "Estado",
+    "changesPending": "Mudanças pendentes",
+    "noChangesPending": "Nenhuma mudança pendente.",
+    "allWidgetsActive": "Todos os widgets já estão ativos.",
+    "widget": {
+      "alerts_summary": {
+        "label": "Alertas por Severidade",
+        "description": "Contagem de alertas abertos por nível"
+      },
+      "incidents_open": {
+        "label": "Incidentes Abertos",
+        "description": "Total de incidentes em andamento"
+      },
+      "sla_breaches": {
+        "label": "Brechas de SLA",
+        "description": "Violações de SLA nas últimas 24h"
+      },
+      "oncall_now": {
+        "label": "Plantão Agora",
+        "description": "Quem está de plantão neste momento"
+      },
+      "alerts_feed": {
+        "label": "Feed de Alertas",
+        "description": "Alertas mais recentes"
+      },
+      "synthetic_health": {
+        "label": "Saúde Sintética",
+        "description": "Status dos checks HTTP periódicos"
+      },
+      "sources_status": {
+        "label": "Status das Fontes",
+        "description": "Estado das fontes de monitoramento"
+      },
+      "changes_pending": {
+        "label": "Mudanças Pendentes",
+        "description": "RFCs aguardando aprovação ou em rascunho"
+      }
+    }
+  },
+  "contracts": {
+    "tabHours": "Lançamentos de horas",
+    "tabClosures": "Fechamentos",
+    "descriptionPlaceholder": "Descrição do serviço",
+    "hoursPlaceholder": "Horas",
+    "addHours": "Lançar",
+    "noEntries": "Nenhum lançamento ainda.",
+    "deleteEntry": "Excluir lançamento",
+    "closePeriod": "Fechar período",
+    "noClosures": "Nenhum fechamento.",
+    "close": "Fechar",
+    "invoice": "Faturar",
+    "editContract": "Editar contrato",
+    "newContract": "Novo contrato",
+    "deleteContract": "Excluir contrato",
+    "noContracts": "Nenhum contrato encontrado.",
+    "open": "aberto",
+    "form": {
+      "name": "Nome do contrato",
+      "type": "Tipo",
+      "status": "Status",
+      "endOptional": "Fim (opcional)",
+      "monthlyHours": "Horas/mês",
+      "hourlyRate": "Valor/hora",
+      "clientId": "ID do cliente",
+      "currency": "Moeda",
+      "notes": "Observações"
+    }
+  },
+  "marketplace": {
+    "inCatalog": "No catálogo",
+    "installed": "Instaladas",
+    "active": "Ativas",
+    "inactive": "Inativas",
+    "withError": "Com erro",
+    "tabCatalog": "Catálogo",
+    "tabInstalled": "Instaladas",
+    "loadingCatalog": "Carregando catálogo…",
+    "deactivate": "Desativar",
+    "activate": "Ativar",
+    "remove": "Remover",
+    "installedOn": "Instalada",
+    "uninstallTitle": "Desinstalar integração",
+    "uninstall": "Desinstalar",
+    "categories": {
+      "monitoring": "Monitoramento",
+      "alerting": "Alertas",
+      "itsm": "ITSM",
+      "chatops": "ChatOps",
+      "security": "Segurança",
+      "automation": "Automação",
+      "storage": "Armazenamento",
+      "other": "Outros"
+    }
+  },
+  "billing": {
+    "subtitle": "Plano, cotas e faturas",
+    "myPlan": "Meu Plano",
+    "planActive": "Ativo",
+    "perMonth": "mês",
+    "validUntil": "Vigente até",
+    "noPlan": "Nenhum plano ativo encontrado.",
+    "paymentPortal": "Portal de pagamentos",
+    "planUsage": "Uso do plano",
+    "quotaWarning": "Um ou mais recursos estão próximos do limite. Entre em contato para fazer upgrade.",
+    "markPaid": "Marcar pago",
+    "cancelInvoice": "Cancelar",
+    "total": "Total",
+    "status": "Status",
+    "dueDate": "Vencimento",
+    "paidAt": "Pago em",
+    "lineItems": "Itens",
+    "description": "Descrição",
+    "qty": "Qtd",
+    "unit": "Unit.",
+    "openInvoices": "Em aberto",
+    "invoiceCount": "fatura(s)",
+    "lastPayment": "Último pagamento",
+    "billingEngine": "Motor de faturamento",
+    "currentMonthUsage": "Uso no mês atual",
+    "noInvoices": "Nenhuma fatura encontrada",
+    "duePrefix": "Vence",
+    "invoiceStatus": {
+      "draft": "Rascunho",
+      "open": "Em aberto",
+      "paid": "Pago",
+      "void": "Cancelado"
+    },
+    "meterLabels": {
+      "api_requests": "Requisições API",
+      "monitors": "Monitores",
+      "agents": "Agentes",
+      "alerts": "Alertas",
+      "users": "Usuários",
+      "devices": "Dispositivos",
+      "incidents": "Incidentes",
+      "reports": "Relatórios",
+      "integrations": "Integrações",
+      "storage_gb": "Armazenamento (GB)"
+    },
+    "quotaLabels": {
+      "devices": "Dispositivos",
+      "monitors": "Monitores",
+      "users": "Usuários",
+      "agents": "Agentes"
+    }
+  },
+  "capacity": {
+    "subtitle": "Métricas de utilização, thresholds e forecast por regressão linear",
+    "calcForecast": "Calculando previsão...",
+    "insufficientData": "Dados insuficientes para previsão (mín. 3 amostras).",
+    "trend": "Tendência",
+    "trendIncreasing": "crescente",
+    "trendDecreasing": "decrescente",
+    "trendStable": "estável",
+    "peakForecast": "Pico previsto 24h",
+    "alert": "Alerta",
+    "critical": "Crítico",
+    "last1h": "Última 1h",
+    "last6h": "Últimas 6h",
+    "last24h": "Últimas 24h",
+    "lastWeek": "Última semana",
+    "stateOK": "OK",
+    "stateAlert": "Alerta",
+    "stateCritical": "Crítico",
+    "loadingMetrics": "Carregando métricas...",
+    "noMetrics": "Nenhuma métrica de capacidade no período selecionado.",
+    "metrics": {
+      "cpu": "CPU",
+      "memory": "Memória",
+      "disk": "Disco",
+      "swap": "Swap",
+      "iops": "IOPS",
+      "bandwidth": "Banda",
+      "connections": "Conexões",
+      "load": "Load"
+    }
+  },
+  "webhooks": {
+    "noDeliveries": "Nenhuma entrega ainda",
+    "event": "Evento",
+    "deliveryStatus": "Status",
+    "code": "Código",
+    "date": "Data",
+    "editEndpoint": "Editar endpoint",
+    "newEndpoint": "Novo endpoint",
+    "form": {
+      "name": "Nome",
+      "url": "URL (https://)",
+      "secret": "Secret (mín. 16 chars — usado no HMAC-SHA256)",
+      "events": "Eventos",
+      "enabled": "Habilitado"
+    },
+    "active": "ativo",
+    "inactive": "inativo",
+    "test": "Testar",
+    "edit": "Editar",
+    "delete": "Excluir",
+    "deliveryHistory": "Histórico de entregas (últimas 50)",
+    "deleteWebhook": "Excluir webhook"
+  },
+  "logs": {
+    "subtitle": "Ingestão e busca de logs por tenant",
+    "clearOld": "Limpar >30d",
+    "tabLogs": "Logs",
+    "tabStats": "Estatísticas",
+    "searchPlaceholder": "Busca (regex)...",
+    "entries": "entradas",
+    "loadError": "Erro ao carregar logs. Verifique se o padrão de busca é um regex válido.",
+    "noLogs": "Nenhum log encontrado para os filtros selecionados.",
+    "clearTitle": "Limpar logs antigos",
+    "clearMessage": "Excluir todos os logs com mais de 30 dias? Esta ação não pode ser desfeita.",
+    "errorOccurrences": "ocorrências de ERROR/WARN nas últimas",
+    "topResources": "Top recursos"
+  },
+  "helpdesk": {
+    "subtitle": "Chamados de suporte com SLA e histórico de comentários",
+    "newTicket": "Novo chamado",
+    "createError": "Erro ao criar ticket.",
+    "noTickets": "Nenhum chamado encontrado",
+    "inProgress": "Em atendimento",
+    "resolve": "Resolver",
+    "close": "Encerrar",
+    "slaResponse": "SLA resposta",
+    "slaResolution": "SLA resolução",
+    "openedAt": "Aberto em",
+    "comments": "Comentários",
+    "internalNote": "Nota interna",
+    "commentPlaceholder": "Adicionar comentário...",
+    "comment": "Comentar",
+    "openTicket": "Abrir chamado",
+    "form": {
+      "title": "Título *",
+      "titlePlaceholder": "Resumo do problema ou solicitação",
+      "description": "Descrição",
+      "descPlaceholder": "Descreva o problema com detalhes...",
+      "priority": "Prioridade",
+      "category": "Categoria",
+      "noCategory": "Sem categoria"
+    },
+    "priority": {
+      "low": "Baixa",
+      "medium": "Média",
+      "high": "Alta",
+      "critical": "Crítica"
+    }
+  },
+  "sql": {
+    "no_rows": "Consulta executada — 0 linhas retornadas.",
+    "ctrl_enter": "Ctrl+Enter para executar",
+    "execute": "Executar",
+    "limited_rows": "Resultado limitado a 500 linhas",
+    "exec_error": "Erro de execução"
+  },
+  "portal": {
+    "operational": "Operacional",
+    "degraded": "Degradado",
+    "outage": "Interrupção",
+    "refresh_now": "Atualizar agora",
+    "col_title": "Título",
+    "col_severity": "Severidade",
+    "col_since": "Desde",
+    "col_detected": "Detectado",
+    "col_state": "Estado",
+    "col_policy": "Política",
+    "col_response": "Resposta",
+    "col_resolution": "Resolução",
+    "col_compliance": "Conformidade"
+  },
+  "teia": {
+    "load_error": "Erro ao carregar dados da Plataforma Teia.",
+    "stat_tenants": "Tenants",
+    "stat_members": "Membros",
+    "stat_sources": "Fontes",
+    "detail_state": "Estado",
+    "detail_org": "Organização",
+    "detail_sources": "Fontes de monitoramento",
+    "empty": "Nenhum tenant encontrado."
+  },
+  "chatops": {
+    "tab_messages": "Mensagens enviadas",
+    "tab_commands": "Comandos recebidos",
+    "stat_ws": "Workspaces",
+    "stat_bindings": "Vinculações",
+    "stat_messages_7d": "Mensagens (7d)",
+    "new_workspace": "Novo workspace",
+    "empty_ws": "Nenhum workspace configurado.",
+    "confirm_remove_ws": "Remover workspace",
+    "confirm_remove_ws_msg": "Isso removerá todas as vinculações associadas.",
+    "remove_ws_ok": "Workspace removido.",
+    "remove_ws_error": "Erro ao remover workspace.",
+    "edit_workspace": "Editar workspace",
+    "platform": "Plataforma",
+    "bot_token_ref": "Referência do Bot Token (credential_ref)",
+    "inbound_secret": "Secret do Webhook Inbound (para validar comandos recebidos)",
+    "keep_current": "Deixe em branco para manter o atual",
+    "secret_token": "token secreto",
+    "test_webhook": "Testar webhook",
+    "no_bindings": "Nenhum canal vinculado ainda.",
+    "stat_active": "Ativos",
+    "stat_failed": "Mensagens falharam",
+    "no_workspaces": "Nenhum workspace configurado",
+    "no_workspaces_hint": "Adicione um workspace do Slack ou Microsoft Teams para começar.",
+    "no_messages": "Nenhuma mensagem enviada ainda",
+    "no_commands": "Nenhum comando recebido ainda",
+    "no_commands_hint": "Configure o endpoint de webhook inbound no seu app do Slack/Teams.",
+    "delete_workspace": "Excluir workspace"
+  },
+  "patches": {
+    "stat_available": "Disponíveis",
+    "stat_critical": "Críticos",
+    "stat_approved": "Aprovados",
+    "stat_installed": "Instalados",
+    "stat_active_jobs": "Jobs ativos",
+    "col_sev": "Sev",
+    "col_package": "Pacote",
+    "col_host": "Host",
+    "col_version": "Versão",
+    "col_critical": "Críticos",
+    "col_started": "Iniciado",
+    "col_finished": "Concluído",
+    "col_type": "Tipo",
+    "requires_reboot": "Requer reboot",
+    "reboot_allowed": "Reboot permitido",
+    "subtitle": "Scan, aprovação e instalação de patches por host",
+    "no_patches": "Nenhum patch encontrado",
+    "no_scans": "Nenhum scan realizado ainda",
+    "no_jobs": "Nenhum job de instalação criado ainda",
+    "filter": {
+      "all_severities": "Todas as severidades",
+      "all_statuses": "Todos os status"
+    },
+    "action": {
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "scan_modal": {
+      "title": "Iniciar Scan de Patches",
+      "host_target": "Host alvo",
+      "type": "Tipo",
+      "single_host": "Host único",
+      "device_group": "Grupo de dispositivos",
+      "all_hosts": "Todos os hosts",
+      "start": "Iniciar scan"
+    },
+    "job_modal": {
+      "title": "Criar Job de Instalação",
+      "allow_reboot": "Permitir reboot automático",
+      "create": "Criar job"
+    }
+  },
+  "assets": {
+    "tab_licenses": "Licenças",
+    "stat_expiring": "A vencer (30d)",
+    "stat_expired": "Expiradas",
+    "search_ph": "Buscar nome, serial, chave...",
+    "col_type": "Tipo",
+    "col_category": "Categoria",
+    "col_vendor": "Fabricante / Vendor",
+    "col_serial": "Serial / Chave",
+    "col_validity": "Validade",
+    "col_owner": "Responsável",
+    "asset": "ativo",
+    "deleting": "Excluindo...",
+    "expiry_badge": {
+      "expired": "Expirado",
+      "expires_in": "Vence em {{diff}}d"
+    },
+    "no_assets": "Nenhum ativo encontrado",
+    "modal_title": "ativo",
+    "save_error": "Erro ao salvar. Verifique os dados.",
+    "delete_warning": "Esta ação não pode ser desfeita.",
+    "form": {
+      "name": "Nome",
+      "type": "Tipo",
+      "status": "Status",
+      "category": "Categoria",
+      "location": "Localização",
+      "manufacturer": "Fabricante",
+      "model": "Modelo",
+      "serial": "Número de série",
+      "warranty_until": "Garantia até",
+      "purchase_date": "Data de compra",
+      "version": "Versão",
+      "installed_host": "Host instalado",
+      "vendor": "Vendor",
+      "license_key": "Chave de licença",
+      "seats_total": "Seats total",
+      "seats_in_use": "Seats em uso",
+      "validity": "Validade",
+      "notes": "Observações"
+    },
+    "status": {
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "retired": "Aposentado",
+      "discarded": "Descartado"
+    },
+    "type": {
+      "license": "Licença"
+    }
+  },
+  "synthetic": {
+    "subtitle": "Checks HTTP periódicos para verificar disponibilidade de URLs.",
+    "new_check": "Novo check",
+    "created": "Check criado.",
+    "create_error": "Erro ao criar check.",
+    "deleted": "Check removido.",
+    "delete_error": "Erro ao remover.",
+    "run_error": "Erro ao executar check.",
+    "update_error": "Erro ao atualizar check.",
+    "updated": "Check atualizado.",
+    "update_fallback_error": "Erro ao atualizar.",
+    "remove_title": "Remover check",
+    "remove_prefix": "Remover",
+    "remove_history": "Os resultados históricos também serão excluídos.",
+    "load_error": "Erro ao carregar checks.",
+    "empty": "Nenhum check configurado.",
+    "empty_hint": "Adicione um check HTTP para monitorar a disponibilidade de sites e APIs.",
+    "form_desc_tcp": "Verifica conectividade TCP em host:porta",
+    "form_desc_http": "Verifica resposta HTTP de uma URL",
+    "form_name_ph": "ex: Site principal",
+    "hide_auth": "Ocultar autenticação",
+    "add_auth": "Adicionar token de autenticação (opcional)",
+    "form_value": "Valor",
+    "form_bearer_ph": "Bearer seu-token",
+    "status": {
+      "pending": "Pendente"
+    },
+    "form": {
+      "host": "Host",
+      "port": "Porta",
+      "method": "Método",
+      "expected_status": "Status esperado",
+      "interval": "Intervalo",
+      "timeout": "Timeout (s)",
+      "header": "Header"
+    },
+    "row": {
+      "load_error": "Erro ao carregar resultados.",
+      "no_results": "Sem resultados ainda."
+    }
+  },
+  "tv": {
+    "stat_alerts": "Alertas",
+    "stat_critical": "Críticos",
+    "stat_warnings": "Avisos",
+    "stat_sources": "Fontes",
+    "panel_alerts": "Alertas Ativos",
+    "panel_sources": "Fontes",
+    "rfc_state": {
+      "draft": "Rascunho",
+      "review": "Em revisão",
+      "approved": "Aprovado",
+      "scheduled": "Agendado",
+      "implementing": "Implementando",
+      "complete": "Concluído"
+    }
   }
 }
