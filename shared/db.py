@@ -42,6 +42,7 @@ async def init_pool() -> AsyncConnectionPool:
         conninfo=settings.db_dsn,
         min_size=settings.db_pool_min,
         max_size=settings.db_pool_max,
+        max_waiting=200,
         open=False,
     )
     await _pool.open(wait=True)
