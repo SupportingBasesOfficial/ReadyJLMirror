@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
@@ -21,9 +21,9 @@ _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 class BrandingConfig(BaseModel):
-    brand_name: str | None = None
-    brand_color: str | None = None
-    logo_url: str | None = None
+    brand_name: str | None = Field(None, max_length=255)
+    brand_color: str | None = Field(None, max_length=16)
+    logo_url: str | None = Field(None, max_length=2048)
 
 
 @router.get("/branding")

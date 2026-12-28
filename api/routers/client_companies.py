@@ -9,7 +9,7 @@ from __future__ import annotations
 import secrets
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 import shared.quota as quota_enforcement
 
@@ -49,16 +49,16 @@ def _row_to_company(row: tuple, keys: tuple) -> dict:
 
 
 class CompanyCreateRequest(BaseModel):
-    tenant_id: str | None = None
-    name: str
-    slug: str
-    notes: str | None = None
+    tenant_id: str | None = Field(None, max_length=255)
+    name: str = Field(..., max_length=255)
+    slug: str = Field(..., max_length=64)
+    notes: str | None = Field(None, max_length=4096)
 
 
 class CompanyPatchRequest(BaseModel):
-    name: str | None = None
-    status: str | None = None
-    notes: str | None = None
+    name: str | None = Field(None, max_length=255)
+    status: str | None = Field(None, max_length=64)
+    notes: str | None = Field(None, max_length=4096)
 
 
 _COMPANY_KEYS = (
@@ -245,8 +245,8 @@ _SCOPE_KEYS = (
 
 
 class ScopeSetRequest(BaseModel):
-    tenant_id: str | None = None
-    source_id: str
+    tenant_id: str | None = Field(None, max_length=255)
+    source_id: str = Field(..., max_length=255)
     entries: list[dict]  # [{hostgroup_id, hostgroup_name}]
 
 
@@ -357,9 +357,9 @@ async def remove_scope_entry(
 
 
 class MembershipCreateRequest(BaseModel):
-    tenant_id: str | None = None
-    principal_id: str
-    role: str = "viewer"
+    tenant_id: str | None = Field(None, max_length=255)
+    principal_id: str = Field(..., max_length=255)
+    role: str = Field("viewer", max_length=64)
 
 
 _MEMBERSHIP_KEYS = ("membership_id", "company_id", "tenant_id", "principal_id", "role", "created_at")

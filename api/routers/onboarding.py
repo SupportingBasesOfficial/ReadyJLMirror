@@ -13,7 +13,7 @@ import re
 import secrets
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import db_connection
 
@@ -32,7 +32,7 @@ def _principal_id(request: Request) -> str:
 
 
 class RegisterTenant(BaseModel):
-    tenant_name: str
+    tenant_name: str = Field(..., max_length=120)
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -73,9 +73,9 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
 # ── Self-managed profile ───────────────────────────────────────────────────────
 
 class RegisterSelfManaged(BaseModel):
-    organization_name: str
-    organization_slug: str          # e.g. "minha-empresa"
-    tenant_name: str
+    organization_name: str = Field(..., max_length=255)
+    organization_slug: str = Field(..., max_length=64)   # e.g. "minha-empresa"
+    tenant_name: str = Field(..., max_length=120)
 
 
 @router.post("/self-managed", status_code=status.HTTP_201_CREATED)

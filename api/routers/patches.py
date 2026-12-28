@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
@@ -34,31 +34,31 @@ JOB_STATUSES = ["pending", "running", "completed", "failed", "cancelled"]
 # ── Models ────────────────────────────────────────────────────────────────────
 
 class ScanCreate(BaseModel):
-    target_host: str
-    target_type: str = "host"
+    target_host: str = Field(..., max_length=255)
+    target_type: str = Field("host", max_length=64)
 
 
 class ScanWorkerUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     patch_count: Optional[int] = None
     critical_count: Optional[int] = None
-    error_message: Optional[str] = None
+    error_message: Optional[str] = Field(None, max_length=4096)
 
 
 class PatchIngest(BaseModel):
-    package_name: str
-    current_version: Optional[str] = None
-    available_version: str
-    severity: str = "medium"
-    category: Optional[str] = None
+    package_name: str = Field(..., max_length=255)
+    current_version: Optional[str] = Field(None, max_length=128)
+    available_version: str = Field(..., max_length=128)
+    severity: str = Field("medium", max_length=64)
+    category: Optional[str] = Field(None, max_length=64)
     cve_ids: list[str] = []
-    description: Optional[str] = None
+    description: Optional[str] = Field(None, max_length=4096)
     requires_reboot: bool = False
 
 
 class BulkIngest(BaseModel):
-    scan_id: str
-    target_host: str
+    scan_id: str = Field(..., max_length=255)
+    target_host: str = Field(..., max_length=255)
     patches: list[PatchIngest]
 
 
@@ -67,16 +67,16 @@ class BulkApprove(BaseModel):
 
 
 class JobCreate(BaseModel):
-    target_host: str
+    target_host: str = Field(..., max_length=255)
     patch_ids: list[str]
     allow_reboot: bool = False
-    scheduled_at: Optional[str] = None
+    scheduled_at: Optional[str] = Field(None, max_length=64)
 
 
 class JobWorkerUpdate(BaseModel):
-    status: str
-    output: Optional[str] = None
-    error_message: Optional[str] = None
+    status: str = Field(..., max_length=64)
+    output: Optional[str] = Field(None, max_length=16384)
+    error_message: Optional[str] = Field(None, max_length=4096)
     installed_count: Optional[int] = None
     failed_count: Optional[int] = None
 

@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.db import db_connection, db_tenant_connection
@@ -16,15 +16,15 @@ router = APIRouter(prefix="/api/v1/sla", tags=["sla"])
 
 
 class CreateSLA(BaseModel):
-    name: str
-    severity_match: Optional[str] = None
+    name: str = Field(..., max_length=255)
+    severity_match: Optional[str] = Field(None, max_length=64)
     response_secs: int
     resolve_secs: int
 
 
 class UpdateSLA(BaseModel):
-    name: Optional[str] = None
-    severity_match: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    severity_match: Optional[str] = Field(None, max_length=64)
     response_secs: Optional[int] = None
     resolve_secs: Optional[int] = None
     enabled: Optional[bool] = None

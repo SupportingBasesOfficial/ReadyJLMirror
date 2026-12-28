@@ -11,7 +11,7 @@ import email.mime.text
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -72,18 +72,18 @@ async def get_settings(request: Request) -> dict:
 
 
 class SettingsUpdate(BaseModel):
-    smtp_host: str | None = None
+    smtp_host: str | None = Field(None, max_length=255)
     smtp_port: int | None = None
-    smtp_user: str | None = None
-    smtp_password: str | None = None
-    smtp_from_name: str | None = None
-    smtp_from_email: str | None = None
+    smtp_user: str | None = Field(None, max_length=255)
+    smtp_password: str | None = Field(None, max_length=512)
+    smtp_from_name: str | None = Field(None, max_length=255)
+    smtp_from_email: str | None = Field(None, max_length=255)
     smtp_tls: bool | None = None
     notify_on_alert_critical: bool | None = None
     notify_on_incident_open: bool | None = None
     notify_on_sla_breach: bool | None = None
-    timezone: str | None = None
-    date_format: str | None = None
+    timezone: str | None = Field(None, max_length=64)
+    date_format: str | None = Field(None, max_length=64)
 
 
 @router.put("")

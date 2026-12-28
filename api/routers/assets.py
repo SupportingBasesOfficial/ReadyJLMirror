@@ -3,7 +3,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
@@ -18,36 +18,36 @@ ASSET_STATUSES = ["active", "inactive", "retired", "disposed"]
 # ── Models ────────────────────────────────────────────────────────────────────
 
 class AssetCreate(BaseModel):
-    name: str
-    asset_type: str
-    category: Optional[str] = None
-    status: str = "active"
+    name: str = Field(..., max_length=255)
+    asset_type: str = Field(..., max_length=64)
+    category: Optional[str] = Field(None, max_length=64)
+    status: str = Field("active", max_length=64)
     # hardware
-    manufacturer: Optional[str] = None
-    model: Optional[str] = None
-    serial_number: Optional[str] = None
-    location: Optional[str] = None
-    purchase_date: Optional[str] = None
-    warranty_expiry: Optional[str] = None
+    manufacturer: Optional[str] = Field(None, max_length=255)
+    model: Optional[str] = Field(None, max_length=255)
+    serial_number: Optional[str] = Field(None, max_length=255)
+    location: Optional[str] = Field(None, max_length=255)
+    purchase_date: Optional[str] = Field(None, max_length=64)
+    warranty_expiry: Optional[str] = Field(None, max_length=64)
     # software
-    version: Optional[str] = None
-    installed_on: Optional[str] = None
+    version: Optional[str] = Field(None, max_length=128)
+    installed_on: Optional[str] = Field(None, max_length=255)
     # license
-    vendor: Optional[str] = None
-    license_key: Optional[str] = None
+    vendor: Optional[str] = Field(None, max_length=255)
+    license_key: Optional[str] = Field(None, max_length=512)
     seats_total: Optional[int] = None
     seats_used: Optional[int] = None
-    expiry_date: Optional[str] = None
+    expiry_date: Optional[str] = Field(None, max_length=64)
     # common
-    assigned_to: Optional[str] = None
+    assigned_to: Optional[str] = Field(None, max_length=255)
     tags: list[str] = []
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=4096)
     metadata: dict = {}
 
 
 class AssetUpdate(AssetCreate):
-    name: Optional[str] = None
-    asset_type: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    asset_type: Optional[str] = Field(None, max_length=64)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
