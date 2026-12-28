@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/kb", tags=["kb"])
@@ -60,6 +61,7 @@ async def list_categories(request: Request) -> list:
 @router.post("/categories", status_code=status.HTTP_201_CREATED)
 async def create_category(request: Request, body: CreateCategory) -> dict:
     tenant_id = _require_tenant(request)
+    principal_id = _require_principal(request)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
@@ -87,6 +89,13 @@ async def create_category(request: Request, body: CreateCategory) -> dict:
                 """,
                 (category_id, tenant_id, name, body.parent_id, slug),
             )
+            await record_audit_event(
+                conn, tenant_id,
+                action="kb.category.created",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="kb_category", subject_id=category_id,
+                detail={"name": name},
+            )
             await conn.commit()
         except Exception as exc:
             await conn.rollback()
@@ -99,6 +108,7 @@ async def create_category(request: Request, body: CreateCategory) -> dict:
 @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_category(request: Request, category_id: str) -> Response:
     tenant_id = _require_tenant(request)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT category_id FROM g1.kb_category "
@@ -109,6 +119,13 @@ async def delete_category(request: Request, category_id: str) -> Response:
             raise HTTPException(status_code=404, detail="category not found")
         await conn.execute(
             "DELETE FROM g1.kb_category WHERE category_id=%s", (category_id,)
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="kb.category.deleted",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="kb_category", subject_id=category_id,
+            detail={},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -254,6 +271,13 @@ async def create_article(request: Request, body: CreateArticle) -> dict:
                 body.status, body.tags, principal_id,
             ),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="kb.article.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="kb_article", subject_id=article_id,
+            detail={"title": title, "status": body.status},
+        )
         await conn.commit()
     return {"article_id": article_id, "title": title}
 
@@ -263,6 +287,7 @@ async def update_article(
     request: Request, article_id: str, body: UpdateArticle
 ) -> dict:
     tenant_id = _require_tenant(request)
+    principal_id = _require_principal(request)
     if body.status and body.status not in ("draft", "published", "archived"):
         raise HTTPException(status_code=422, detail="invalid status")
 
@@ -304,6 +329,13 @@ async def update_article(
                 "WHERE article_id = %s",
                 values,
             )
+            await record_audit_event(
+                conn, tenant_id,
+                action="kb.article.updated",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="kb_article", subject_id=article_id,
+                detail={},
+            )
             await conn.commit()
 
     return {"article_id": article_id, "updated": True}
@@ -312,6 +344,7 @@ async def update_article(
 @router.delete("/articles/{article_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_article(request: Request, article_id: str) -> Response:
     tenant_id = _require_tenant(request)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT article_id FROM g1.kb_article "
@@ -322,6 +355,13 @@ async def delete_article(request: Request, article_id: str) -> Response:
             raise HTTPException(status_code=404, detail="article not found")
         await conn.execute(
             "DELETE FROM g1.kb_article WHERE article_id=%s", (article_id,)
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="kb.article.deleted",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="kb_article", subject_id=article_id,
+            detail={},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -362,6 +402,13 @@ async def link_incident(
                 """,
                 (article_id, body.incident_id.strip(), tenant_id, principal_id),
             )
+            await record_audit_event(
+                conn, tenant_id,
+                action="kb.incident.linked",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="kb_article", subject_id=article_id,
+                detail={"incident_id": body.incident_id.strip()},
+            )
             await conn.commit()
         except Exception as exc:
             await conn.rollback()
@@ -380,11 +427,19 @@ async def unlink_incident(
     request: Request, article_id: str, incident_id: str
 ) -> Response:
     tenant_id = _require_tenant(request)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant_id) as conn:
         await conn.execute(
             "DELETE FROM g1.kb_article_incident "
             "WHERE article_id=%s AND incident_id=%s AND tenant_id=%s",
             (article_id, incident_id, tenant_id),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="kb.incident.unlinked",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="kb_article", subject_id=article_id,
+            detail={"incident_id": incident_id},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
