@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
+import { useTranslation } from "react-i18next";
 import {
   FileText, Plus, Trash2, ChevronDown, ChevronRight,
   Clock, CheckCircle2, AlertCircle, PauseCircle, Archive,
@@ -68,7 +70,7 @@ function HoursGauge({ used, contracted }: { used: number; contracted: number | n
   const color = pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-yellow-500" : "bg-teal-500";
   return (
     <div className="flex items-center gap-2 min-w-0">
-      <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-1.5 min-w-0">
+      <div className="flex-1 bg-[var(--surface-2)] rounded-full h-1.5 min-w-0">
         <div className={`${color} h-1.5 rounded-full transition-all`} style={{ width: `${pct}%` }} />
       </div>
       <span className="text-xs text-gray-500 whitespace-nowrap">{used.toFixed(1)}/{contracted}h</span>
@@ -79,11 +81,13 @@ function HoursGauge({ used, contracted }: { used: number; contracted: number | n
 type TabType = "details" | "hours" | "closures";
 
 function ContractDetail({ contractId, tenantId, canOperate }: { contractId: string; tenantId: string; canOperate: boolean }) {
+  const { t: tCD } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabType>("hours");
   const [hourForm, setHourForm] = useState({ description: "", hours: "", date: "" });
   const [closureForm, setClosureForm] = useState({ period_start: "", period_end: "", notes: "" });
+  const [deleteHourId, setDeleteHourId] = useState<string | null>(null);
 
   const hoursQ = useQuery<HourEntry[]>({
     queryKey: ["contract-hours", contractId],
@@ -129,13 +133,13 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
   });
 
   const tabs: { id: TabType; label: string }[] = [
-    { id: "hours", label: "Lançamentos de horas" },
-    { id: "closures", label: "Fechamentos" },
+    { id: "hours", label: tCD("contracts.tabHours", "Lançamentos de horas") },
+    { id: "closures", label: tCD("contracts.tabClosures", "Fechamentos") },
   ];
 
   return (
-    <div className="border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/30 p-4 space-y-3">
-      <div className="flex gap-2 border-b border-gray-200 dark:border-gray-700">
+    <div className="border-t border-[var(--border)] bg-[var(--surface)]/30 p-4 space-y-3">
+      <div className="flex gap-2 border-b border-[var(--border)]">
         {tabs.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={`text-xs px-3 py-1.5 font-medium border-b-2 transition-colors ${tab === t.id ? "border-teal-600 text-teal-700 dark:text-teal-400" : "border-transparent text-gray-500 hover:text-gray-700"}`}>
@@ -148,15 +152,15 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
         <div className="space-y-3">
           {canOperate && (
             <div className="flex gap-2 items-end flex-wrap">
-              <input className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 flex-1 min-w-48"
-                placeholder="Descrição do serviço" value={hourForm.description}
+              <input className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)] flex-1 min-w-48"
+                placeholder={tCD("contracts.descriptionPlaceholder", "Descrição do serviço")} value={hourForm.description}
                 onChange={e => setHourForm(f => ({ ...f, description: e.target.value }))} />
               <input type="number" min="0.1" max="24" step="0.25"
-                className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 w-24"
-                placeholder="Horas" value={hourForm.hours}
+                className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)] w-24"
+                placeholder={tCD("contracts.hoursPlaceholder", "Horas")} value={hourForm.hours}
                 onChange={e => setHourForm(f => ({ ...f, hours: e.target.value }))} />
               <input type="date"
-                className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)]"
                 value={hourForm.date}
                 onChange={e => setHourForm(f => ({ ...f, date: e.target.value }))} />
               <Button size="sm" disabled={addHourMut.isPending || !hourForm.description || !hourForm.hours}
@@ -166,20 +170,20 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
                   ...(hourForm.date ? { entry_date: hourForm.date } : {}),
                 })}
                 className="bg-teal-700 hover:bg-teal-800 text-white">
-                <PlusCircle className="w-3.5 h-3.5 mr-1" />Lançar
+                <PlusCircle className="w-3.5 h-3.5 mr-1" />{tCD("contracts.addHours", "Lançar")}
               </Button>
             </div>
           )}
           <div className="space-y-1 max-h-56 overflow-y-auto">
             {hoursQ.isLoading ? <div className="text-xs text-gray-400">Carregando...</div> :
-              (hoursQ.data ?? []).length === 0 ? <div className="text-xs text-gray-400 text-center py-4">Nenhum lançamento ainda.</div> :
+              (hoursQ.data ?? []).length === 0 ? <div className="text-xs text-gray-400 text-center py-4">{tCD("contracts.noEntries", "Nenhum lançamento ainda.")}</div> :
               (hoursQ.data ?? []).map(e => (
-                <div key={e.entry_id} className="flex items-center gap-2 text-xs py-1 border-b border-gray-100 dark:border-gray-700 last:border-0">
-                  <span className="flex-1 text-gray-700 dark:text-gray-300 truncate">{e.description}</span>
+                <div key={e.entry_id} className="flex items-center gap-2 text-xs py-1 border-b border-gray-100 last:border-0">
+                  <span className="flex-1 text-[var(--text)] truncate">{e.description}</span>
                   <span className="font-mono text-teal-700 dark:text-teal-400 font-medium">{e.hours}h</span>
                   <span className="text-gray-400">{fmt.d(e.entry_date)}</span>
                   {canOperate && (
-                    <button onClick={() => { if (confirm("Excluir lançamento?")) deleteHourMut.mutate(e.entry_id); }}
+                    <button onClick={() => setDeleteHourId(e.entry_id)}
                       className="text-gray-300 hover:text-red-500">
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -191,33 +195,41 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
         </div>
       )}
 
+      <ConfirmModal
+        open={!!deleteHourId}
+        title={tCD("contracts.deleteEntry", "Excluir lançamento")}
+        message={tCD("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={tCD("common.delete", "Excluir")}
+        onConfirm={() => { deleteHourMut.mutate(deleteHourId!); setDeleteHourId(null); }}
+        onCancel={() => setDeleteHourId(null)}
+      />
       {tab === "closures" && (
         <div className="space-y-3">
           {canOperate && (
             <div className="flex gap-2 items-end flex-wrap">
               <div>
-                <label className="block text-xs text-gray-500 mb-0.5">Início</label>
-                <input type="date" className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                <label className="block text-xs text-gray-500 mb-0.5">{tCD("common.start", "Início")}</label>
+                <input type="date" className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)]"
                   value={closureForm.period_start} onChange={e => setClosureForm(f => ({ ...f, period_start: e.target.value }))} />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-0.5">Fim</label>
-                <input type="date" className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+                <label className="block text-xs text-gray-500 mb-0.5">{tCD("common.end", "Fim")}</label>
+                <input type="date" className="border border-[var(--border)] rounded px-2 py-1 text-sm bg-[var(--surface)] text-[var(--text)]"
                   value={closureForm.period_end} onChange={e => setClosureForm(f => ({ ...f, period_end: e.target.value }))} />
               </div>
               <Button size="sm" disabled={createClosureMut.isPending || !closureForm.period_start || !closureForm.period_end}
                 onClick={() => createClosureMut.mutate({ period_start: closureForm.period_start, period_end: closureForm.period_end })}
                 className="bg-teal-700 hover:bg-teal-800 text-white mt-4">
-                Fechar período
+                {tCD("contracts.closePeriod", "Fechar período")}
               </Button>
             </div>
           )}
           <div className="space-y-1">
             {closuresQ.isLoading ? <div className="text-xs text-gray-400">Carregando...</div> :
-              (closuresQ.data ?? []).length === 0 ? <div className="text-xs text-gray-400 text-center py-4">Nenhum fechamento.</div> :
+              (closuresQ.data ?? []).length === 0 ? <div className="text-xs text-gray-400 text-center py-4">{tCD("contracts.noClosures", "Nenhum fechamento.")}</div> :
               (closuresQ.data ?? []).map(c => (
-                <div key={c.closure_id} className="flex items-center gap-3 text-xs py-1.5 border-b border-gray-100 dark:border-gray-700 last:border-0">
-                  <span className="text-gray-600 dark:text-gray-300 w-32 flex-shrink-0">
+                <div key={c.closure_id} className="flex items-center gap-3 text-xs py-1.5 border-b border-gray-100 last:border-0">
+                  <span className="text-[var(--text-muted)] w-32 flex-shrink-0">
                     {fmt.d(c.period_start)} – {fmt.d(c.period_end)}
                   </span>
                   <span className="font-mono text-teal-700 dark:text-teal-400">{c.used_hours.toFixed(1)}h</span>
@@ -227,15 +239,15 @@ function ContractDetail({ contractId, tenantId, canOperate }: { contractId: stri
                   <span className={`px-1.5 py-0.5 rounded text-xs font-medium ${
                     c.status === "invoiced" ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" :
                     c.status === "closed" ? "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" :
-                    "bg-gray-100 text-gray-500 dark:bg-gray-800"
+                    "bg-gray-100 text-gray-500"
                   }`}>{c.status}</span>
                   {canOperate && c.status === "open" && (
                     <button onClick={() => updateClosureMut.mutate({ closureId: c.closure_id, status: "closed" })}
-                      className="text-gray-400 hover:text-blue-600 text-xs">Fechar</button>
+                      className="text-gray-400 hover:text-blue-600 text-xs">{tCD("contracts.close", "Fechar")}</button>
                   )}
                   {canOperate && c.status === "closed" && (
                     <button onClick={() => updateClosureMut.mutate({ closureId: c.closure_id, status: "invoiced" })}
-                      className="text-gray-400 hover:text-green-600 text-xs">Faturar</button>
+                      className="text-gray-400 hover:text-green-600 text-xs">{tCD("contracts.invoice", "Faturar")}</button>
                   )}
                 </div>
               ))
@@ -266,82 +278,83 @@ function ContractModal({
   onClose: () => void;
   saving: boolean;
 }) {
+  const { t: tCM } = useTranslation();
   const [form, setForm] = useState<ContractFormData>({ ...initial });
 
   return (
     <div className="fixed inset-0 bg-black/50 dark:bg-black/70 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-white dark:bg-gray-900 rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
-        <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-          {initial.contract_id ? "Editar contrato" : "Novo contrato"}
+      <div className="bg-[var(--surface)] rounded-xl shadow-2xl max-w-lg w-full p-6 space-y-4" onClick={e => e.stopPropagation()}>
+        <h2 className="text-lg font-bold text-[var(--text)]">
+          {initial.contract_id ? tCM("contracts.editContract", "Editar contrato") : tCM("contracts.newContract", "Novo contrato")}
         </h2>
         <div className="grid grid-cols-2 gap-3">
           <div className="col-span-2">
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Nome do contrato</label>
-            <input className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-1 focus:ring-teal-500"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.name", "Nome do contrato")}</label>
+            <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-teal-500"
               value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Tipo</label>
-            <select className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.type", "Tipo")}</label>
+            <select className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               value={form.contract_type} onChange={e => setForm(f => ({ ...f, contract_type: e.target.value }))}>
               {CONTRACT_TYPES.map(t => <option key={t} value={t}>{TYPE_LABELS[t] ?? t}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Status</label>
-            <select className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.status", "Status")}</label>
+            <select className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}>
               {CONTRACT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Início</label>
-            <input type="date" className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("common.start", "Início")}</label>
+            <input type="date" className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Fim (opcional)</label>
-            <input type="date" className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.endOptional", "Fim (opcional)")}</label>
+            <input type="date" className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Horas/mês</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.monthlyHours", "Horas/mês")}</label>
             <input type="number" min="0" step="0.5"
-              className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               placeholder="ex: 40" value={form.monthly_hours}
               onChange={e => setForm(f => ({ ...f, monthly_hours: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Valor/hora</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.hourlyRate", "Valor/hora")}</label>
             <input type="number" min="0" step="0.01"
-              className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+              className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               placeholder="ex: 150.00" value={form.hourly_rate}
               onChange={e => setForm(f => ({ ...f, hourly_rate: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">ID do cliente</label>
-            <input className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.clientId", "ID do cliente")}</label>
+            <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               placeholder="tenant_id do cliente" value={form.client_id}
               onChange={e => setForm(f => ({ ...f, client_id: e.target.value }))} />
           </div>
           <div>
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Moeda</label>
-            <input className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.currency", "Moeda")}</label>
+            <input className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]"
               value={form.currency} onChange={e => setForm(f => ({ ...f, currency: e.target.value.toUpperCase() }))} />
           </div>
           <div className="col-span-2">
-            <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Observações</label>
+            <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">{tCM("contracts.form.notes", "Observações")}</label>
             <textarea rows={2}
-              className="w-full border border-gray-200 dark:border-gray-700 rounded px-3 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 resize-none"
+              className="w-full border border-[var(--border)] rounded px-3 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)] resize-none"
               value={form.notes} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
           </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
-          <Button variant="outline" size="sm" onClick={onClose}>Cancelar</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tCM("common.cancel", "Cancelar")}</Button>
           <Button size="sm" disabled={saving || !form.name || !form.start_date}
             onClick={() => onSave(form)}
             className="bg-teal-700 hover:bg-teal-800 text-white">
-            {saving ? "Salvando..." : "Salvar"}
+            {saving ? tCM("common.saving", "Salvando...") : tCM("common.save", "Salvar")}
           </Button>
         </div>
       </div>
@@ -350,6 +363,7 @@ function ContractModal({
 }
 
 export function ContractsPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
@@ -357,6 +371,7 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [modalContract, setModalContract] = useState<(ContractFormData & { contract_id?: string }) | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("active");
+  const [deleteContractId, setDeleteContractId] = useState<string | null>(null);
 
   const q = useQuery<Contract[]>({
     queryKey: ["contracts", tenantId, statusFilter],
@@ -403,39 +418,39 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <FileText className="w-5 h-5 text-teal-600" />
-            Contratos
+            {t("nav.contracts", "Contratos")}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Gestão de contratos, banco de horas e fechamento mensal</p>
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">Gestão de contratos, banco de horas e fechamento mensal</p>
         </div>
         <div className="flex gap-2 items-center">
           <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-            className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-            <option value="">Todos</option>
+            className="border border-[var(--border)] rounded px-2 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]">
+            <option value="">{t("common.all", "Todos")}</option>
             {CONTRACT_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
           {canOperate && (
             <Button size="sm" onClick={() => setModalContract({ ...EMPTY_FORM })}
               className="bg-teal-700 hover:bg-teal-800 text-white">
-              <Plus className="w-4 h-4 mr-1" />Novo contrato
+              <Plus className="w-4 h-4 mr-1" />{t("contracts.newContract", "Novo contrato")}
             </Button>
           )}
         </div>
       </div>
 
       {q.isLoading ? (
-        <div className="text-gray-400 text-sm">Carregando...</div>
+        <div className="text-gray-400 text-sm">{t("common.loading", "Carregando...")}</div>
       ) : contracts.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Nenhum contrato encontrado.</p>
+          <p className="text-sm">{t("contracts.noContracts", "Nenhum contrato encontrado.")}</p>
         </div>
       ) : (
         <div className="space-y-2">
           {contracts.map(c => (
-            <div key={c.contract_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-              <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900">
+            <div key={c.contract_id} className="border border-[var(--border)] rounded-lg overflow-hidden">
+              <div className="flex items-center gap-3 px-4 py-3 bg-[var(--surface)]">
                 <button onClick={() => setExpanded(expanded === c.contract_id ? null : c.contract_id)}
                   className="text-gray-400 hover:text-gray-600 flex-shrink-0">
                   {expanded === c.contract_id ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -443,8 +458,8 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
                     {statusIcon(c.status)}
-                    <span className="font-medium text-gray-800 dark:text-gray-100 text-sm">{c.name}</span>
-                    <span className="text-xs bg-gray-100 dark:bg-gray-800 text-gray-500 px-1.5 py-0.5 rounded">
+                    <span className="font-medium text-[var(--text)] text-sm">{c.name}</span>
+                    <span className="text-xs bg-[var(--surface-2)] text-gray-500 px-1.5 py-0.5 rounded">
                       {TYPE_LABELS[c.contract_type] ?? c.contract_type}
                     </span>
                     {c.client_id && <span className="text-xs text-gray-400 font-mono truncate">{c.client_id}</span>}
@@ -453,7 +468,7 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
                     <HoursGauge used={c.used_hours_total} contracted={c.monthly_hours} />
                     <span className="text-xs text-gray-400 flex-shrink-0">
                       {fmt.d(c.start_date)}
-                      {c.end_date ? ` → ${fmt.d(c.end_date)}` : " (aberto)"}
+                      {c.end_date ? ` → ${fmt.d(c.end_date)}` : ` (${t("contracts.open", "aberto")})`}
                     </span>
                   </div>
                 </div>
@@ -462,12 +477,12 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
                     <button onClick={() => setModalContract({ ...EMPTY_FORM, ...c, contract_id: c.contract_id,
                       monthly_hours: c.monthly_hours?.toString() ?? "", hourly_rate: c.hourly_rate?.toString() ?? "",
                       end_date: c.end_date ?? "", client_id: c.client_id ?? "", notes: "" })}
-                      className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-blue-600">
+                      className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-blue-600">
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button disabled={deleteMut.isPending}
-                      onClick={() => { if (confirm(`Excluir contrato "${c.name}"?`)) deleteMut.mutate(c.contract_id); }}
-                      className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-red-600 disabled:opacity-40">
+                      onClick={() => setDeleteContractId(c.contract_id)}
+                      className="p-1.5 rounded hover:bg-[var(--surface-2)] text-gray-400 hover:text-red-600 disabled:opacity-40">
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
@@ -489,6 +504,14 @@ export function ContractsPage({ tenantId }: { tenantId: string }) {
           saving={createMut.isPending || updateMut.isPending}
         />
       )}
+      <ConfirmModal
+        open={!!deleteContractId}
+        title={t("contracts.deleteContract", "Excluir contrato")}
+        message={t("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("common.delete", "Excluir")}
+        onConfirm={() => { deleteMut.mutate(deleteContractId!); setDeleteContractId(null); }}
+        onCancel={() => setDeleteContractId(null)}
+      />
     </div>
   );
 }

@@ -14,8 +14,8 @@ from __future__ import annotations
 import logging
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -59,7 +59,9 @@ def _split_name(display_name: str | None) -> tuple[str, str]:
 
 
 @router.get("/users")
-async def list_users(request: Request) -> list[dict]:
+async def list_users(request: Request,
+                     limit: int = Query(default=200, ge=1, le=1000),
+                     offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = await _require_tenant_admin(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -75,8 +77,9 @@ async def list_users(request: Request) -> list[dict]:
              GROUP BY p.principal_id, p.active, p.created_at, p.display_name,
                       p.email, p.idp_subject_ref, tm.role, tm.state
              ORDER BY p.created_at
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         rows = await cur.fetchall()
 
@@ -172,10 +175,10 @@ async def get_user(request: Request, principal_id: str) -> dict:
 
 
 class UserCreate(BaseModel):
-    email: str
-    first_name: str
-    last_name: str = ""
-    role: str = "viewer"
+    email: EmailStr
+    first_name: str = Field(..., max_length=255)
+    last_name: str = Field("", max_length=255)
+    role: str = Field("viewer", max_length=64)
 
 
 @router.post("/users", status_code=201)
@@ -268,9 +271,9 @@ async def create_user(request: Request, body: UserCreate) -> dict:
 
 
 class UserUpdate(BaseModel):
-    first_name: str | None = None
-    last_name: str | None = None
-    email: str | None = None
+    first_name: str | None = Field(None, max_length=255)
+    last_name: str | None = Field(None, max_length=255)
+    email: EmailStr | None = None
 
 
 @router.patch("/users/{principal_id}")
@@ -343,7 +346,7 @@ async def update_user(
 
 
 class RoleUpdate(BaseModel):
-    role: str
+    role: str = Field(..., max_length=64)
 
 
 @router.patch("/users/{principal_id}/role")
@@ -597,13 +600,15 @@ async def delete_user(request: Request, principal_id: str) -> dict:
 
 
 class DisplayTokenCreate(BaseModel):
-    label: str
-    tenant_id: str | None = None
+    label: str = Field(..., max_length=120)
+    tenant_id: str | None = Field(None, max_length=255)
     expires_in_days: int | None = None
 
 
 @router.get("/display-tokens")
-async def list_display_tokens(request: Request) -> list[dict]:
+async def list_display_tokens(request: Request,
+                              limit: int = Query(default=200, ge=1, le=1000),
+                              offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant, _ = await _require_tenant_admin(request)
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -613,8 +618,9 @@ async def list_display_tokens(request: Request) -> list[dict]:
               FROM g1.display_tokens t
              WHERE t.tenant_id = %s
              ORDER BY t.created_at DESC
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         return [
             {
@@ -720,10 +726,10 @@ _VALID_ROTATIONS = (0, 90, 180, 270)
 
 class DeviceConfigUpdate(BaseModel):
     brightness: int | None = None
-    theme: str | None = None
+    theme: str | None = Field(None, max_length=64)
     rotation: int | None = None
-    default_view: str | None = None
-    label: str | None = None
+    default_view: str | None = Field(None, max_length=64)
+    label: str | None = Field(None, max_length=120)
 
 
 @router.get("/display-tokens/{principal_id}/config")

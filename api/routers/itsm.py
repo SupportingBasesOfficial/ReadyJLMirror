@@ -18,9 +18,10 @@ import secrets
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/alerting", tags=["itsm"])
@@ -83,9 +84,9 @@ def _logical(body_id: str | None) -> str:
 
 
 class IncidentCreate(BaseModel):
-    title: str
-    description: str | None = None
-    logical_action_id: str | None = None
+    title: str = Field(..., max_length=512)
+    description: str | None = Field(None, max_length=16384)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/incidents",
@@ -100,6 +101,16 @@ async def create_incident(alert_id: str, request: Request,
         (tenant, alert_id, body.title, body.description, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.created",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident",
+            subject_id=res.get("incident_id", "") if isinstance(res, dict) else "",
+            detail={"alert_id": alert_id, "title": body.title},
+        )
+        await conn.commit()
     return res
 
 
@@ -128,8 +139,8 @@ async def get_incident(incident_id: str, request: Request,
 
 
 class TransitionCreate(BaseModel):
-    target_state: str
-    logical_action_id: str | None = None
+    target_state: str = Field(..., max_length=64)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/transition")
@@ -138,16 +149,26 @@ async def transition_incident(incident_id: str, request: Request,
                               tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_transition_incident",
         (tenant, incident_id, body.target_state, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.transitioned",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"target_state": body.target_state},
+        )
+        await conn.commit()
+    return res
 
 
 class AssignmentCreate(BaseModel):
-    assignee_principal_id: str
-    logical_action_id: str | None = None
+    assignee_principal_id: str = Field(..., max_length=255)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/assignments",
@@ -157,16 +178,26 @@ async def assign_incident(incident_id: str, request: Request,
                           tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_assign_incident",
         (tenant, incident_id, body.assignee_principal_id, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.assigned",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"assignee_principal_id": body.assignee_principal_id},
+        )
+        await conn.commit()
+    return res
 
 
 class CommentCreate(BaseModel):
-    body: str
-    logical_action_id: str | None = None
+    body: str = Field(..., max_length=16384)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/comments",
@@ -176,17 +207,27 @@ async def add_comment(incident_id: str, request: Request,
                       tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_add_comment",
         (tenant, incident_id, body.body, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.commented",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={},
+        )
+        await conn.commit()
+    return res
 
 
 class TimeEntryCreate(BaseModel):
     minutes: int
-    description: str | None = None
-    logical_action_id: str | None = None
+    description: str | None = Field(None, max_length=4096)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/time-entries",
@@ -196,11 +237,21 @@ async def log_time(incident_id: str, request: Request,
                    tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_log_time",
         (tenant, incident_id, body.minutes, body.description, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.time_logged",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"minutes": body.minutes},
+        )
+        await conn.commit()
+    return res
 
 
 @router.get("/incidents/{incident_id}/time-entries")

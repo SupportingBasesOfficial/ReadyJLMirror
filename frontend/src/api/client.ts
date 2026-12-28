@@ -41,6 +41,15 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   delete: <T>(path: string) => request<T>("DELETE", path),
+  blob: (path: string) =>
+    fetch(path, {
+      method: "GET",
+      credentials: "same-origin",
+      headers: { "X-CSRF-Token": csrfToken() },
+    }).then(async (res) => {
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      return res.blob();
+    }),
 };
 
 export async function logout(): Promise<void> {

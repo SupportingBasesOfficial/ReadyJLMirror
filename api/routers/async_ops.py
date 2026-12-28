@@ -6,7 +6,7 @@ import secrets
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.config import settings
 from shared.auth import utcnow
@@ -36,17 +36,17 @@ def _next_message_id() -> str:
 
 
 class OutboxAppendRequest(BaseModel):
-    tenant_id: str
-    principal_id: str
-    credential_generation: str
-    message_class: str
-    contract_name: str
-    contract_version: str
-    producer: str
-    correlation_id: str
-    data_classification: str
-    serialization_profile_id: str
-    encoded_payload: str  # base64 or utf-8
+    tenant_id: str = Field(..., max_length=255)
+    principal_id: str = Field(..., max_length=255)
+    credential_generation: str = Field(..., max_length=64)
+    message_class: str = Field(..., max_length=64)
+    contract_name: str = Field(..., max_length=64)
+    contract_version: str = Field(..., max_length=64)
+    producer: str = Field(..., max_length=255)
+    correlation_id: str = Field(..., max_length=255)
+    data_classification: str = Field(..., max_length=64)
+    serialization_profile_id: str = Field(..., max_length=64)
+    encoded_payload: str = Field(..., max_length=65536)  # base64 or utf-8
 
 
 class OutboxAppendResponse(BaseModel):

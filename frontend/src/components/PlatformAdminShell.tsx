@@ -5,7 +5,7 @@
  * substitui completamente o Shell de tenant. Nenhum código de tenant é carregado.
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { useSession } from "@/hooks/useSession";
 import { FullPageSpinner } from "@/components/ui/spinner";
 import { logout, api } from "@/api/client";
@@ -15,7 +15,7 @@ import {
   ShoppingBag, LogOut, ChevronLeft, ChevronRight, Plus, ShieldAlert, Eye, X, Settings,
 } from "lucide-react";
 import { PlatformAdminPage, type PlatformAdminTab } from "@/pages/PlatformAdminPage";
-import { AccountSecurityPage } from "@/pages/AccountSecurityPage";
+const AccountSecurityPage = lazy(() => import("@/pages/AccountSecurityPage").then(m => ({ default: m.AccountSecurityPage })));
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 
@@ -240,7 +240,9 @@ export function PlatformAdminShell() {
                 </button>
                 <span className="text-xs text-[var(--text-muted)]">/ Minha conta</span>
               </div>
-              <AccountSecurityPage tenantId={session.tenant_id ?? ""} />
+              <Suspense fallback={<FullPageSpinner />}>
+                <AccountSecurityPage tenantId={session.tenant_id ?? ""} />
+              </Suspense>
             </div>
           ) : (
             <PlatformAdminPage

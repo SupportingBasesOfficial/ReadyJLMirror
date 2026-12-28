@@ -22,6 +22,8 @@ _ANALYSIS_INTERVAL = 1800  # 30 minutes
 _last_run: float = 0.0
 _MODEL = "claude-sonnet-5-5"
 
+_warned_no_key = False
+
 _FINDING_TOOL = {
     "name": "emit_findings",
     "description": (
@@ -110,11 +112,18 @@ _SYSTEM_PROMPT = (
 
 def _process_pending(conn) -> int:
     """Called each tick. Runs analysis at most every 30 minutes."""
-    global _last_run
+    global _last_run, _warned_no_key
 
     api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not api_key:
+        if not _warned_no_key:
+            logger.warning(
+                "aiops: ANTHROPIC_API_KEY não configurada — análise G12 desativada. "
+                "Configure a variável de ambiente para habilitar findings advisory."
+            )
+            _warned_no_key = True
         return 0
+    _warned_no_key = False
 
     now = time.time()
     if now - _last_run < _ANALYSIS_INTERVAL:

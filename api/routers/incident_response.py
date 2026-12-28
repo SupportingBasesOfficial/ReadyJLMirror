@@ -15,7 +15,7 @@ from datetime import datetime
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from api.routers.monitoring import _authoritative_tenant
 from shared.audit import record_audit_event
@@ -102,7 +102,7 @@ async def get_policy(path_tenant: str, request: Request,
 
 
 class PolicyUpsert(BaseModel):
-    severity_threshold: str = "HIGH"
+    severity_threshold: str = Field("HIGH", max_length=64)
     auto_open_ticket: bool = False
     manual_override_only: bool = False
     notify_channels: list[dict] = []
@@ -138,17 +138,17 @@ async def upsert_policy(path_tenant: str, request: Request,
 # ─── Event push endpoints ──────────────────────────────────────────────────────
 
 class ErrorEventPush(BaseModel):
-    application_id: str
-    error_code: str
-    error_message: str
-    occurred_at: str
-    source_principal_id: str | None = None
-    principal_id: str | None = None
-    operation: str | None = None
-    session_context: str | None = None
-    severity_hint: str | None = None
+    application_id: str = Field(..., max_length=255)
+    error_code: str = Field(..., max_length=64)
+    error_message: str = Field(..., max_length=4096)
+    occurred_at: str = Field(..., max_length=64)
+    source_principal_id: str | None = Field(None, max_length=255)
+    principal_id: str | None = Field(None, max_length=255)
+    operation: str | None = Field(None, max_length=255)
+    session_context: str | None = Field(None, max_length=4096)
+    severity_hint: str | None = Field(None, max_length=64)
     raw_payload: dict | None = None
-    logical_action_id: str | None = None
+    logical_action_id: str | None = Field(None, max_length=255)
 
     @field_validator("severity_hint")
     @classmethod
@@ -234,7 +234,7 @@ async def get_error_event(path_tenant: str, event_id: str,
 # ─── Operator mark-as-processed ───────────────────────────────────────────────
 
 class EventStatusUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
 
     @field_validator("status")
     @classmethod

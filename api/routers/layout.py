@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/layout", tags=["layout"])
@@ -114,6 +115,13 @@ async def save_layout(
             (tenant_id, principal_id, view_type, view_key or "", raw),
         )
         row = await cur.fetchone()
+        await record_audit_event(
+            conn, tenant_id,
+            action="layout.saved",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="user_layout", subject_id=f"{view_type}:{view_key or ''}",
+            detail={"view_type": view_type},
+        )
         await conn.commit()
 
     return {
@@ -198,6 +206,13 @@ async def publish_default_layout(
             (tenant_id, _TENANT_DEFAULT_PRINCIPAL, view_type, raw),
         )
         row = await cur.fetchone()
+        await record_audit_event(
+            conn, tenant_id,
+            action="layout.default.published",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="user_layout", subject_id=f"{view_type}:tenant_default",
+            detail={"view_type": view_type},
+        )
         await conn.commit()
 
     return {"view_type": view_type, "published": True,

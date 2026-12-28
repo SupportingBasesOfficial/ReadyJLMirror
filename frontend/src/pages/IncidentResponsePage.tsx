@@ -80,6 +80,7 @@ function EventDetail({
   tenantId: string;
   onBack: () => void;
 }) {
+  const { t: tEv } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -101,10 +102,10 @@ function EventDetail({
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["itsm-changes"] });
-      toast("Ticket ITSM criado com sucesso.", "success");
+      toast(tEv("ir.eventDetail.ticketCreated","Ticket ITSM criado com sucesso."), "success");
     },
     onError: () => {
-      toast("Erro ao criar ticket ITSM.", "error");
+      toast(tEv("ir.eventDetail.ticketError","Erro ao criar ticket ITSM."), "error");
     },
   });
 
@@ -116,11 +117,11 @@ function EventDetail({
       ),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ir-events", tenantId] });
-      toast("Evento marcado como processado.", "success");
+      toast(tEv("ir.eventDetail.markedProcessed","Evento marcado como processado."), "success");
       onBack();
     },
     onError: () => {
-      toast("Erro ao marcar evento como processado.", "error");
+      toast(tEv("ir.eventDetail.markProcessedError","Erro ao marcar evento como processado."), "error");
     },
   });
 
@@ -139,7 +140,7 @@ function EventDetail({
       setShowAssignForm(false);
     },
     onError: () => {
-      toast("Erro ao atribuir evento.", "error");
+      toast(tEv("ir.eventDetail.assignError","Erro ao atribuir evento."), "error");
     },
   });
 
@@ -149,30 +150,30 @@ function EventDetail({
         onClick={onBack}
         className="text-xs text-[var(--text-muted)] hover:text-[var(--text)] flex items-center gap-1"
       >
-        ← Voltar
+        ← {tEv("ir.eventDetail.back","Voltar")}
       </button>
       <Card>
         <CardHeader>
-          <span className="text-sm font-medium">Evento de Erro — Detalhes</span>
+          <span className="text-sm font-medium">{tEv("ir.eventDetail.title","Evento de Erro — Detalhes")}</span>
           <Badge variant={sevVariant(event.severity_hint)}>{event.severity_hint ?? "N/A"}</Badge>
           <Badge variant={statusVariant(event.status)}>{event.status}</Badge>
         </CardHeader>
         <div className="space-y-2 text-sm">
           <Row label="Event ID" value={event.event_id} mono />
-          <Row label="Aplicação" value={event.application_id} mono />
-          <Row label="Código do erro" value={event.error_code} mono />
-          <Row label="Mensagem" value={event.error_message} />
-          <Row label="Ocorreu em" value={fmt.dt(event.occurred_at)} />
-          <Row label="Recebido em" value={fmt.dt(event.received_at)} />
-          <Row label="Operação" value={event.operation ?? "—"} />
-          <Row label="Principal" value={event.source_principal_id} mono />
+          <Row label={tEv("ir.eventDetail.colApp","Aplicação")} value={event.application_id} mono />
+          <Row label={tEv("ir.eventDetail.colCode","Código do erro")} value={event.error_code} mono />
+          <Row label={tEv("ir.eventDetail.colMsg","Mensagem")} value={event.error_message} />
+          <Row label={tEv("ir.eventDetail.colOccurredAt","Ocorreu em")} value={fmt.dt(event.occurred_at)} />
+          <Row label={tEv("ir.eventDetail.colReceivedAt","Recebido em")} value={fmt.dt(event.received_at)} />
+          <Row label={tEv("ir.eventDetail.colOperation","Operação")} value={event.operation ?? "—"} />
+          <Row label={tEv("ir.eventDetail.colPrincipal","Principal")} value={event.source_principal_id} mono />
         </div>
       </Card>
 
       {/* Actions */}
       <Card>
         <CardHeader>
-          <span className="text-sm font-medium">Ações</span>
+          <span className="text-sm font-medium">{tEv("ir.eventDetail.actions","Ações")}</span>
         </CardHeader>
         <div className="space-y-3">
           {/* Open ITSM ticket */}
@@ -182,13 +183,13 @@ function EventDetail({
                 onClick={() => openTicketMut.mutate()}
                 disabled={openTicketMut.isPending}
               >
-                {openTicketMut.isPending ? <Spinner className="w-4 h-4" /> : "Abrir ticket ITSM"}
+                {openTicketMut.isPending ? <Spinner className="w-4 h-4" /> : tEv("ir.eventDetail.openTicket","Abrir ticket ITSM")}
               </Button>
               {openTicketMut.isError && (
-                <span className="text-xs text-[var(--red)]">Falha ao criar ticket.</span>
+                <span className="text-xs text-[var(--red)]">{tEv("ir.eventDetail.ticketCreateFail","Falha ao criar ticket.")}</span>
               )}
               {openTicketMut.isSuccess && (
-                <span className="text-xs text-[var(--green,#10b981)]">Ticket criado.</span>
+                <span className="text-xs text-[var(--green,#10b981)]">{tEv("ir.eventDetail.ticketCreatedShort","Ticket criado.")}</span>
               )}
             </div>
           )}
@@ -204,11 +205,11 @@ function EventDetail({
                 {markProcessedMut.isPending ? (
                   <Spinner className="w-4 h-4" />
                 ) : (
-                  "Marcar como processado"
+                  tEv("ir.eventDetail.markProcessed","Marcar como processado")
                 )}
               </Button>
               {markProcessedMut.isError && (
-                <span className="text-xs text-[var(--red)]">Falha ao atualizar status.</span>
+                <span className="text-xs text-[var(--red)]">{tEv("ir.eventDetail.markProcessedFail","Falha ao atualizar status.")}</span>
               )}
             </div>
           )}
@@ -217,7 +218,7 @@ function EventDetail({
           <div className="space-y-2">
             {!showAssignForm ? (
               <Button variant="secondary" onClick={() => setShowAssignForm(true)}>
-                Atribuir a…
+                {tEv("ir.eventDetail.assignTo","Atribuir a…")}
               </Button>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
@@ -225,14 +226,14 @@ function EventDetail({
                   type="text"
                   value={assignTo}
                   onChange={(e) => setAssignTo(e.target.value)}
-                  placeholder="Nome ou e-mail do responsável"
+                  placeholder={tEv("ir.eventDetail.assignPlaceholder","Nome ou e-mail do responsável")}
                   className="flex-1 min-w-[180px] bg-[var(--surface-2)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:border-[var(--brand)]"
                 />
                 <Button
                   onClick={() => assignMut.mutate()}
                   disabled={!assignTo.trim() || assignMut.isPending}
                 >
-                  {assignMut.isPending ? <Spinner className="w-4 h-4" /> : "Atribuir"}
+                  {assignMut.isPending ? <Spinner className="w-4 h-4" /> : tEv("ir.eventDetail.assign","Atribuir")}
                 </Button>
                 <Button
                   variant="secondary"
@@ -241,10 +242,10 @@ function EventDetail({
                     setAssignTo("");
                   }}
                 >
-                  Cancelar
+                  {tEv("common.cancel","Cancelar")}
                 </Button>
                 {assignMut.isError && (
-                  <span className="text-xs text-[var(--red)]">Falha ao atribuir.</span>
+                  <span className="text-xs text-[var(--red)]">{tEv("ir.eventDetail.assignFail","Falha ao atribuir.")}</span>
                 )}
               </div>
             )}
@@ -265,6 +266,7 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
 }
 
 function EventsTab({ tenantId }: { tenantId: string }) {
+  const { t: tEt } = useTranslation();
   const fmt = useFmt();
   const [selected, setSelected] = useState<ErrorEvent | null>(null);
 
@@ -288,7 +290,7 @@ function EventsTab({ tenantId }: { tenantId: string }) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs text-[var(--text-muted)]">
-          Eventos de erro de aplicações integradas via webhook G11.
+          {tEt("ir.events.description","Eventos de erro de aplicações integradas via webhook G11.")}
         </p>
         {q.isFetching && !q.isLoading && <Spinner className="w-3 h-3" />}
       </div>
@@ -296,19 +298,19 @@ function EventsTab({ tenantId }: { tenantId: string }) {
         {q.isLoading ? (
           <div className="flex justify-center py-8"><Spinner /></div>
         ) : q.isError ? (
-          <p className="text-xs text-[var(--red)] p-4">Falha ao carregar eventos.</p>
+          <p className="text-xs text-[var(--red)] p-4">{tEt("ir.events.loadError","Falha ao carregar eventos.")}</p>
         ) : events.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)] p-4">Nenhum evento de erro registrado.</p>
+          <p className="text-xs text-[var(--text-muted)] p-4">{tEt("ir.events.empty","Nenhum evento de erro registrado.")}</p>
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-[var(--surface-2)]">
               <tr className="text-left text-[var(--text-muted)] uppercase tracking-wider text-[10px]">
-                <th className="px-4 py-2.5 font-medium">Severidade</th>
-                <th className="px-4 py-2.5 font-medium">Aplicação</th>
-                <th className="px-4 py-2.5 font-medium">Código</th>
-                <th className="px-4 py-2.5 font-medium">Mensagem</th>
-                <th className="px-4 py-2.5 font-medium">Status</th>
-                <th className="px-4 py-2.5 font-medium">Ocorreu em</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colSeverity","Severidade")}</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colApp","Aplicação")}</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colCode","Código")}</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colMsg","Mensagem")}</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colStatus","Status")}</th>
+                <th className="px-4 py-2.5 font-medium">{tEt("ir.events.colOccurredAt","Ocorreu em")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--border)]">
@@ -357,6 +359,7 @@ function ChannelPicker({
   selected: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const { t: tCh } = useTranslation();
   const navigate = useNavigate();
   const q = useQuery<Destination[]>({
     queryKey: ["notif-channels", tenantId],
@@ -371,12 +374,12 @@ function ChannelPicker({
     );
   }
 
-  if (q.isLoading) return <div className="text-xs text-[var(--text-muted)]">Carregando canais…</div>;
+  if (q.isLoading) return <div className="text-xs text-[var(--text-muted)]">{tCh("ir.channels.loading","Carregando canais…")}</div>;
 
   if (destinations.length === 0) {
     return (
       <p className="text-xs text-[var(--text-muted)]">
-        Nenhum canal configurado.{" "}
+        {tCh("ir.channels.empty","Nenhum canal configurado. ")}
         <a
           href="/channels"
           className="text-[var(--brand)] hover:underline cursor-pointer"
@@ -385,7 +388,7 @@ function ChannelPicker({
             navigate("/channels");
           }}
         >
-          Adicione em Canais de Notificação.
+          {tCh("ir.channels.configure","Adicione em Canais de Notificação.")}
         </a>
       </p>
     );
@@ -425,6 +428,7 @@ function ScriptPicker({
   selected: string[];
   onChange: (ids: string[]) => void;
 }) {
+  const { t: tSc } = useTranslation();
   const navigate = useNavigate();
   const q = useQuery<Script[]>({
     queryKey: ["automation-scripts", tenantId],
@@ -439,14 +443,14 @@ function ScriptPicker({
     );
   }
 
-  if (q.isLoading) return <div className="text-xs text-[var(--text-muted)]">Carregando scripts…</div>;
+  if (q.isLoading) return <div className="text-xs text-[var(--text-muted)]">{tSc("ir.scripts.loading","Carregando scripts…")}</div>;
 
   if (scripts.length === 0) {
     return (
       <p className="text-xs text-[var(--text-muted)]">
-        Nenhum script de automação ativo.{" "}
+        {tSc("ir.scripts.empty","Nenhum script de automação ativo. ")}
         <button onClick={() => navigate("/automation")} className="text-[var(--brand)] hover:underline">
-          Crie em Automação.
+          {tSc("ir.scripts.configure","Crie em Automação.")}
         </button>
       </p>
     );
@@ -478,6 +482,7 @@ function ScriptPicker({
 }
 
 function PolicyTab({ tenantId }: { tenantId: string }) {
+  const { t: tPol } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -504,35 +509,35 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
         auto_open_ticket: body.auto_open_ticket,
         manual_override_only: body.manual_override_only,
         notify_channels: body.notify_channels,
-        automation_triggers: body.automation_triggers.map((t) => ({ script_id: t.script_id })),
+        automation_triggers: body.automation_triggers.map((trig) => ({ script_id: trig.script_id })),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ir-policy", tenantId] });
       setForm(null);
       setIsDirty(false);
-      toast("Política salva com sucesso.", "success");
+      toast(tPol("ir.policy.toastSuccess","Política salva com sucesso."), "success");
     },
   });
 
   if (q.isLoading) return <div className="flex justify-center py-8"><Spinner /></div>;
-  if (!policy) return <p className="text-xs text-[var(--red)] p-4">Falha ao carregar política.</p>;
+  if (!policy) return <p className="text-xs text-[var(--red)] p-4">{tPol("ir.policy.loadError","Falha ao carregar política.")}</p>;
 
   const dirty = isDirty;
   const selectedChannels = policy.notify_channels ?? [];
-  const selectedScripts = (policy.automation_triggers ?? []).map((t) => t.script_id);
+  const selectedScripts = (policy.automation_triggers ?? []).map((trig) => trig.script_id);
 
   return (
     <div className="space-y-4 max-w-lg">
       <p className="text-xs text-[var(--text-muted)]">
-        Define o comportamento automático ao receber eventos de erro de aplicações.
+        {tPol("ir.policy.description","Define o comportamento automático ao receber eventos de erro de aplicações.")}
       </p>
 
       <Card>
         <CardHeader>
-          <span className="text-sm font-medium">Política de Resposta a Incidentes</span>
+          <span className="text-sm font-medium">{tPol("ir.policy.title","Política de Resposta a Incidentes")}</span>
           {policy.updated_at && (
             <span className="text-xs text-[var(--text-muted)]">
-              atualizado em {fmt.dt(policy.updated_at)}
+              {tPol("ir.policy.updatedAt","atualizado em ")}{fmt.dt(policy.updated_at)}
             </span>
           )}
         </CardHeader>
@@ -541,7 +546,7 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
           {/* Severity threshold */}
           <div>
             <label className="block text-xs text-[var(--text-muted)] mb-1.5">
-              Severidade mínima para acionar
+              {tPol("ir.policy.severityLabel","Severidade mínima para acionar")}
             </label>
             <select
               value={policy.severity_threshold}
@@ -567,9 +572,9 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
               className="accent-[var(--brand)] w-4 h-4"
             />
             <div>
-              <p className="text-sm font-medium">Abrir ticket automaticamente</p>
+              <p className="text-sm font-medium">{tPol("ir.policy.autoTicketLabel","Abrir ticket automaticamente")}</p>
               <p className="text-xs text-[var(--text-muted)]">
-                Cria um ticket ITSM quando o limiar de severidade for atingido.
+                {tPol("ir.policy.autoTicketDesc","Cria um ticket ITSM quando o limiar de severidade for atingido.")}
               </p>
             </div>
           </label>
@@ -585,9 +590,9 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
               className="accent-[var(--brand)] w-4 h-4"
             />
             <div>
-              <p className="text-sm font-medium">Apenas ação manual</p>
+              <p className="text-sm font-medium">{tPol("ir.policy.manualLabel","Apenas ação manual")}</p>
               <p className="text-xs text-[var(--text-muted)]">
-                Desativa todas as ações automáticas — requer intervenção manual.
+                {tPol("ir.policy.manualDesc","Desativa todas as ações automáticas — requer intervenção manual.")}
               </p>
             </div>
           </label>
@@ -595,8 +600,8 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
           {/* Notify channels */}
           <div>
             <label className="block text-xs text-[var(--text-muted)] mb-1.5">
-              Canais de notificação
-              <span className="ml-1 text-[var(--text-dim)]">(selecione um ou mais)</span>
+              {tPol("ir.policy.channelsLabel","Canais de notificação")}
+              <span className="ml-1 text-[var(--text-dim)]">{tPol("ir.policy.selectHint","(selecione um ou mais)")}</span>
             </label>
             <ChannelPicker
               tenantId={tenantId}
@@ -608,8 +613,8 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
           {/* Automation triggers */}
           <div>
             <label className="block text-xs text-[var(--text-muted)] mb-1.5">
-              Scripts de automação a disparar
-              <span className="ml-1 text-[var(--text-dim)]">(selecione um ou mais)</span>
+              {tPol("ir.policy.scriptsLabel","Scripts de automação a disparar")}
+              <span className="ml-1 text-[var(--text-dim)]">{tPol("ir.policy.selectHint","(selecione um ou mais)")}</span>
             </label>
             <ScriptPicker
               tenantId={tenantId}
@@ -626,7 +631,7 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
               onClick={() => mut.mutate(policy)}
               disabled={!dirty || mut.isPending}
             >
-              {mut.isPending ? <Spinner className="w-4 h-4" /> : "Salvar política"}
+              {mut.isPending ? <Spinner className="w-4 h-4" /> : tPol("ir.policy.save","Salvar política")}
             </Button>
             {dirty && (
               <Button variant="secondary" onClick={() => { setForm(null); setIsDirty(false); }}>
@@ -636,10 +641,10 @@ function PolicyTab({ tenantId }: { tenantId: string }) {
           </div>
 
           {mut.isError && (
-            <p className="text-xs text-[var(--red)]">Falha ao salvar. Tente novamente.</p>
+            <p className="text-xs text-[var(--red)]">{tPol("ir.policy.saveFail","Falha ao salvar. Tente novamente.")}</p>
           )}
           {mut.isSuccess && !isDirty && (
-            <p className="text-xs text-[var(--green)]">Política salva com sucesso.</p>
+            <p className="text-xs text-[var(--green)]">{tPol("ir.policy.saveSuccess","Política salva com sucesso.")}</p>
           )}
         </div>
       </Card>

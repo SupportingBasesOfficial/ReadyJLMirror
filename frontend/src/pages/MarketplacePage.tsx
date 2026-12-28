@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
@@ -64,18 +65,18 @@ const CATEGORY_COLORS: Record<string, string> = {
   security: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   automation: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300",
   storage: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-300",
-  other: "bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300",
+  other: "bg-gray-100 text-gray-800",
 };
 
 function StatCard({ label, value, icon: Icon, color }: {
   label: string; value: number; icon: React.ElementType; color: string;
 }) {
   return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg p-4 border border-gray-200 dark:border-gray-700 flex items-center gap-3">
+    <div className="bg-[var(--surface)] rounded-lg p-4 border border-[var(--border)] flex items-center gap-3">
       <div className={`p-2 rounded-lg ${color}`}><Icon size={18} /></div>
       <div>
-        <div className="text-2xl font-bold text-gray-900 dark:text-white">{value}</div>
-        <div className="text-xs text-gray-500 dark:text-gray-400">{label}</div>
+        <div className="text-2xl font-bold text-[var(--text)]">{value}</div>
+        <div className="text-xs text-[var(--text-muted)]">{label}</div>
       </div>
     </div>
   );
@@ -88,6 +89,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
   const [tab, setTab] = useState<Tab>("catalog");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [installingId, setInstallingId] = useState<string | null>(null);
+  const [uninstallTarget, setUninstallTarget] = useState<string | null>(null);
 
   const qStats = useQuery<Stats>({
     queryKey: ["marketplace-stats", tenantId],
@@ -153,7 +155,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
       {/* Header */}
       <div className="flex items-center gap-2">
         <ShoppingBag size={22} className="text-teal-600 dark:text-teal-400" />
-        <h1 className="text-xl font-semibold text-gray-900 dark:text-white">
+        <h1 className="text-xl font-semibold text-[var(--text)]">
           {t("nav.marketplace", "Marketplace de Integrações")}
         </h1>
       </div>
@@ -161,21 +163,21 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
       {/* Stats */}
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-          <StatCard label="No catálogo" value={stats.catalog_total} icon={Package}
+          <StatCard label={t("marketplace.inCatalog", "No catálogo")} value={stats.catalog_total} icon={Package}
             color="bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300" />
-          <StatCard label="Instaladas" value={stats.installed} icon={CheckCircle2}
+          <StatCard label={t("marketplace.installed", "Instaladas")} value={stats.installed} icon={CheckCircle2}
             color="bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300" />
-          <StatCard label="Ativas" value={stats.active} icon={CheckCircle2}
+          <StatCard label={t("marketplace.active", "Ativas")} value={stats.active} icon={CheckCircle2}
             color="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300" />
-          <StatCard label="Inativas" value={stats.inactive} icon={XCircle}
-            color="bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300" />
-          <StatCard label="Com erro" value={stats.error} icon={AlertCircle}
+          <StatCard label={t("marketplace.inactive", "Inativas")} value={stats.inactive} icon={XCircle}
+            color="bg-gray-100 text-gray-700" />
+          <StatCard label={t("marketplace.withError", "Com erro")} value={stats.error} icon={AlertCircle}
             color="bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" />
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-1 border-b border-gray-200 dark:border-gray-700">
+      <div className="flex gap-1 border-b border-[var(--border)]">
         {(["catalog", "installed"] as Tab[]).map((t_) => (
           <button
             key={t_}
@@ -183,10 +185,10 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
               tab === t_
                 ? "border-teal-600 text-teal-700 dark:text-teal-400"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400"
+                : "border-transparent text-gray-500 hover:text-gray-700"
             }`}
           >
-            {t_ === "catalog" ? "Catálogo" : `Instaladas (${stats?.installed ?? 0})`}
+            {t_ === "catalog" ? t("marketplace.tabCatalog", "Catálogo") : `${t("marketplace.tabInstalled", "Instaladas")} (${stats?.installed ?? 0})`}
           </button>
         ))}
       </div>
@@ -203,16 +205,16 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                   categoryFilter === cat
                     ? "bg-teal-600 text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300"
+                    : "bg-gray-100 text-gray-600 hover:bg-[var(--surface-2)]"
                 }`}
               >
-                {cat === "all" ? "Todas" : (CATEGORY_LABELS[cat] ?? cat)}
+                {cat === "all" ? t("common.all", "Todas") : t(`marketplace.categories.${cat}`, CATEGORY_LABELS[cat] ?? cat)}
               </button>
             ))}
           </div>
 
           {qCatalog.isLoading && (
-            <div className="text-sm text-gray-500 dark:text-gray-400">Carregando catálogo…</div>
+            <div className="text-sm text-[var(--text-muted)]">{t("marketplace.loadingCatalog", "Carregando catálogo…")}</div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -222,16 +224,16 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
               return (
                 <div
                   key={integration.integration_id}
-                  className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 flex flex-col gap-3"
+                  className="bg-[var(--surface)] rounded-lg border border-[var(--border)] p-4 flex flex-col gap-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="text-2xl">{integration.icon_emoji}</span>
                       <div>
-                        <div className="font-medium text-gray-900 dark:text-white text-sm">
+                        <div className="font-medium text-[var(--text)] text-sm">
                           {integration.name}
                         </div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400">
+                        <div className="text-xs text-[var(--text-muted)]">
                           {integration.vendor}
                         </div>
                       </div>
@@ -241,7 +243,7 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                     </span>
                   </div>
 
-                  <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed flex-1">
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed flex-1">
                     {integration.description}
                   </p>
 
@@ -286,11 +288,11 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
       {tab === "installed" && (
         <div className="space-y-3">
           {qInstalled.isLoading && (
-            <div className="text-sm text-gray-500 dark:text-gray-400">Carregando instalações…</div>
+            <div className="text-sm text-[var(--text-muted)]">Carregando instalações…</div>
           )}
 
           {(qInstalled.data ?? []).length === 0 && !qInstalled.isLoading && (
-            <div className="text-center py-12 text-gray-500 dark:text-gray-400">
+            <div className="text-center py-12 text-[var(--text-muted)]">
               <ShoppingBag size={40} className="mx-auto mb-3 opacity-30" />
               <p className="text-sm">Nenhuma integração instalada.</p>
               <p className="text-xs mt-1">Acesse o catálogo para instalar.</p>
@@ -300,18 +302,18 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
           {(qInstalled.data ?? []).map((inst) => (
             <div
               key={inst.id}
-              className="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4"
+              className="bg-[var(--surface)] rounded-lg border border-[var(--border)] p-4"
             >
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3">
                   <span className="text-xl">{inst.icon_emoji}</span>
                   <div>
-                    <div className="font-medium text-gray-900 dark:text-white text-sm flex items-center gap-1.5">
+                    <div className="font-medium text-[var(--text)] text-sm flex items-center gap-1.5">
                       {inst.name}
                       {stateIcon(inst.state)}
                     </div>
-                    <div className="text-xs text-gray-500 dark:text-gray-400">
-                      {CATEGORY_LABELS[inst.category] ?? inst.category} · Instalada {fmt.d(inst.installed_at)}
+                    <div className="text-xs text-[var(--text-muted)]">
+                      {t(`marketplace.categories.${inst.category}`, CATEGORY_LABELS[inst.category] ?? inst.category)} · {t("marketplace.installedOn", "Instalada")} {fmt.d(inst.installed_at)}
                     </div>
                   </div>
                 </div>
@@ -325,34 +327,38 @@ export function MarketplacePage({ tenantId }: { tenantId: string }) {
                     }
                     className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-md border transition-colors ${
                       inst.state === "active"
-                        ? "border-gray-300 text-gray-600 hover:border-red-300 hover:text-red-600 dark:border-gray-600 dark:text-gray-400"
+                        ? "border-gray-300 text-gray-600 hover:border-red-300 hover:text-red-600"
                         : "border-green-300 text-green-600 hover:bg-green-50 dark:border-green-700 dark:text-green-400"
                     }`}
                   >
                     <Settings size={11} />
-                    {inst.state === "active" ? "Desativar" : "Ativar"}
+                    {inst.state === "active" ? t("marketplace.deactivate", "Desativar") : t("marketplace.activate", "Ativar")}
                   </button>
                   <button
-                    onClick={() => {
-                      if (confirm(`Desinstalar ${inst.name}?`)) {
-                        mutUninstall.mutate(inst.integration_id);
-                      }
-                    }}
+                    onClick={() => setUninstallTarget(inst.integration_id)}
                     className="flex items-center gap-1 px-2.5 py-1 text-xs text-red-600 border border-red-200 rounded-md hover:bg-red-50 dark:border-red-800 dark:text-red-400"
                   >
-                    <Trash2 size={11} /> Remover
+                    <Trash2 size={11} /> {t("marketplace.remove", "Remover")}
                   </button>
                 </div>
               </div>
               {inst.error_detail && (
                 <div className="mt-2 text-xs text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 rounded p-2">
-                  Erro: {inst.error_detail}
+                  {t("common.error", "Erro")}: {inst.error_detail}
                 </div>
               )}
             </div>
           ))}
         </div>
       )}
+      <ConfirmModal
+        open={!!uninstallTarget}
+        title={t("marketplace.uninstallTitle", "Desinstalar integração")}
+        message={t("common.confirmDelete", "Tem certeza? Esta ação não pode ser desfeita.")}
+        confirmLabel={t("marketplace.uninstall", "Desinstalar")}
+        onConfirm={() => { mutUninstall.mutate(uninstallTarget!); setUninstallTarget(null); }}
+        onCancel={() => setUninstallTarget(null)}
+      />
     </div>
   );
 }

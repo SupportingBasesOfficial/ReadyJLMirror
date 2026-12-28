@@ -214,7 +214,7 @@ export function AlertDetail({
           {(sevClass ?? "unknown").toUpperCase()}
         </Badge>
         {isAcknowledged && (
-          <Badge variant="info">Reconhecido</Badge>
+          <Badge variant="info">{t("alertDetail.acknowledged", "Reconhecido")}</Badge>
         )}
         {canOperate && (
           <div className="flex gap-2 ml-auto flex-wrap">
@@ -301,7 +301,7 @@ export function AlertDetail({
               ? <ChevronDown className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />
               : <ChevronRight className="w-4 h-4 text-[var(--text-muted)] flex-shrink-0" />}
             <Clock className="w-4 h-4 text-[var(--brand)] flex-shrink-0" />
-            <span className="text-sm font-medium">Timeline de Ações</span>
+            <span className="text-sm font-medium">{t("alertDetail.timeline_title", "Timeline de Ações")}</span>
             {timelineQ.data && (
               <span className="ml-auto text-[10px] font-mono text-[var(--text-muted)] mr-1">
                 {timelineQ.data.timeline.length} evento{timelineQ.data.timeline.length !== 1 ? "s" : ""}
@@ -312,13 +312,13 @@ export function AlertDetail({
         {timelineOpen && (
           <div className="px-4 pb-4">
             {timelineQ.isLoading && <div className="flex justify-center py-3"><Spinner /></div>}
-            {timelineQ.isError && <p className="text-xs text-[var(--red)]">Falha ao carregar timeline.</p>}
+            {timelineQ.isError && <p className="text-xs text-[var(--red)]">{t("alertDetail.timeline_error", "Falha ao carregar timeline.")}</p>}
             {timelineQ.data && (
               <>
                 {timelineQ.data.current_action.action !== "no_human_action_required" && (
                   <div className="mb-3 flex items-center gap-2 bg-[var(--surface-2)] rounded-lg px-3 py-2 text-xs">
                     <UserCheck className="w-3.5 h-3.5 text-[var(--brand)] flex-shrink-0" />
-                    <span className="text-[var(--text-muted)]">Ação atual:</span>
+                    <span className="text-[var(--text-muted)]">{t("alertDetail.current_action", "Ação atual:")}</span>
                     <span className="font-mono font-medium">{timelineQ.data.current_action.action}</span>
                     {timelineQ.data.current_action.owner && (
                       <span className="text-[var(--text-muted)]">→ {timelineQ.data.current_action.owner}</span>
@@ -326,7 +326,7 @@ export function AlertDetail({
                   </div>
                 )}
                 {timelineQ.data.timeline.length === 0 ? (
-                  <p className="text-xs text-[var(--text-muted)]">Nenhuma ação de operador registrada.</p>
+                  <p className="text-xs text-[var(--text-muted)]">{t("alertDetail.no_operator_actions", "Nenhuma ação de operador registrada.")}</p>
                 ) : (
                   <ol className="relative border-l border-[var(--border)] space-y-0 ml-1">
                     {timelineQ.data.timeline.map((ev, i) => {
@@ -336,11 +336,11 @@ export function AlertDetail({
                         ev.kind === "acknowledged" ? CheckCircle2 :
                         Eye;
                       const label =
-                        ev.kind === "action_assigned" ? `Ação atribuída: ${ev.action ?? ""}${ev.owner ? ` → ${ev.owner}` : ""}` :
-                        ev.kind === "action_ended" ? `Ação encerrada${ev.reason ? ` (${ev.reason})` : ""}` :
-                        ev.kind === "acknowledged" ? `Reconhecido${ev.principal_id ? ` por ${ev.principal_id}` : ""}` :
-                        ev.kind === "visibility_required" ? `Visibilidade exigida${ev.viewer ? ` de ${ev.viewer}` : ""}${ev.side ? ` (${ev.side})` : ""}` :
-                        `Visibilidade confirmada${ev.viewer ? ` por ${ev.viewer}` : ""}`;
+                        ev.kind === "action_assigned" ? `${t("alertDetail.timeline.action_assigned", "Ação atribuída")}: ${ev.action ?? ""}${ev.owner ? ` → ${ev.owner}` : ""}` :
+                        ev.kind === "action_ended" ? `${t("alertDetail.timeline.action_ended", "Ação encerrada")}${ev.reason ? ` (${ev.reason})` : ""}` :
+                        ev.kind === "acknowledged" ? `${t("alertDetail.timeline.acknowledged", "Reconhecido")}${ev.principal_id ? ` ${t("common.by", "por")} ${ev.principal_id}` : ""}` :
+                        ev.kind === "visibility_required" ? `${t("alertDetail.timeline.visibility_required", "Visibilidade exigida")}${ev.viewer ? ` ${t("common.from", "de")} ${ev.viewer}` : ""}${ev.side ? ` (${ev.side})` : ""}` :
+                        `${t("alertDetail.timeline.visibility_confirmed", "Visibilidade confirmada")}${ev.viewer ? ` ${t("common.by", "por")} ${ev.viewer}` : ""}`;
                       return (
                         <li key={`${ev.id}-${i}`} className="ml-4 pb-4 last:pb-0">
                           <span className="absolute -left-[7px] flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[var(--surface)] border border-[var(--border)]">
@@ -362,7 +362,7 @@ export function AlertDetail({
 
       {/* Operator notes */}
       <Card>
-        <CardHeader><span className="text-sm font-medium">Notas do operador</span></CardHeader>
+        <CardHeader><span className="text-sm font-medium">{t("alertDetail.operator_notes", "Notas do operador")}</span></CardHeader>
         <div className="space-y-2 p-3">
           <textarea
             value={noteText}
@@ -411,13 +411,13 @@ export function AlertDetail({
                 : inc.lifecycle_state === "resolved" ? "info"
                 : "muted"
               }>
-                {{ open: "Aberto", in_progress: "Em andamento", resolved: "Resolvido", closed: "Fechado" }[inc.lifecycle_state] ?? inc.lifecycle_state}
+                {{ open: t("alertDetail.inc_open", "Aberto"), in_progress: t("alertDetail.inc_in_progress", "Em andamento"), resolved: t("alertDetail.inc_resolved", "Resolvido"), closed: t("alertDetail.inc_closed", "Fechado") }[inc.lifecycle_state] ?? inc.lifecycle_state}
               </Badge>
             </div>
           ))}
           {incidentsQ.isSuccess && incidentsQ.data.length === 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-[var(--text-muted)]">Nenhum incidente vinculado.</p>
+              <p className="text-xs text-[var(--text-muted)]">{t("alertDetail.no_incidents", "Nenhum incidente vinculado.")}</p>
               {canOperate && (
                 <div className="flex gap-2">
                   <input
@@ -463,7 +463,7 @@ export function AlertDetail({
           kbQuery.isLoading
             ? <div className="flex justify-center py-3"><Spinner /></div>
             : kbArticles.length === 0
-              ? <p className="text-xs text-[var(--text-muted)] px-4 pb-3">Nenhum artigo encontrado para este alerta.</p>
+              ? <p className="text-xs text-[var(--text-muted)] px-4 pb-3">{t("alertDetail.no_kb_articles", "Nenhum artigo encontrado para este alerta.")}</p>
               : (
                 <ul className="space-y-1 px-4 pb-3">
                   {kbArticles.map((article) => (

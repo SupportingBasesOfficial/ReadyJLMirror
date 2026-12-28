@@ -11,7 +11,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
@@ -35,10 +35,10 @@ def _principal(request: Request) -> str:
 
 
 class CreateBaseline(BaseModel):
-    source_id: str
-    resource_ref: str
-    config_key: str
-    expected_value: str
+    source_id: str = Field(..., max_length=255)
+    resource_ref: str = Field(..., max_length=255)
+    config_key: str = Field(..., max_length=255)
+    expected_value: str = Field(..., max_length=4096)
 
 
 # ── Baselines ──────────────────────────────────────────────────────────────
@@ -93,7 +93,7 @@ async def create_baseline(request: Request, body: CreateBaseline) -> dict:
     return {"baseline_id": baseline_id, "status": "ok"}
 
 
-@router.delete("/baselines/{baseline_id}")
+@router.delete("/baselines/{baseline_id}", status_code=200)
 async def delete_baseline(request: Request, baseline_id: str) -> dict:
     tenant_id = _require_tenant(request)
     actor = _principal(request)
@@ -112,7 +112,7 @@ async def delete_baseline(request: Request, baseline_id: str) -> dict:
             subject_type="config_baseline", subject_id=baseline_id,
         )
         await conn.commit()
-    return {"baseline_id": baseline_id, "deleted": True}
+    return {"deleted": True, "baseline_id": baseline_id}
 
 
 # ── Scan ───────────────────────────────────────────────────────────────────

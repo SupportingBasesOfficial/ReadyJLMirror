@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFmt } from "@/hooks/usePreferences";
+import { useTranslation } from "react-i18next";
 import {
   AreaChart, Area,
   XAxis, YAxis, Tooltip,
@@ -297,6 +298,7 @@ function PeriodPicker({
   customRange?: CustomRange;
   onCustomRange: (r: CustomRange) => void;
 }) {
+  const { t } = useTranslation();
   const now = Math.floor(Date.now() / 1000);
   const defaultFrom = customRange?.from ?? now - 86_400;
   const defaultTill = customRange?.till ?? now;
@@ -339,14 +341,14 @@ function PeriodPicker({
               ? "bg-[var(--surface)] text-[var(--brand)] shadow-sm"
               : "text-[var(--text-muted)] hover:text-[var(--text)]",
           ].join(" ")}
-          title="Selecionar intervalo personalizado"
+          title={t("device.period.customTitle","Selecionar intervalo personalizado")}
         >
           <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <rect x="2" y="2" width="12" height="12" rx="2" />
             <line x1="5" y1="1" x2="5" y2="4" /><line x1="11" y1="1" x2="11" y2="4" />
             <line x1="2" y1="6" x2="14" y2="6" />
           </svg>
-          {value === "custom" ? "Personalizado" : "…"}
+          {value === "custom" ? t("device.period.customLabel","Personalizado") : "…"}
         </button>
       </div>
 
@@ -356,10 +358,10 @@ function PeriodPicker({
                      bg-[var(--surface)] shadow-xl p-3 flex flex-col gap-2 min-w-[260px]"
         >
           <p className="text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider mb-1">
-            Intervalo personalizado
+            {t("device.period.panelTitle","Intervalo personalizado")}
           </p>
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] text-[var(--text-muted)]">De</span>
+            <span className="text-[10px] text-[var(--text-muted)]">{t("device.period.from","De")}</span>
             <input
               type="datetime-local"
               value={draftFrom}
@@ -369,7 +371,7 @@ function PeriodPicker({
             />
           </label>
           <label className="flex flex-col gap-1">
-            <span className="text-[10px] text-[var(--text-muted)]">Até</span>
+            <span className="text-[10px] text-[var(--text-muted)]">{t("device.period.till","Até")}</span>
             <input
               type="datetime-local"
               value={draftTill}
@@ -384,14 +386,14 @@ function PeriodPicker({
               className="flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold
                          bg-[var(--brand)] text-white hover:opacity-90 transition-opacity"
             >
-              Aplicar
+              {t("device.period.apply","Aplicar")}
             </button>
             <button
               onClick={() => setOpen(false)}
               className="px-3 py-1.5 rounded-lg text-xs border border-[var(--border)]
                          text-[var(--text-muted)] hover:text-[var(--text)] transition-colors"
             >
-              Cancelar
+              {t("common.cancel","Cancelar")}
             </button>
           </div>
         </div>
@@ -475,14 +477,15 @@ function MetricChart({
 
   const effectivePeriodSec = windowFrom && windowTill ? windowTill - windowFrom : periodSec;
 
+  const { t: tChart } = useTranslation();
   if (q.isLoading) return <div className="flex justify-center py-6"><Spinner className="w-4 h-4" /></div>;
   if (q.isError || !q.data?.items?.length) {
-    return <p className="text-xs text-[var(--text-muted)] text-center py-4">Sem dados no período.</p>;
+    return <p className="text-xs text-[var(--text-muted)] text-center py-4">{tChart("device.chart.noData","Sem dados no período.")}</p>;
   }
 
   const data = toChartData(q.data.items);
   if (data.length === 0) {
-    return <p className="text-xs text-[var(--text-muted)] text-center py-4">Sem valores numéricos.</p>;
+    return <p className="text-xs text-[var(--text-muted)] text-center py-4">{tChart("device.chart.noNumeric","Sem valores numéricos.")}</p>;
   }
 
   const tickFmt = makeTickFmt(effectivePeriodSec);
@@ -495,13 +498,13 @@ function MetricChart({
           {thresholds.warning !== undefined && (
             <span className="flex items-center gap-1">
               <span style={{ width: 18, height: 2, background: "#f59e0b", display: "inline-block", borderRadius: 1 }} />
-              <span className="text-[var(--text-muted)]">Alerta {thresholds.warning}%</span>
+              <span className="text-[var(--text-muted)]">{tChart("device.chart.alert","Alerta")} {thresholds.warning}%</span>
             </span>
           )}
           {thresholds.critical !== undefined && (
             <span className="flex items-center gap-1">
               <span style={{ width: 18, height: 2, background: "#ef4444", display: "inline-block", borderRadius: 1 }} />
-              <span className="text-[var(--text-muted)]">Crítico {thresholds.critical}%</span>
+              <span className="text-[var(--text-muted)]">{tChart("device.chart.critical","Crítico")} {thresholds.critical}%</span>
             </span>
           )}
         </div>
@@ -578,6 +581,7 @@ function DualNetChart({
   windowFrom?: number;
   windowTill?: number;
 }) {
+  const { t: tNet } = useTranslation();
   const [focus, setFocus] = useState<NetFocus>("both");
   const periodSec = PERIODS.find(p => p.key === period)?.sec ?? 86_400;
   const effectivePeriodSec = windowFrom && windowTill ? windowTill - windowFrom : periodSec;
@@ -606,7 +610,7 @@ function DualNetChart({
   const data  = allTs.map(t => ({ t, in: inMap.get(t), out: outMap.get(t) }));
 
   if (data.length === 0) {
-    return <p className="text-xs text-[var(--text-muted)] text-center py-4">Sem dados no período.</p>;
+    return <p className="text-xs text-[var(--text-muted)] text-center py-4">{tNet("device.chart.noData","Sem dados no período.")}</p>;
   }
 
   const tickFmt = makeTickFmt(effectivePeriodSec);
@@ -618,14 +622,14 @@ function DualNetChart({
   const outOpacity = focus === "in"   ? 0.15 : 1;
 
   const netFormatter = (v: number, key?: string) =>
-    `${key === "in" ? "▼ Entrada" : "▲ Saída"}: ${fmtNumber(v, unitIn)}`;
+    `${key === "in" ? tNet("device.net.in","▼ Entrada") : tNet("device.net.out","▲ Saída")}: ${fmtNumber(v, unitIn)}`;
 
   return (
     <div>
       {/* Focus toggle */}
       <div className="flex items-center gap-1.5 mb-3">
         {(["both", "in", "out"] as NetFocus[]).map(f => {
-          const label = f === "both" ? "Ambos" : f === "in" ? "▼ Entrada" : "▲ Saída";
+          const label = f === "both" ? tNet("device.net.both","Ambos") : f === "in" ? tNet("device.net.in","▼ Entrada") : tNet("device.net.out","▲ Saída");
           const active = focus === f;
           const color  = f === "in" ? inStroke : f === "out" ? outStroke : undefined;
           return (
@@ -644,8 +648,8 @@ function DualNetChart({
           );
         })}
         <div className="ml-auto flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-          <span style={{ color: inStroke  }}>■</span><span>Entrada</span>
-          <span style={{ color: outStroke }}>■</span><span>Saída</span>
+          <span style={{ color: inStroke  }}>■</span><span>{tNet("device.net.inLabel","Entrada")}</span>
+          <span style={{ color: outStroke }}>■</span><span>{tNet("device.net.outLabel","Saída")}</span>
         </div>
       </div>
 
@@ -1000,6 +1004,7 @@ function SectionHeader({
   hidden: boolean;
   onToggleHidden: () => void;
 }) {
+  const { t: tSec } = useTranslation();
   return (
     <div className="flex items-center gap-2 flex-wrap group/sec">
       <span className="text-sm font-semibold flex-1" style={{ color: "var(--text)" }}>{label}</span>
@@ -1008,7 +1013,7 @@ function SectionHeader({
         <button
           onClick={onMoveUp}
           disabled={!canMoveUp}
-          title="Mover seção para cima"
+          title={tSec("device.section.moveUp","Mover seção para cima")}
           className="p-1 rounded text-xs disabled:opacity-30 hover:bg-[var(--surface-2)] transition-colors"
           style={{ color: "var(--text-muted)" }}
         >
@@ -1019,7 +1024,7 @@ function SectionHeader({
         <button
           onClick={onMoveDown}
           disabled={!canMoveDown}
-          title="Mover seção para baixo"
+          title={tSec("device.section.moveDown","Mover seção para baixo")}
           className="p-1 rounded text-xs disabled:opacity-30 hover:bg-[var(--surface-2)] transition-colors"
           style={{ color: "var(--text-muted)" }}
         >
@@ -1029,7 +1034,7 @@ function SectionHeader({
         </button>
         <button
           onClick={onToggleHidden}
-          title={hidden ? "Mostrar seção" : "Ocultar seção"}
+          title={hidden ? tSec("device.section.show","Mostrar seção") : tSec("device.section.hide","Ocultar seção")}
           className="p-1 rounded text-xs hover:bg-[var(--surface-2)] transition-colors"
           style={{ color: hidden ? "var(--brand)" : "var(--text-muted)" }}
         >
@@ -1065,6 +1070,7 @@ export function DeviceDetail({
   resourceId: string;
   onBack: () => void;
 }) {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [period, setPeriod]             = useState<PeriodKey>("24h");
@@ -1074,6 +1080,13 @@ export function DeviceDetail({
   const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [sectionOrder, setSectionOrder] = useState<SectionId[]>(DEFAULT_SECTION_ORDER);
   const [hiddenSections, setHiddenSections] = useState<Set<SectionId>>(new Set());
+  const SECTION_LABELS: Record<string, string> = {
+    overview:  t("device.sections.overview",  "Visão Geral"),
+    problems:  t("device.sections.problems",  "Problemas Ativos"),
+    inventory: t("device.sections.inventory", "Dados do Dispositivo"),
+    tags:      t("device.sections.tags",      "Grupos & Tags"),
+    metrics:   t("device.sections.metrics",   "Todas as Métricas"),
+  };
   const layoutSaveTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const chartWindowFrom = period === "custom" ? customRange?.from : undefined;
@@ -1213,9 +1226,9 @@ export function DeviceDetail({
     return (
       <div>
         <button onClick={onBack} className="text-xs text-[var(--brand)] hover:underline mb-3 block">
-          ← Inventário
+          ← {t("device.back","Inventário")}
         </button>
-        <p className="text-xs text-[var(--red)]">Falha ao carregar dispositivo.</p>
+        <p className="text-xs text-[var(--red)]">{t("device.loadError","Falha ao carregar dispositivo.")}</p>
       </div>
     );
   }
@@ -1271,7 +1284,7 @@ export function DeviceDetail({
           <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <path d="M10 3L5 8l5 5"/>
           </svg>
-          Inventário
+          {t("device.back","Inventário")}
         </button>
 
         {/* Device name + status */}
@@ -1284,15 +1297,15 @@ export function DeviceDetail({
               </h2>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <Badge variant={availVariant(agentAvail)}>
-                  {agentAvail === "available" ? "Online" : agentAvail === "unavailable" ? "Offline" : "Sem dados"}
+                  {agentAvail === "available" ? t("device.status.online","Online") : agentAvail === "unavailable" ? t("device.status.offline","Offline") : t("device.status.noData","Sem dados")}
                 </Badge>
                 {inMaintenance && (
                   <Badge variant="warning">
-                    Manutenção{ev?.maintenance_type === "no_data" ? " (sem coleta)" : ""}
+                    {t("device.status.maintenance","Manutenção")}{ev?.maintenance_type === "no_data" ? t("device.status.maintenanceNoData"," (sem coleta)") : ""}
                   </Badge>
                 )}
-                {isDisabled && <Badge variant="muted">Desabilitado</Badge>}
-                {r.presence_state === "removed" && <Badge variant="muted">Removido</Badge>}
+                {isDisabled && <Badge variant="muted">{t("device.status.disabled","Desabilitado")}</Badge>}
+                {r.presence_state === "removed" && <Badge variant="muted">{t("device.status.removed","Removido")}</Badge>}
               </div>
             </div>
           </div>
@@ -1316,7 +1329,7 @@ export function DeviceDetail({
                   <polyline points="15 15 15 11.5 11.5 11.5"/>
                 </svg>
               )}
-              Atualizar
+              {t("device.refresh","Atualizar")}
             </button>
           </div>
         </div>
@@ -1334,7 +1347,7 @@ export function DeviceDetail({
             minWidth: 100,
           }}>
             <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: activeProblems.length > 0 ? "#ef4444" : "var(--text-muted)" }}>
-              Problemas ativos
+              {t("device.kpi.activeProblems","Problemas ativos")}
             </div>
             <div className="text-xl font-bold tabular-nums leading-none" style={{ color: activeProblems.length > 0 ? "#ef4444" : "var(--text-muted)" }}>
               {problemsQ.isLoading ? <Spinner className="w-4 h-4" /> : activeProblems.length}
@@ -1349,7 +1362,7 @@ export function DeviceDetail({
             padding: "8px 14px",
             minWidth: 80,
           }}>
-            <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Métricas</div>
+            <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>{t("device.kpi.metrics","Métricas")}</div>
             <div className="text-xl font-bold tabular-nums leading-none" style={{ color: "var(--text)" }}>
               {currentQ.isLoading ? <Spinner className="w-4 h-4" /> : allMetrics.length || "—"}
             </div>
@@ -1362,7 +1375,7 @@ export function DeviceDetail({
               borderRadius: "var(--radius-md)",
               padding: "8px 14px",
             }}>
-              <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Endereço IP</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>{t("device.kpi.ipAddress","Endereço IP")}</div>
               <div className="text-sm font-mono font-medium leading-none" style={{ color: "var(--text)" }}>{primaryIface.ip}</div>
             </div>
           )}
@@ -1375,7 +1388,7 @@ export function DeviceDetail({
               padding: "8px 14px",
               maxWidth: 220,
             }}>
-              <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Sistema</div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>{t("device.kpi.system","Sistema")}</div>
               <div className="text-sm font-medium truncate leading-none" style={{ color: "var(--text)" }}>{inv.os}</div>
             </div>
           )}
@@ -1386,7 +1399,7 @@ export function DeviceDetail({
         const isHidden = hiddenSections.has(sId);
         const def = SECTION_DEFS.find(d => d.id === sId)!;
         const ctrl = {
-          id: sId, label: def.label, hidden: isHidden,
+          id: sId, label: SECTION_LABELS[sId] ?? def.label, hidden: isHidden,
           canMoveUp: idx > 0, canMoveDown: idx < sectionOrder.length - 1,
           onMoveUp: () => moveSection(sId, -1),
           onMoveDown: () => moveSection(sId, 1),
@@ -1419,7 +1432,7 @@ export function DeviceDetail({
                   )}
                   {memMetric && (
                     <OverviewChartCard
-                      title="Memória"
+                      title={t("device.overviewTitles.memory","Memória")}
                       value={fmtMetricValue(memMetric.value, memMetric.unit)}
                       unit={memMetric.unit}
                       accent="mem"
@@ -1432,7 +1445,7 @@ export function DeviceDetail({
                   )}
                   {diskMetric && (
                     <OverviewChartCard
-                      title="Disco"
+                      title={t("device.overviewTitles.disk","Disco")}
                       value={fmtMetricValue(diskMetric.value, diskMetric.unit)}
                       unit={diskMetric.unit}
                       accent="disk"
@@ -1444,7 +1457,7 @@ export function DeviceDetail({
                     </OverviewChartCard>
                   )}
                   {netInMetric && netOutMetric && (
-                    <OverviewChartCard title="Rede" accent="net_in">
+                    <OverviewChartCard title={t("device.overviewTitles.network","Rede")} accent="net_in">
                       <DualNetChart
                         sourceId={sourceId}
                         metricIdIn={netInMetric.metric_definition_id}
@@ -1476,25 +1489,25 @@ export function DeviceDetail({
               <Card>
                 <CardHeader><SectionHeader {...ctrl} /></CardHeader>
                 <dl>
-                  <KV label="Endereço IP"    value={primaryIface?.ip} />
-                  <KV label="DNS"            value={primaryIface?.dns} />
-                  <KV label="Porta"          value={primaryIface?.port} />
-                  <KV label="Protocolo"      value={primaryIface?.interface_type} />
-                  <KV label="Sistema op."    value={inv?.os_full ?? inv?.os} />
-                  <KV label="Fabricante"     value={inv?.vendor} />
-                  <KV label="Modelo"         value={inv?.model} />
-                  <KV label="Tipo"           value={inv?.device_type} />
-                  <KV label="Hardware"       value={inv?.hardware_full ?? inv?.hardware} />
-                  <KV label="Serial"         value={inv?.serial_primary} />
-                  <KV label="Asset tag"      value={inv?.asset_tag} />
-                  <KV label="MAC primário"   value={inv?.mac_primary} />
-                  <KV label="MAC secundário" value={inv?.mac_secondary} />
-                  <KV label="Último visto"   value={fmt.dt(r.last_observed_at)} />
+                  <KV label={t("device.inv.ipAddress","Endereço IP")}    value={primaryIface?.ip} />
+                  <KV label={t("device.inv.dns","DNS")}            value={primaryIface?.dns} />
+                  <KV label={t("device.inv.port","Porta")}          value={primaryIface?.port} />
+                  <KV label={t("device.inv.protocol","Protocolo")}      value={primaryIface?.interface_type} />
+                  <KV label={t("device.inv.os","Sistema op.")}    value={inv?.os_full ?? inv?.os} />
+                  <KV label={t("device.inv.vendor","Fabricante")}     value={inv?.vendor} />
+                  <KV label={t("device.inv.model","Modelo")}         value={inv?.model} />
+                  <KV label={t("device.inv.type","Tipo")}           value={inv?.device_type} />
+                  <KV label={t("device.inv.hardware","Hardware")}       value={inv?.hardware_full ?? inv?.hardware} />
+                  <KV label={t("device.inv.serial","Serial")}         value={inv?.serial_primary} />
+                  <KV label={t("device.inv.assetTag","Asset tag")}      value={inv?.asset_tag} />
+                  <KV label={t("device.inv.macPrimary","MAC primário")}   value={inv?.mac_primary} />
+                  <KV label={t("device.inv.macSecondary","MAC secundário")} value={inv?.mac_secondary} />
+                  <KV label={t("device.inv.lastSeen","Último visto")}   value={fmt.dt(r.last_observed_at)} />
                 </dl>
               </Card>
 
               <Card>
-                <CardHeader><span className="text-sm font-semibold">Localização e contato</span></CardHeader>
+                <CardHeader><span className="text-sm font-semibold">{t("device.location.title","Localização e contato")}</span></CardHeader>
                 {(() => {
                   const hasLocationData = inv && (
                     inv.location || inv.site_rack || inv.site_city || inv.site_notes ||
@@ -1506,7 +1519,7 @@ export function DeviceDetail({
                   if (!hasLocationData) {
                     return (
                       <p className="text-xs text-[var(--text-muted)] italic">
-                        Nenhum dado de localização cadastrado no inventário do Zabbix.
+                        {t("device.location.empty","Nenhum dado de localização cadastrado no inventário do Zabbix.")}
                       </p>
                     );
                   }
@@ -1525,7 +1538,7 @@ export function DeviceDetail({
                       {hasCoords && (
                         <div className="mb-3 rounded-lg overflow-hidden border border-[var(--border)]" style={{ height: 180 }}>
                           <iframe
-                            title="Mapa de localização"
+                            title={t("device.location.mapTitle","Mapa de localização")}
                             width="100%"
                             height="180"
                             style={{ border: 0, display: "block" }}
@@ -1535,25 +1548,25 @@ export function DeviceDetail({
                         </div>
                       )}
                       <dl>
-                        <KV label="Local"         value={inv?.location} />
-                        <KV label="Endereço"      value={inv?.site_address_a} />
-                        <KV label="Estado"        value={inv?.site_state} />
-                        <KV label="País"          value={inv?.site_country} />
-                        <KV label="Rack"          value={inv?.site_rack} />
-                        <KV label="Cidade"        value={inv?.site_city} />
+                        <KV label={t("device.location.location","Local")}         value={inv?.location} />
+                        <KV label={t("device.location.address","Endereço")}      value={inv?.site_address_a} />
+                        <KV label={t("device.location.state","Estado")}        value={inv?.site_state} />
+                        <KV label={t("device.location.country","País")}          value={inv?.site_country} />
+                        <KV label={t("device.location.rack","Rack")}          value={inv?.site_rack} />
+                        <KV label={t("device.location.city","Cidade")}        value={inv?.site_city} />
                         {hasCoords && (
-                          <KV label="Coordenadas" value={`${lat?.toFixed(6)}, ${lon?.toFixed(6)}`} />
+                          <KV label={t("device.location.coords","Coordenadas")} value={`${lat?.toFixed(6)}, ${lon?.toFixed(6)}`} />
                         )}
-                        <KV label="Observações"   value={inv?.site_notes} />
-                        <KV label="Contato"       value={inv?.contact} />
-                        <KV label="Responsável 1" value={inv?.poc_1_name} />
-                        <KV label="E-mail 1"      value={inv?.poc_1_email} />
-                        <KV label="Telefone 1"    value={inv?.poc_1_phone} />
-                        <KV label="Responsável 2" value={inv?.poc_2_name} />
-                        <KV label="E-mail 2"      value={inv?.poc_2_email} />
+                        <KV label={t("device.location.notes","Observações")}   value={inv?.site_notes} />
+                        <KV label={t("device.location.contact","Contato")}       value={inv?.contact} />
+                        <KV label={t("device.location.poc1","Responsável 1")} value={inv?.poc_1_name} />
+                        <KV label={t("device.location.email1","E-mail 1")}      value={inv?.poc_1_email} />
+                        <KV label={t("device.location.phone1","Telefone 1")}    value={inv?.poc_1_phone} />
+                        <KV label={t("device.location.poc2","Responsável 2")} value={inv?.poc_2_name} />
+                        <KV label={t("device.location.email2","E-mail 2")}      value={inv?.poc_2_email} />
                         {(inv?.url_a || inv?.url_b || inv?.url_c) && (
                           <KV
-                            label="Acesso remoto"
+                            label={t("device.location.remoteAccess","Acesso remoto")}
                             value={
                               <span className="flex flex-wrap gap-2">
                                 {inv?.url_a && <a href={inv.url_a} target="_blank" rel="noreferrer" className="text-[var(--brand)] underline">{inv.url_a}</a>}
@@ -1565,7 +1578,7 @@ export function DeviceDetail({
                         )}
                         {googleMapsUrl && !hasCoords && (
                           <KV
-                            label="Ver no mapa"
+                            label={t("device.location.viewMap","Ver no mapa")}
                             value={<a href={googleMapsUrl} target="_blank" rel="noreferrer" className="text-[var(--brand)] underline text-xs">Abrir no Google Maps</a>}
                           />
                         )}
@@ -1585,14 +1598,14 @@ export function DeviceDetail({
                 {(ev?.interfaces?.length ?? 0) > 1 && (
                   <>
                     <div className="mt-4 mb-2 text-[10px] font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-                      Interfaces
+                      {t("device.location.interfaces","Interfaces")}
                     </div>
                     {ev!.interfaces!.map(iface => (
                       <div key={iface.interfaceid}
                         className="text-xs flex gap-2 py-1.5 border-b border-[var(--border)] last:border-0">
                         <span className="text-[var(--text-muted)] w-14 flex-shrink-0">{iface.interface_type}</span>
                         <span className="text-[var(--text)] font-mono">{iface.ip || iface.dns || "—"}</span>
-                        {iface.main && <span className="text-[var(--text-muted)]">(primário)</span>}
+                        {iface.main && <span className="text-[var(--text-muted)]">{t("device.location.primary","(primário)")}</span>}
                       </div>
                     ))}
                   </>
@@ -1600,12 +1613,12 @@ export function DeviceDetail({
 
                 {ev?.agent_error && (
                   <div className="mt-3 p-2.5 rounded-lg bg-[#3a1a1a] border border-[#4a2020]">
-                    <p className="text-xs text-[var(--red)]">Erro agente: {ev.agent_error}</p>
+                    <p className="text-xs text-[var(--red)]">{t("device.location.agentError","Erro agente: ")}{ev.agent_error}</p>
                   </div>
                 )}
                 {ev?.snmp_error && (
                   <div className="mt-2 p-2.5 rounded-lg bg-[#3a1a1a] border border-[#4a2020]">
-                    <p className="text-xs text-[var(--red)]">Erro SNMP: {ev.snmp_error}</p>
+                    <p className="text-xs text-[var(--red)]">{t("device.location.snmpError","Erro SNMP: ")}{ev.snmp_error}</p>
                   </div>
                 )}
               </Card>
@@ -1670,26 +1683,26 @@ export function DeviceDetail({
                 currentQ.isLoading ? (
                   <div className="flex justify-center py-8"><Spinner /></div>
                 ) : currentQ.isError ? (
-                  <p className="text-xs text-[var(--red)]">Falha ao carregar métricas.</p>
+                  <p className="text-xs text-[var(--red)]">{t("device.metrics.loadError","Falha ao carregar métricas.")}</p>
                 ) : gridMetrics.length === 0 ? (
                   <div className="text-xs text-[var(--text-muted)] space-y-2">
                     <p>
                       {allMetrics.length === 0
-                        ? "Nenhuma métrica coletada. O agente Zabbix pode estar inativo ou sem itens configurados neste host."
+                        ? t("device.metrics.none","Nenhuma métrica coletada. O agente Zabbix pode estar inativo ou sem itens configurados neste host.")
                         : allMetrics.length - overviewIds.size > 0
-                          ? "Todas as métricas estão com valor zero."
-                          : "Todas as métricas disponíveis já estão exibidas na seção Visão Geral acima."}
+                          ? t("device.metrics.allZero","Todas as métricas estão com valor zero.")
+                          : t("device.metrics.allInOverview","Todas as métricas disponíveis já estão exibidas na seção Visão Geral acima.")}
                     </p>
                     {allMetrics.length - overviewIds.size > 0 && (
                       <button onClick={() => changeHideZeros(false)} className="text-[var(--brand)] hover:underline">
-                        Mostrar todas
+                        {t("device.metrics.showAll","Mostrar todas")}
                       </button>
                     )}
                   </div>
                 ) : (
                   <>
                     <p className="text-xs text-[var(--text-muted)] mb-3">
-                      Clique em uma métrica numérica para ver o histórico.
+                      {t("device.metrics.clickHint","Clique em uma métrica numérica para ver o histórico.")}
                     </p>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                       {gridMetrics.map(m => (
@@ -1727,7 +1740,7 @@ export function DeviceDetail({
               ) : activeProblems.length === 0 ? (
                 <div className="flex items-center gap-2 py-2">
                   <span style={{ color: "#22c55e" }}>✓</span>
-                  <p className="text-xs text-[var(--text-muted)]">Nenhum problema ativo.</p>
+                  <p className="text-xs text-[var(--text-muted)]">{t("device.problems.none","Nenhum problema ativo.")}</p>
                 </div>
               ) : (
                 <ul className="space-y-2">
@@ -1743,7 +1756,7 @@ export function DeviceDetail({
                         <div className="min-w-0">
                           <p className="text-xs text-[var(--text)] leading-snug">{p.summary ?? "—"}</p>
                           <p className="text-[10px] text-[var(--text-muted)] mt-1 font-mono">
-                            Aberto {fmt.dt(p.opened_at)}
+                            {t("device.problems.openedAt","Aberto ")}{fmt.dt(p.opened_at)}
                           </p>
                         </div>
                       </div>

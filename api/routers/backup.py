@@ -1,8 +1,9 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime
 import uuid
+import json
 
 from shared.auth import _require_operate, _require_ctx
 from shared.db import db_connection
@@ -10,7 +11,7 @@ from shared.audit import record_audit_event
 
 router = APIRouter(prefix="/api/v1", tags=["backup"])
 
-VALID_TARGET_TYPES = {"local", "s3", "sftp", "nfs", "rsync"}
+VALID_TARGET_TYPES = {"local", "s3", "sftp", "nfs", "rsync", "filesystem"}
 VALID_STATUSES = {"pending", "running", "success", "failed", "cancelled"}
 
 
@@ -25,11 +26,11 @@ def _row_to_dict(keys, row):
 
 
 class JobCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    schedule_cron: Optional[str] = None
-    target_type: str = "local"
-    target_path: str = ""
+    name: str = Field(..., max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    schedule_cron: Optional[str] = Field(None, max_length=255)
+    target_type: str = Field("local", max_length=64)
+    target_path: str = Field("", max_length=2048)
     target_config: dict = {}
     pre_commands: List[str] = []
     post_commands: List[str] = []
@@ -67,11 +68,11 @@ class JobCreate(BaseModel):
 
 
 class JobUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    schedule_cron: Optional[str] = None
-    target_type: Optional[str] = None
-    target_path: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    schedule_cron: Optional[str] = Field(None, max_length=255)
+    target_type: Optional[str] = Field(None, max_length=64)
+    target_path: Optional[str] = Field(None, max_length=2048)
     target_config: Optional[dict] = None
     pre_commands: Optional[List[str]] = None
     post_commands: Optional[List[str]] = None
@@ -88,14 +89,14 @@ class JobUpdate(BaseModel):
 
 
 class SnapshotUpdate(BaseModel):
-    status: str
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    status: str = Field(..., max_length=64)
+    started_at: Optional[str] = Field(None, max_length=64)
+    finished_at: Optional[str] = Field(None, max_length=64)
     size_bytes: Optional[int] = None
-    checksum_sha256: Optional[str] = None
-    snapshot_path: Optional[str] = None
-    output: Optional[str] = None
-    error_message: Optional[str] = None
+    checksum_sha256: Optional[str] = Field(None, max_length=64)
+    snapshot_path: Optional[str] = Field(None, max_length=2048)
+    output: Optional[str] = Field(None, max_length=16384)
+    error_message: Optional[str] = Field(None, max_length=4096)
 
     @field_validator("status")
     @classmethod
@@ -107,11 +108,9 @@ class SnapshotUpdate(BaseModel):
 
 @router.get("/backup/jobs")
 async def list_jobs(request: Request):
-    access = await _require_ctx(request)
-    tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        rows = await conn.fetch("""
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute("""
             SELECT
                 j.job_id, j.name, j.description, j.schedule_cron,
                 j.target_type, j.target_path,
@@ -131,9 +130,11 @@ async def list_jobs(request: Request):
                 ORDER BY created_at DESC
                 LIMIT 1
             ) s ON TRUE
-            WHERE j.tenant_id = $1
+            WHERE j.tenant_id = %s
             ORDER BY j.name
-        """, tid)
+        """, (tid,))
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
         jobs = {}
         for r in rows:
             jid = str(r["job_id"])
@@ -160,158 +161,178 @@ async def list_jobs(request: Request):
                     } if r["last_snapshot_id"] else None,
                 }
         return list(jobs.values())
-    finally:
-        await conn.close()
 
 
 @router.post("/backup/jobs", status_code=201)
 async def create_job(request: Request, body: JobCreate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        row = await conn.fetchrow("""
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute("""
             INSERT INTO g1.backup_job
                 (tenant_id, name, description, schedule_cron, target_type, target_path,
                  target_config, pre_commands, post_commands, retention_days, max_snapshots,
                  enabled, created_by)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+            VALUES (%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s)
             RETURNING job_id, name, description, schedule_cron, target_type, target_path,
                       retention_days, max_snapshots, enabled, created_at
-        """, tid, body.name, body.description, body.schedule_cron,
-            body.target_type, body.target_path,
-            body.target_config, body.pre_commands, body.post_commands,
-            body.retention_days, body.max_snapshots, body.enabled, actor)
-        await record_audit_event(conn, tid, actor, "backup_job.create", str(row["job_id"]), {})
-        return dict(row)
-    finally:
-        await conn.close()
+        """, (tid, body.name, body.description, body.schedule_cron,
+              body.target_type, body.target_path,
+              json.dumps(body.target_config), body.pre_commands, body.post_commands,
+              body.retention_days, body.max_snapshots, body.enabled, actor))
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="backup_job.create",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="backup_job",
+            subject_id=str(row["job_id"]),
+        )
+        row["job_id"] = str(row["job_id"])
+        row["created_at"] = _ser(row["created_at"])
+        return row
 
 
 @router.get("/backup/jobs/{job_id}")
 async def get_job(request: Request, job_id: str):
-    access = await _require_ctx(request)
-    tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        row = await conn.fetchrow(
-            "SELECT * FROM g1.backup_job WHERE job_id=$1 AND tenant_id=$2",
-            uuid.UUID(job_id), tid
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT * FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
+            (uuid.UUID(job_id), tid)
         )
-        if not row:
+        cols = [d.name for d in cur.description]
+        raw = await cur.fetchone()
+        if not raw:
             raise HTTPException(404, "backup job not found")
-        d = dict(row)
+        d = dict(zip(cols, raw))
         d["job_id"] = str(d["job_id"])
         d["created_at"] = _ser(d["created_at"])
         d["pre_commands"] = list(d["pre_commands"] or [])
         d["post_commands"] = list(d["post_commands"] or [])
-        d.pop("target_config", None)  # don't expose credentials
+        d.pop("target_config", None)
         return d
-    finally:
-        await conn.close()
 
 
 @router.put("/backup/jobs/{job_id}")
 async def update_job(request: Request, job_id: str, body: JobUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        existing = await conn.fetchrow(
-            "SELECT job_id FROM g1.backup_job WHERE job_id=$1 AND tenant_id=$2",
-            uuid.UUID(job_id), tid
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT job_id FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
+            (uuid.UUID(job_id), tid)
         )
-        if not existing:
+        if not await cur.fetchone():
             raise HTTPException(404, "backup job not found")
         updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
         if not updates:
             raise HTTPException(400, "no fields to update")
         set_clauses = []
         vals = []
-        for i, (k, v) in enumerate(updates.items(), start=1):
-            set_clauses.append(f"{k} = ${i}")
-            vals.append(v)
+        for k, v in updates.items():
+            if k == "target_config":
+                set_clauses.append(f"{k} = %s::jsonb")
+                vals.append(json.dumps(v))
+            else:
+                set_clauses.append(f"{k} = %s")
+                vals.append(v)
         vals.extend([uuid.UUID(job_id), tid])
         await conn.execute(
-            f"UPDATE g1.backup_job SET {', '.join(set_clauses)} WHERE job_id=${len(vals)-1} AND tenant_id=${len(vals)}",
-            *vals
+            f"UPDATE g1.backup_job SET {', '.join(set_clauses)} WHERE job_id=%s AND tenant_id=%s",
+            tuple(vals)
         )
-        await record_audit_event(conn, tid, actor, "backup_job.update", job_id, updates)
+        await record_audit_event(
+            conn, tid,
+            action="backup_job.update",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="backup_job",
+            subject_id=job_id,
+            detail=updates,
+        )
         return {"ok": True}
-    finally:
-        await conn.close()
 
 
 @router.delete("/backup/jobs/{job_id}", status_code=204, response_model=None)
 async def delete_job(request: Request, job_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        result = await conn.execute(
-            "DELETE FROM g1.backup_job WHERE job_id=$1 AND tenant_id=$2",
-            uuid.UUID(job_id), tid
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "DELETE FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
+            (uuid.UUID(job_id), tid)
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "backup job not found")
-        await record_audit_event(conn, tid, actor, "backup_job.delete", job_id, {})
-    finally:
-        await conn.close()
+        await record_audit_event(
+            conn, tid,
+            action="backup_job.delete",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="backup_job",
+            subject_id=job_id,
+        )
 
 
 @router.post("/backup/jobs/{job_id}/trigger", status_code=201)
 async def trigger_snapshot(request: Request, job_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        job = await conn.fetchrow(
-            "SELECT job_id, enabled FROM g1.backup_job WHERE job_id=$1 AND tenant_id=$2",
-            uuid.UUID(job_id), tid
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT job_id, enabled FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
+            (uuid.UUID(job_id), tid)
         )
-        if not job:
+        if not await cur.fetchone():
             raise HTTPException(404, "backup job not found")
-        row = await conn.fetchrow("""
+        cur = await conn.execute("""
             INSERT INTO g1.backup_snapshot (job_id, tenant_id, status, triggered_by)
-            VALUES ($1, $2, 'pending', $3)
+            VALUES (%s, %s, 'pending', %s)
             RETURNING snapshot_id, status, triggered_by, created_at
-        """, uuid.UUID(job_id), tid, actor)
-        await record_audit_event(conn, tid, actor, "backup_snapshot.trigger", str(row["snapshot_id"]), {"job_id": job_id})
+        """, (uuid.UUID(job_id), tid, actor))
+        cols = [d.name for d in cur.description]
+        row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="backup_snapshot.trigger",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="backup_snapshot",
+            subject_id=str(row["snapshot_id"]),
+            detail={"job_id": job_id},
+        )
         return {
             "snapshot_id": str(row["snapshot_id"]),
             "status": row["status"],
             "triggered_by": row["triggered_by"],
             "created_at": _ser(row["created_at"]),
         }
-    finally:
-        await conn.close()
 
 
 @router.get("/backup/jobs/{job_id}/snapshots")
 async def list_snapshots(request: Request, job_id: str, limit: int = 50):
-    access = await _require_ctx(request)
-    tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        job = await conn.fetchrow(
-            "SELECT job_id FROM g1.backup_job WHERE job_id=$1 AND tenant_id=$2",
-            uuid.UUID(job_id), tid
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT job_id FROM g1.backup_job WHERE job_id=%s AND tenant_id=%s",
+            (uuid.UUID(job_id), tid)
         )
-        if not job:
+        if not await cur.fetchone():
             raise HTTPException(404, "backup job not found")
-        rows = await conn.fetch("""
+        cur = await conn.execute("""
             SELECT snapshot_id, job_id, status, triggered_by,
                    started_at, finished_at, size_bytes, checksum_sha256,
                    snapshot_path, error_message, created_at
             FROM g1.backup_snapshot
-            WHERE job_id=$1 AND tenant_id=$2
+            WHERE job_id=%s AND tenant_id=%s
             ORDER BY created_at DESC
-            LIMIT $3
-        """, uuid.UUID(job_id), tid, limit)
+            LIMIT %s
+        """, (uuid.UUID(job_id), tid, limit))
+        cols = [d.name for d in cur.description]
+        rows = [dict(zip(cols, r)) for r in await cur.fetchall()]
         return [
             {
                 "snapshot_id": str(r["snapshot_id"]),
@@ -329,33 +350,37 @@ async def list_snapshots(request: Request, job_id: str, limit: int = 50):
             }
             for r in rows
         ]
-    finally:
-        await conn.close()
 
 
 @router.put("/backup/snapshots/{snapshot_id}")
 async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpdate):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        existing = await conn.fetchrow(
-            "SELECT snapshot_id FROM g1.backup_snapshot WHERE snapshot_id=$1 AND tenant_id=$2",
-            uuid.UUID(snapshot_id), tid
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "SELECT snapshot_id FROM g1.backup_snapshot WHERE snapshot_id=%s AND tenant_id=%s",
+            (uuid.UUID(snapshot_id), tid)
         )
-        if not existing:
+        if not await cur.fetchone():
             raise HTTPException(404, "snapshot not found")
         updates = {k: v for k, v in body.model_dump(exclude_none=True).items()}
         set_clauses = []
         vals = []
-        for i, (k, v) in enumerate(updates.items(), start=1):
-            set_clauses.append(f"{k} = ${i}")
+        for k, v in updates.items():
+            set_clauses.append(f"{k} = %s")
             vals.append(v)
         vals.extend([uuid.UUID(snapshot_id), tid])
         await conn.execute(
-            f"UPDATE g1.backup_snapshot SET {', '.join(set_clauses)} WHERE snapshot_id=${len(vals)-1} AND tenant_id=${len(vals)}",
-            *vals
+            f"UPDATE g1.backup_snapshot SET {', '.join(set_clauses)} WHERE snapshot_id=%s AND tenant_id=%s",
+            tuple(vals)
+        )
+        await record_audit_event(
+            conn, tid,
+            action="backup.snapshot.updated",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="snapshot",
+            subject_id=snapshot_id,
         )
         await record_audit_event(
             conn, tid,
@@ -366,35 +391,34 @@ async def update_snapshot(request: Request, snapshot_id: str, body: SnapshotUpda
             subject_id=snapshot_id,
         )
         return {"ok": True}
-    finally:
-        await conn.close()
 
 
 @router.delete("/backup/snapshots/{snapshot_id}", status_code=204, response_model=None)
 async def delete_snapshot(request: Request, snapshot_id: str):
-    access = await _require_operate(request)
-    tid = access["tenant_id"]
-    actor = access.get("user_id", "system")
-    conn = await db_connection()
-    try:
-        result = await conn.execute(
-            "DELETE FROM g1.backup_snapshot WHERE snapshot_id=$1 AND tenant_id=$2",
-            uuid.UUID(snapshot_id), tid
+    tid, pid = await _require_operate(request)
+    actor = pid or "system"
+    async with db_connection() as conn:
+        cur = await conn.execute(
+            "DELETE FROM g1.backup_snapshot WHERE snapshot_id=%s AND tenant_id=%s",
+            (uuid.UUID(snapshot_id), tid)
         )
-        if result == "DELETE 0":
+        if cur.rowcount == 0:
             raise HTTPException(404, "snapshot not found")
-        await record_audit_event(conn, tid, actor, "backup_snapshot.delete", snapshot_id, {})
-    finally:
-        await conn.close()
+        await record_audit_event(
+            conn, tid,
+            action="backup_snapshot.delete",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="backup_snapshot",
+            subject_id=snapshot_id,
+        )
 
 
 @router.get("/backup/stats")
 async def backup_stats(request: Request):
-    access = await _require_ctx(request)
-    tid = access["tenant_id"]
-    conn = await db_connection()
-    try:
-        row = await conn.fetchrow("""
+    tid, pid = _require_ctx(request)
+    async with db_connection() as conn:
+        cur = await conn.execute("""
             SELECT
                 COUNT(DISTINCT j.job_id) FILTER (WHERE j.enabled) AS active_jobs,
                 COUNT(s.snapshot_id) FILTER (WHERE s.created_at > now() - interval '24 hours') AS snapshots_24h,
@@ -404,8 +428,8 @@ async def backup_stats(request: Request):
                 COALESCE(SUM(s.size_bytes) FILTER (WHERE s.status = 'success'), 0) AS total_bytes_stored
             FROM g1.backup_job j
             LEFT JOIN g1.backup_snapshot s ON s.job_id = j.job_id
-            WHERE j.tenant_id = $1
-        """, tid)
-        return dict(row)
-    finally:
-        await conn.close()
+            WHERE j.tenant_id = %s
+        """, (tid,))
+        cols = [d.name for d in cur.description]
+        row = await cur.fetchone()
+        return dict(zip(cols, row))

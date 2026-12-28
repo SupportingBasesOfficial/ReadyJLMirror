@@ -16,10 +16,11 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/maintenance", tags=["maintenance"])
@@ -48,7 +49,7 @@ async def _require_operate(request: Request, tenant: str) -> None:
 
 class CreateWindowBody(BaseModel):
     tenant_id: str | None = None
-    label: str
+    label: str = Field(..., max_length=255)
     source_ids: list[str] | None = None  # None = all sources
     starts_at: datetime
     ends_at: datetime
@@ -109,6 +110,15 @@ async def create_window(
                 raise HTTPException(status_code=422, detail="label is required")
             raise
         await conn.commit()
+        window_id_val = str(row[0].get("window_id", "")) if row and isinstance(row[0], dict) else ""
+        await record_audit_event(
+            conn, tenant,
+            action="maintenance.window.created",
+            actor_kind="principal", actor_id=actor,
+            subject_type="maintenance_window", subject_id=window_id_val,
+            detail={"label": body.label},
+        )
+        await conn.commit()
     return row[0] if row else {}
 
 
@@ -138,4 +148,13 @@ async def cancel_window(
                     detail=f"window {window_id!r} not found or already cancelled",
                 )
             raise
+        await conn.commit()
+        await record_audit_event(
+            conn, tenant,
+            action="maintenance.window.cancelled",
+            actor_kind="principal", actor_id=actor,
+            subject_type="maintenance_window", subject_id=window_id,
+            detail={},
+        )
+        await conn.commit()
     return row[0] if row else {}

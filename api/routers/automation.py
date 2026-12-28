@@ -2,21 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
+logger = logging.getLogger(__name__)
+
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared import quota as quota_enforcement
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 from shared.ssh_crypto import encrypt_key
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
 
@@ -24,14 +29,14 @@ _VALID_TYPES = {"webhook", "noop", "ssh_command"}
 _SSH_DEFAULT_PORT = 22
 
 
-def _validate_ssh_config(config: dict) -> None:
+async def _validate_ssh_config_async(config: dict) -> None:
     """Raise HTTPException if ssh_command config is invalid."""
     host = config.get("host", "").strip()
     if not host:
         raise HTTPException(status_code=422, detail="ssh_command config.host is required")
     # Re-use SSRF guard by constructing a dummy URL for the host
     dummy_url = f"https://{host}/"
-    err = validate_outbound_url(dummy_url)
+    err = await validate_outbound_url_async(dummy_url)
     if err:
         raise HTTPException(status_code=422, detail=f"ssh_command config.host: {err}")
     port = config.get("port", _SSH_DEFAULT_PORT)
@@ -44,28 +49,28 @@ def _validate_ssh_config(config: dict) -> None:
 
 
 class CreateScript(BaseModel):
-    name: str
-    description: str = ""
-    script_type: str = "noop"
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
+    script_type: str = Field("noop", max_length=64)
     config: dict = {}
 
 
 class UpdateScript(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    script_type: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    script_type: Optional[str] = Field(None, max_length=64)
     config: Optional[dict] = None
     enabled: Optional[bool] = None
     approval_required: Optional[bool] = None
-    change_note: Optional[str] = None
+    change_note: Optional[str] = Field(None, max_length=1024)
 
 
 class RejectBody(BaseModel):
-    reason: str = ""
+    reason: str = Field("", max_length=1024)
 
 
 class CreateSchedule(BaseModel):
-    script_id: str
+    script_id: str = Field(..., max_length=255)
     interval_secs: int
 
 
@@ -140,11 +145,11 @@ async def create_script(request: Request, body: CreateScript) -> dict:
                             detail=f"script_type must be one of {sorted(_VALID_TYPES)}")
     if body.script_type == "webhook":
         url = body.config.get("url", "").strip()
-        err = validate_outbound_url(url)
+        err = await validate_outbound_url_async(url)
         if err:
             raise HTTPException(status_code=422, detail=f"webhook config.url: {err}")
     elif body.script_type == "ssh_command":
-        _validate_ssh_config(body.config)
+        await _validate_ssh_config_async(body.config)
 
     principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     script_id = f"auto:{uuid.uuid4()}"
@@ -176,6 +181,15 @@ async def create_script(request: Request, body: CreateScript) -> dict:
             (script_id, tenant_id, name, body.script_type,
              json.dumps(body.config), body.description, principal_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.created",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+            detail={"name": name, "script_type": body.script_type},
+        )
         await conn.commit()
     return {"script_id": script_id, "name": name, "script_type": body.script_type}
 
@@ -194,11 +208,11 @@ async def update_script(request: Request, script_id: str,
         if effective_type == "webhook":
             url = body.config.get("url", "").strip() if body.config.get("url") else ""
             if url:
-                err = validate_outbound_url(url)
+                err = await validate_outbound_url_async(url)
                 if err:
                     raise HTTPException(status_code=422, detail=f"webhook config.url: {err}")
         elif effective_type == "ssh_command":
-            _validate_ssh_config(body.config)
+            await _validate_ssh_config_async(body.config)
 
     content_changing = any(
         getattr(body, f) is not None
@@ -265,6 +279,14 @@ async def update_script(request: Request, script_id: str,
             f"WHERE tenant_id=%s AND script_id=%s",
             vals,
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.updated",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+        )
         await conn.commit()
     return {"script_id": script_id, "updated": True}
 
@@ -275,6 +297,7 @@ async def update_script(request: Request, script_id: str,
 async def trigger_script(request: Request, script_id: str) -> dict:
     """Queue a manual run. Actual execution is on the next worker tick."""
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT script_id, enabled, approval_required, approval_status "
@@ -301,6 +324,15 @@ async def trigger_script(request: Request, script_id: str) -> dict:
             """,
             (run_id, tenant_id, script_id, now),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.triggered",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+            detail={"run_id": run_id},
+        )
         await conn.commit()
     return {"run_id": run_id, "queued": True}
 
@@ -314,6 +346,7 @@ async def cancel_run(request: Request, run_id: str) -> dict:
     Returns 409 when the run is not in a cancellable state.
     """
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "UPDATE g1.automation_run SET outcome='cancelled', finished_at=now() "
@@ -327,6 +360,14 @@ async def cancel_run(request: Request, run_id: str) -> dict:
                 status_code=409,
                 detail="run not found or already past pending state",
             )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.run.cancelled",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_run",
+            subject_id=run_id,
+        )
         await conn.commit()
     return {"run_id": run_id, "cancelled": True}
 
@@ -337,6 +378,7 @@ async def cancel_run(request: Request, run_id: str) -> dict:
 async def submit_script(request: Request, script_id: str) -> dict:
     """Submit for approval (draft/rejected → pending_approval)."""
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "UPDATE g1.automation_script "
@@ -350,6 +392,14 @@ async def submit_script(request: Request, script_id: str) -> dict:
         if await cur.fetchone() is None:
             raise HTTPException(status_code=409,
                                 detail="script not found, approval not required, or not in draft/rejected state")
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.approval_submitted",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+        )
         await conn.commit()
     return {"script_id": script_id, "approval_status": "pending_approval"}
 
@@ -372,6 +422,14 @@ async def approve_script(request: Request, script_id: str) -> dict:
         if await cur.fetchone() is None:
             raise HTTPException(status_code=409,
                                 detail="script not found, approval not required, or not pending")
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.approved",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+        )
         await conn.commit()
     return {"script_id": script_id, "approval_status": "approved"}
 
@@ -380,6 +438,7 @@ async def approve_script(request: Request, script_id: str) -> dict:
 async def reject_script(request: Request, script_id: str, body: RejectBody) -> dict:
     """Reject a pending script. Requires tenant:admin."""
     tenant_id = await _require_admin(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "UPDATE g1.automation_script "
@@ -393,6 +452,15 @@ async def reject_script(request: Request, script_id: str, body: RejectBody) -> d
         if await cur.fetchone() is None:
             raise HTTPException(status_code=409,
                                 detail="script not found, approval not required, or not pending")
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.script.rejected",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_script",
+            subject_id=script_id,
+            detail={"reason": body.reason or None},
+        )
         await conn.commit()
     return {"script_id": script_id, "approval_status": "rejected"}
 
@@ -447,6 +515,7 @@ async def list_schedules(request: Request) -> list:
 @router.post("/schedules", status_code=status.HTTP_201_CREATED)
 async def create_schedule(request: Request, body: CreateSchedule) -> dict:
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     if body.interval_secs < 60:
         raise HTTPException(status_code=422,
                             detail="interval_secs must be at least 60")
@@ -470,6 +539,15 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
             """,
             (schedule_id, tenant_id, body.script_id, body.interval_secs),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.schedule.created",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_schedule",
+            subject_id=schedule_id,
+            detail={"script_id": body.script_id, "interval_secs": body.interval_secs},
+        )
         await conn.commit()
     return {"schedule_id": schedule_id, "script_id": body.script_id}
 
@@ -477,6 +555,7 @@ async def create_schedule(request: Request, body: CreateSchedule) -> dict:
 @router.delete("/schedules/{schedule_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_schedule(request: Request, schedule_id: str) -> Response:
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT schedule_id FROM g1.automation_schedule "
@@ -489,6 +568,14 @@ async def delete_schedule(request: Request, schedule_id: str) -> Response:
             "UPDATE g1.automation_schedule SET enabled=false "
             "WHERE schedule_id=%s",
             (schedule_id,),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.schedule.deleted",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_schedule",
+            subject_id=schedule_id,
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -529,10 +616,10 @@ async def list_runs(request: Request, script_id: Optional[str] = None) -> list:
 # ── SSH Credentials ───────────────────────────────────────────────────────────
 
 class CreateCredential(BaseModel):
-    label: str
-    username: str
-    key_pem: str
-    known_hosts: Optional[str] = None
+    label: str = Field(..., max_length=120)
+    username: str = Field(..., max_length=255)
+    key_pem: str = Field(..., max_length=65536)
+    known_hosts: Optional[str] = Field(None, max_length=65536)
 
 
 @router.get("/credentials")
@@ -555,6 +642,7 @@ async def list_credentials(request: Request) -> list:
 @router.post("/credentials", status_code=status.HTTP_201_CREATED)
 async def create_credential(request: Request, body: CreateCredential) -> dict:
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     label = body.label.strip()
     if not label:
         raise HTTPException(status_code=422, detail="label is required")
@@ -567,44 +655,111 @@ async def create_credential(request: Request, body: CreateCredential) -> dict:
     if not key_pem.startswith("-----BEGIN"):
         raise HTTPException(status_code=422, detail="key_pem must be a PEM-encoded private key")
 
-    stored_pem, was_encrypted = encrypt_key(key_pem)
-
     credential_id = f"cred:{uuid.uuid4()}"
+
+    # T1-1: prefer OpenBao as the key store; fall back to Fernet-encrypted DB.
+    # The PEM key never reaches the DB when OpenBao is available.
+    ssh_key_ref: str | None = None
+    stored_pem: str = ""
+    was_encrypted: bool = False
+
+    from providers.credentials import BaoCredentialResolver, CredentialResolutionError
+    bao = BaoCredentialResolver()
+    if bao.available:
+        try:
+            kv_key = await asyncio.to_thread(bao.store_ssh_key, credential_id, key_pem)
+            ssh_key_ref = kv_key
+        except CredentialResolutionError as exc:
+            logger.warning(
+                "credential %s: OpenBao unavailable, falling back to Fernet: %s",
+                credential_id, exc,
+            )
+
+    if ssh_key_ref is None:
+        # OpenBao not available or failed — Fernet application-layer encryption.
+        stored_pem, was_encrypted = encrypt_key(key_pem)
+
     async with db_tenant_connection(tenant_id) as conn:
         try:
             await conn.execute(
                 """
                 INSERT INTO g1.automation_credential
                     (credential_id, tenant_id, label, username, key_pem,
-                     known_hosts, key_pem_encrypted)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                     known_hosts, key_pem_encrypted, ssh_key_ref)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
                 (credential_id, tenant_id, label, username, stored_pem,
-                 body.known_hosts, was_encrypted),
+                 body.known_hosts, was_encrypted, ssh_key_ref),
+            )
+            await record_audit_event(
+                conn, tenant_id,
+                action="automation.credential.created",
+                actor_kind="operator",
+                actor_id=principal_id,
+                subject_type="automation_credential",
+                subject_id=credential_id,
+                detail={"label": label, "key_stored_in": "openbao" if ssh_key_ref else "db"},
             )
             await conn.commit()
         except Exception as exc:
+            # Roll back OpenBao write if DB insert fails to avoid orphaned secrets.
+            if ssh_key_ref and bao.available:
+                try:
+                    await asyncio.to_thread(bao.delete_ssh_key, ssh_key_ref)
+                except Exception:
+                    logger.warning(
+                        "credential %s: DB insert failed and OpenBao cleanup also "
+                        "failed — orphaned key at %s", credential_id, ssh_key_ref)
             if "unique" in str(exc).lower():
                 raise HTTPException(status_code=409,
                                     detail=f"credential with label '{label}' already exists")
             raise
-    return {"credential_id": credential_id, "label": label, "username": username}
+    return {
+        "credential_id": credential_id, "label": label, "username": username,
+        "key_stored_in": "openbao" if ssh_key_ref else "db",
+    }
 
 
 @router.delete("/credentials/{credential_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_credential(request: Request, credential_id: str) -> Response:
     tenant_id = await _require_operator(request)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id")
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
-            "SELECT credential_id FROM g1.automation_credential "
+            "SELECT credential_id, ssh_key_ref FROM g1.automation_credential "
             "WHERE tenant_id=%s AND credential_id=%s",
             (tenant_id, credential_id),
         )
-        if await row.fetchone() is None:
+        existing = await row.fetchone()
+        if existing is None:
             raise HTTPException(status_code=404, detail="credential not found")
+        _, ssh_key_ref = existing
         await conn.execute(
             "DELETE FROM g1.automation_credential WHERE credential_id=%s",
             (credential_id,),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="automation.credential.deleted",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="automation_credential",
+            subject_id=credential_id,
+        )
         await conn.commit()
+
+    # T1-1: delete the key from OpenBao after the DB row is gone.
+    # Best-effort: a leaked OpenBao secret is not a correctness risk.
+    if ssh_key_ref:
+        from providers.credentials import BaoCredentialResolver
+        bao = BaoCredentialResolver()
+        if bao.available:
+            try:
+                await asyncio.to_thread(bao.delete_ssh_key, ssh_key_ref)
+            except Exception as exc:
+                logger.warning(
+                    "delete_credential %s: OpenBao cleanup failed (key=%s): %s",
+                    credential_id, ssh_key_ref, exc,
+                )
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)

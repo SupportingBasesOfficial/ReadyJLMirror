@@ -155,7 +155,10 @@ def _publish_durable(conn: psycopg.Connection) -> int:
     # Phase 2: HTTP dispatch outside any DB transaction
     results: list[tuple[dict, str | None, Exception | None]] = []
     for row in rows:
-        telemetry.correlation_id_var.set(row["message_id"])
+        # Prefer the original request correlation_id so worker logs link
+        # back to the browser request that triggered the outbox entry.
+        telemetry.correlation_id_var.set(
+            row.get("correlation_id") or row["message_id"])
         telemetry.tenant_id_var.set(row["tenant_id"])
         envelope = wire_envelope(row)
         error: Exception | None = None

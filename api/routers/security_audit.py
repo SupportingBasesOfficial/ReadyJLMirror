@@ -7,7 +7,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
@@ -51,25 +51,25 @@ async def _require_operator(request: Request) -> str:
 
 
 class CreateRule(BaseModel):
-    name: str
-    description: str = ""
-    severity: str = "medium"
-    condition_type: str = "manual"
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
+    severity: str = Field("medium", max_length=64)
+    condition_type: str = Field("manual", max_length=64)
     condition_config: dict = {}
 
 
 class UpdateRule(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    severity: Optional[str] = None
-    condition_type: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    severity: Optional[str] = Field(None, max_length=64)
+    condition_type: Optional[str] = Field(None, max_length=64)
     condition_config: Optional[dict] = None
     enabled: Optional[bool] = None
 
 
 class UpdateFinding(BaseModel):
-    status: Optional[str] = None
-    remediation: Optional[str] = None
+    status: Optional[str] = Field(None, max_length=64)
+    remediation: Optional[str] = Field(None, max_length=4096)
 
 
 # ── Rules ───────────────────────────────────────────────────────────────────

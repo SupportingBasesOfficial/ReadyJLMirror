@@ -11,6 +11,7 @@ Zabbix IDs/names stay external references.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Sequence
 from urllib.parse import urlparse
 
@@ -82,10 +83,28 @@ def _item_operational_state(item: dict) -> ZabbixItemOperationalState:
 logger = logging.getLogger(__name__)
 
 _TIMEOUT = httpx.Timeout(connect=5.0, read=15.0, write=10.0, pool=5.0)
+_MAX_RETRIES = 1  # 1 retry → 2 total attempts on transient errors
 
 
 def _rpc(endpoint: str, method: str, params: dict, api_token: str) -> Any:
-    """Execute a Zabbix JSON-RPC call. Raises the domain error classes."""
+    """Execute a Zabbix JSON-RPC call with one retry on transient errors."""
+    last_exc: ProviderUnavailableError | None = None
+    for attempt in range(_MAX_RETRIES + 1):
+        try:
+            return _rpc_once(endpoint, method, params, api_token)
+        except ProviderUnavailableError as exc:
+            last_exc = exc
+            if attempt < _MAX_RETRIES:
+                logger.warning(
+                    "zabbix transient error (attempt %d/%d): %s — retrying in 500 ms",
+                    attempt + 1, _MAX_RETRIES + 1, exc,
+                )
+                time.sleep(0.5)
+    raise last_exc  # type: ignore[misc]
+
+
+def _rpc_once(endpoint: str, method: str, params: dict, api_token: str) -> Any:
+    """Single Zabbix JSON-RPC call — internal; callers use _rpc."""
     payload = {
         "jsonrpc": "2.0",
         "method": method,

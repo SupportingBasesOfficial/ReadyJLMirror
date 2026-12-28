@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Spinner } from "@/components/ui/spinner";
 import { Users, Activity, Server, ChevronDown, ChevronRight, Building2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface Member {
   membership_id: string;
@@ -75,6 +76,7 @@ interface SVGLine {
 }
 
 export function TeiaPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const containerRef = useRef<HTMLDivElement>(null);
   const tenantNodeRef = useRef<HTMLDivElement>(null);
   const memberRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -185,7 +187,7 @@ export function TeiaPage({ tenantId }: { tenantId: string }) {
           <Activity className="w-5 h-5 text-[var(--brand)]" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold text-[var(--text)]">Teia</h1>
+          <h1 className="text-lg font-semibold text-[var(--text)]">{t("nav.teia", "Teia")}</h1>
           <p className="text-xs text-[var(--text-muted)]">
             Mapa relacional do tenant — usuários, fontes e dispositivos
           </p>
