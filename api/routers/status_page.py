@@ -13,7 +13,7 @@ import json
 import logging
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared.db import db_connection, db_tenant_connection
@@ -122,8 +122,8 @@ router = APIRouter(prefix="/api/v1/platform", tags=["status-page"])
 
 
 class StatusPageConfig(BaseModel):
-    status_slug: str
-    public_name: str
+    status_slug: str = Field(..., max_length=64)
+    public_name: str = Field(..., max_length=255)
     enabled: bool = True
     components: list[dict] = []
 

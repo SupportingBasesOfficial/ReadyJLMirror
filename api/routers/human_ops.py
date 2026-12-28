@@ -14,7 +14,7 @@ import json
 import secrets
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
@@ -61,9 +61,9 @@ async def _alert_or_404(conn, tenant: str, alert_id: str):
 
 
 class AssignAction(BaseModel):
-    owner_principal_id: str
-    action_kind: str
-    logical_action_id: str | None = None
+    owner_principal_id: str = Field(..., max_length=255)
+    action_kind: str = Field(..., max_length=64)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/assign",
@@ -152,8 +152,8 @@ async def assign_alert_action(alert_id: str, request: Request,
 
 
 class AckBody(BaseModel):
-    note: str | None = None
-    logical_action_id: str | None = None
+    note: str | None = Field(None, max_length=4096)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/ack",
@@ -206,11 +206,11 @@ async def acknowledge_alert(alert_id: str, request: Request,
 
 
 class ResponsibilityCreate(BaseModel):
-    monitoring_resource_id: str
-    principal_id: str
-    responsibility_role: str = "operator"
-    assignment_source: str = "manual"
-    logical_action_id: str | None = None
+    monitoring_resource_id: str = Field(..., max_length=255)
+    principal_id: str = Field(..., max_length=255)
+    responsibility_role: str = Field("operator", max_length=64)
+    assignment_source: str = Field("manual", max_length=64)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/resources/responsibilities",
@@ -276,7 +276,7 @@ async def assign_responsibility(request: Request,
 
 
 class EndResponsibility(BaseModel):
-    end_reason: str
+    end_reason: str = Field(..., max_length=4096)
 
 
 @router.post("/resources/responsibilities/{assignment_id}/end")
@@ -320,10 +320,10 @@ async def end_responsibility(request: Request, assignment_id: str,
 
 
 class VisibilityRequirementCreate(BaseModel):
-    required_viewer_principal_id: str
-    viewer_side: str = "internal"
-    presentation_ref: str = "alert_detail_view"
-    logical_action_id: str | None = None
+    required_viewer_principal_id: str = Field(..., max_length=255)
+    viewer_side: str = Field("internal", max_length=64)
+    presentation_ref: str = Field("alert_detail_view", max_length=64)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/visibility-requirements",

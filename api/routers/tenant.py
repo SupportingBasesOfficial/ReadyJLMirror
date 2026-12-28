@@ -12,7 +12,7 @@ import secrets
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -68,8 +68,8 @@ async def list_members(request: Request,
 
 
 class MemberCreate(BaseModel):
-    principal_id: str
-    role: str = "viewer"
+    principal_id: str = Field(..., max_length=255)
+    role: str = Field("viewer", max_length=64)
 
 
 @router.post("/members", status_code=201)
@@ -112,7 +112,7 @@ async def add_member(request: Request, body: MemberCreate) -> dict:
 
 
 class MemberRoleUpdate(BaseModel):
-    role: str
+    role: str = Field(..., max_length=64)
 
 
 @router.patch("/members/{membership_id}")
@@ -202,7 +202,7 @@ async def list_roles(request: Request,
 
 
 class RoleCreate(BaseModel):
-    name: str
+    name: str = Field(..., max_length=255)
     permissions: list[str]
 
 

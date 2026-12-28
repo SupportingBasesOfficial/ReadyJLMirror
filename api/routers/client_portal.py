@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.itsm import _INVOKER_ROLE
 from shared.db import db_connection, db_tenant_connection
@@ -52,7 +52,7 @@ async def _fetchall(conn, query: str, params: tuple = ()) -> list[dict]:
 
 
 class RedeemRequest(BaseModel):
-    token: str
+    token: str = Field(..., max_length=512)
 
 
 @router.post("/redeem")

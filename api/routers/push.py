@@ -16,7 +16,7 @@ import httpx
 import jwt
 from cryptography.hazmat.primitives import serialization
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.config import settings
 from shared.ssrf import validate_outbound_url_async
@@ -77,13 +77,13 @@ async def _send_push_trigger(endpoint: str) -> None:
 
 
 class SubscribeRequest(BaseModel):
-    endpoint: str
+    endpoint: str = Field(..., max_length=2048)
     keys: dict
-    user_agent: Optional[str] = None
+    user_agent: Optional[str] = Field(None, max_length=1024)
 
 
 class UnsubscribeRequest(BaseModel):
-    endpoint: str
+    endpoint: str = Field(..., max_length=2048)
 
 
 @router.get("/vapid-public-key")

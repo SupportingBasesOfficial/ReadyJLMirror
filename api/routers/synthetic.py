@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import quota as quota_enforcement
@@ -28,10 +28,10 @@ _MAX_PORT = 65535
 
 
 class CheckCreate(BaseModel):
-    name: str
+    name: str = Field(..., max_length=255)
     check_type: Literal["http", "tcp"] = "http"
-    url: str                        # HTTP: full URL; TCP: host (port in port field or host:port)
-    method: str = "GET"
+    url: str = Field(..., max_length=2048)
+    method: str = Field("GET", max_length=16)
     expected_status: int = 200
     timeout_seconds: int = 10
     interval_seconds: int = 300
@@ -41,10 +41,10 @@ class CheckCreate(BaseModel):
 
 
 class CheckUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(None, max_length=255)
     check_type: Literal["http", "tcp"] | None = None
-    url: str | None = None
-    method: str | None = None
+    url: str | None = Field(None, max_length=2048)
+    method: str | None = Field(None, max_length=16)
     expected_status: int | None = None
     timeout_seconds: int | None = None
     interval_seconds: int | None = None
