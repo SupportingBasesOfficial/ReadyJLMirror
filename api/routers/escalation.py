@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared.db import db_tenant_connection
@@ -32,8 +32,8 @@ def _ser(row) -> dict:
 # ─── Policy CRUD ──────────────────────────────────────────────────────────────
 
 class PolicyCreate(BaseModel):
-    name: str
-    description: str | None = None
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
 
 
 @router.get("/escalation-policies")
@@ -190,9 +190,9 @@ async def get_policy(policy_id: str, request: Request,
 class StepCreate(BaseModel):
     step_number: int
     delay_minutes: int
-    channel_class: str = "whatsapp_business@1"
-    destination_ref: str
-    payload_ref: str = "alert_notification"
+    channel_class: str = Field("whatsapp_business@1", max_length=64)
+    destination_ref: str = Field(..., max_length=255)
+    payload_ref: str = Field("alert_notification", max_length=64)
 
 
 @router.post("/escalation-policies/{policy_id}/steps",
@@ -263,7 +263,7 @@ async def delete_step(policy_id: str, step_number: int,
 # ─── Alert escalation arm/disarm ──────────────────────────────────────────────
 
 class ArmBody(BaseModel):
-    policy_id: str
+    policy_id: str = Field(..., max_length=255)
 
 
 @router.post("/alerts/{alert_id}/escalation-policy",

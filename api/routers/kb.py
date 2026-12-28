@@ -8,7 +8,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import db_tenant_connection
 
@@ -36,8 +36,8 @@ def _slugify(name: str) -> str:
 
 
 class CreateCategory(BaseModel):
-    name: str
-    parent_id: Optional[str] = None
+    name: str = Field(..., max_length=255)
+    parent_id: Optional[str] = Field(None, max_length=255)
 
 
 @router.get("/categories")
@@ -118,18 +118,18 @@ async def delete_category(request: Request, category_id: str) -> Response:
 
 
 class CreateArticle(BaseModel):
-    title: str
-    body: str = ""
-    category_id: Optional[str] = None
-    status: str = "draft"
+    title: str = Field(..., max_length=512)
+    body: str = Field("", max_length=65536)
+    category_id: Optional[str] = Field(None, max_length=255)
+    status: str = Field("draft", max_length=64)
     tags: list[str] = []
 
 
 class UpdateArticle(BaseModel):
-    title: Optional[str] = None
-    body: Optional[str] = None
-    category_id: Optional[str] = None
-    status: Optional[str] = None
+    title: Optional[str] = Field(None, max_length=512)
+    body: Optional[str] = Field(None, max_length=65536)
+    category_id: Optional[str] = Field(None, max_length=255)
+    status: Optional[str] = Field(None, max_length=64)
     tags: Optional[list[str]] = None
 
 
@@ -331,7 +331,7 @@ async def delete_article(request: Request, article_id: str) -> Response:
 
 
 class LinkIncident(BaseModel):
-    incident_id: str
+    incident_id: str = Field(..., max_length=255)
 
 
 @router.post("/articles/{article_id}/incidents", status_code=status.HTTP_201_CREATED)

@@ -18,7 +18,7 @@ import secrets
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared.db import db_connection
@@ -83,9 +83,9 @@ def _logical(body_id: str | None) -> str:
 
 
 class IncidentCreate(BaseModel):
-    title: str
-    description: str | None = None
-    logical_action_id: str | None = None
+    title: str = Field(..., max_length=512)
+    description: str | None = Field(None, max_length=16384)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/alerts/{alert_id}/incidents",
@@ -128,8 +128,8 @@ async def get_incident(incident_id: str, request: Request,
 
 
 class TransitionCreate(BaseModel):
-    target_state: str
-    logical_action_id: str | None = None
+    target_state: str = Field(..., max_length=64)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/transition")
@@ -146,8 +146,8 @@ async def transition_incident(incident_id: str, request: Request,
 
 
 class AssignmentCreate(BaseModel):
-    assignee_principal_id: str
-    logical_action_id: str | None = None
+    assignee_principal_id: str = Field(..., max_length=255)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/assignments",
@@ -165,8 +165,8 @@ async def assign_incident(incident_id: str, request: Request,
 
 
 class CommentCreate(BaseModel):
-    body: str
-    logical_action_id: str | None = None
+    body: str = Field(..., max_length=16384)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/comments",
@@ -185,8 +185,8 @@ async def add_comment(incident_id: str, request: Request,
 
 class TimeEntryCreate(BaseModel):
     minutes: int
-    description: str | None = None
-    logical_action_id: str | None = None
+    description: str | None = Field(None, max_length=4096)
+    logical_action_id: str | None = Field(None, max_length=255)
 
 
 @router.post("/incidents/{incident_id}/time-entries",

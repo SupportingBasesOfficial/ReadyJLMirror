@@ -6,7 +6,7 @@ import secrets
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import quota as quota_enforcement
@@ -23,17 +23,17 @@ _TIMEZONES = {
 
 
 class ScheduleCreate(BaseModel):
-    name: str
-    description: str | None = None
-    timezone: str = "America/Sao_Paulo"
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    timezone: str = Field("America/Sao_Paulo", max_length=64)
     enabled: bool = True
 
 
 class ShiftCreate(BaseModel):
-    principal_id: str
-    display_name: str | None = None
-    starts_at: str  # ISO8601
-    ends_at: str    # ISO8601
+    principal_id: str = Field(..., max_length=255)
+    display_name: str | None = Field(None, max_length=255)
+    starts_at: str = Field(..., max_length=64)   # ISO8601
+    ends_at: str = Field(..., max_length=64)     # ISO8601
 
 
 def _parse_iso(s: str, field: str) -> datetime:

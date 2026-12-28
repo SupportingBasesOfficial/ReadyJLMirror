@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import access
@@ -48,7 +48,7 @@ async def _require_operate(request: Request, tenant: str) -> None:
 
 class CreateWindowBody(BaseModel):
     tenant_id: str | None = None
-    label: str
+    label: str = Field(..., max_length=255)
     source_ids: list[str] | None = None  # None = all sources
     starts_at: datetime
     ends_at: datetime
