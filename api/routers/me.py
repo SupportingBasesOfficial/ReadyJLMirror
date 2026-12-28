@@ -10,6 +10,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/me", tags=["me"])
@@ -90,6 +91,13 @@ async def update_preferences(request: Request, body: PreferencesUpdate) -> dict:
                    updated_at  = now()
             """,
             (tenant_id, principal_id, body.timezone, body.date_format))
+        await record_audit_event(
+            conn, tenant_id,
+            action="me.preferences.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="user_preferences", subject_id=principal_id,
+            detail={"timezone": body.timezone, "date_format": body.date_format},
+        )
         await conn.commit()
 
     return {"saved": True, "timezone": body.timezone, "date_format": body.date_format}

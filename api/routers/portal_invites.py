@@ -19,6 +19,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -90,6 +91,13 @@ async def create_invite(body: CreateInviteRequest, request: Request) -> dict:
                 (tenant_id, principal_id, body.email, token_digest, expires_at),
             )
             row = await cur.fetchone()
+            await record_audit_event(
+                conn, tenant_id,
+                action="portal_invite.created",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="portal_invite", subject_id=str(row[0]),
+                detail={"email": body.email},
+            )
             await conn.commit()
     except Exception:
         logger.exception("portal_invites: falha ao criar invite para tenant=%s", tenant_id)
@@ -160,6 +168,7 @@ async def revoke_invite(invite_id: str, request: Request) -> None:
     """Revoga um invite e invalida todas as sessões abertas com ele."""
     ctx = _require_ctx(request)
     tenant_id = ctx["tenant_id"]
+    principal_id = ctx["principal_id"]
 
     async with db_connection() as conn:
         cur = await conn.execute(
@@ -187,6 +196,13 @@ async def revoke_invite(invite_id: str, request: Request) -> None:
                AND expires_at > now()
             """,
             (invite_id,),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="portal_invite.revoked",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="portal_invite", subject_id=invite_id,
+            detail={},
         )
         await conn.commit()
 

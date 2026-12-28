@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 logger = logging.getLogger(__name__)
@@ -158,6 +159,7 @@ async def upsert_status_page_config(request: Request,
                                     body: StatusPageConfig,
                                     tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    principal_id = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id", "")
     slug = body.status_slug.strip().lower()
     if not slug or not slug.replace("-", "").isalnum():
         raise HTTPException(
@@ -183,6 +185,13 @@ async def upsert_status_page_config(request: Request,
                 """,
                 (tenant, slug, body.public_name.strip(), body.enabled,
                  json.dumps(body.components)))
+            await record_audit_event(
+                conn, tenant,
+                action="status_page.config.updated",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="tenant_status_config", subject_id=tenant,
+                detail={"slug": slug, "enabled": body.enabled},
+            )
             await conn.commit()
         except Exception as exc:
             if "unique" in str(exc).lower():

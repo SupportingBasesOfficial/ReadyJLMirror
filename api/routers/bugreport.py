@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/bugs", tags=["bugs"])
@@ -63,6 +64,13 @@ async def create_bug_report(request: Request, body: CreateBugReport) -> dict:
                 body.user_agent, principal_id,
             ),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="bugreport.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="bug_report", subject_id=report_id,
+            detail={"screen_id": body.screen_id, "title": body.title},
+        )
         await conn.commit()
     return {"report_id": report_id}
 
@@ -112,7 +120,7 @@ async def list_bug_reports(
 async def update_bug_report(
     request: Request, report_id: str, body: UpdateBugReport
 ) -> dict:
-    tenant_id, _ = await _require_admin(request)
+    tenant_id, principal_id = await _require_admin(request)
     valid_statuses = {"open", "in_progress", "resolved", "wont_fix"}
     if body.status and body.status not in valid_statuses:
         raise HTTPException(status_code=422, detail=f"invalid status: {body.status}")
@@ -136,6 +144,13 @@ async def update_bug_report(
         await conn.execute(
             f"UPDATE g1.bug_reports SET {', '.join(sets)} WHERE report_id = %s AND tenant_id = %s",
             tuple(params),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="bugreport.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="bug_report", subject_id=report_id,
+            detail={"status": body.status},
         )
         await conn.commit()
     return {"report_id": report_id, "updated": True}
