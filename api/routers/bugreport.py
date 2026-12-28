@@ -6,7 +6,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.db import db_connection, db_tenant_connection
@@ -31,17 +31,17 @@ async def _require_admin(request: Request) -> tuple[str, str]:
 
 
 class CreateBugReport(BaseModel):
-    screen_id: str
-    screen_url: Optional[str] = None
-    title: str
-    description: str = ""
+    screen_id: str = Field(..., max_length=255)
+    screen_url: Optional[str] = Field(None, max_length=2048)
+    title: str = Field(..., max_length=512)
+    description: str = Field("", max_length=16384)
     error_info: Optional[dict] = None
-    user_agent: Optional[str] = None
+    user_agent: Optional[str] = Field(None, max_length=1024)
 
 
 class UpdateBugReport(BaseModel):
-    status: Optional[str] = None
-    resolution: Optional[str] = None
+    status: Optional[str] = Field(None, max_length=64)
+    resolution: Optional[str] = Field(None, max_length=4096)
 
 
 @router.post("", status_code=201)

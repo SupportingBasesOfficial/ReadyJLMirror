@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.access import _require_ctx, _require_operate
 from shared.audit import record_audit_event
@@ -31,12 +31,12 @@ def _ser(row) -> dict:
 # ---------------------------------------------------------------------------
 
 class SessionCreate(BaseModel):
-    name: str
-    description: str | None = None
-    scan_type: str = "ping+snmp"
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    scan_type: str = Field("ping+snmp", max_length=64)
     cidr_ranges: list[str] = []
-    snmp_community: str = "public"
-    snmp_version: str = "v2c"
+    snmp_community: str = Field("public", max_length=64)
+    snmp_version: str = Field("v2c", max_length=16)
     snmp_port: int = 161
     snmp_timeout_ms: int = 2000
     snmp_retries: int = 1
@@ -45,12 +45,12 @@ class SessionCreate(BaseModel):
 
 
 class SessionUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    scan_type: str | None = None
+    name: str | None = Field(None, max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    scan_type: str | None = Field(None, max_length=64)
     cidr_ranges: list[str] | None = None
-    snmp_community: str | None = None
-    snmp_version: str | None = None
+    snmp_community: str | None = Field(None, max_length=64)
+    snmp_version: str | None = Field(None, max_length=16)
     snmp_port: int | None = None
     snmp_timeout_ms: int | None = None
     snmp_retries: int | None = None
@@ -261,11 +261,11 @@ async def trigger_scan(session_id: str, request: Request):
 
 
 class ScanLogUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     total_scanned: int | None = None
     new_devices: int | None = None
     updated_devices: int | None = None
-    error_message: str | None = None
+    error_message: str | None = Field(None, max_length=4096)
     duration_s: int | None = None
 
 
@@ -343,16 +343,16 @@ async def list_scan_logs(session_id: str, request: Request, limit: int = 20):
 # ---------------------------------------------------------------------------
 
 class ResultItem(BaseModel):
-    ip_address: str
-    mac_address: str | None = None
-    hostname: str | None = None
-    sys_name: str | None = None
-    sys_descr: str | None = None
-    sys_object_id: str | None = None
-    sys_location: str | None = None
-    sys_contact: str | None = None
-    device_type: str | None = None
-    os_hint: str | None = None
+    ip_address: str = Field(..., max_length=64)
+    mac_address: str | None = Field(None, max_length=32)
+    hostname: str | None = Field(None, max_length=255)
+    sys_name: str | None = Field(None, max_length=255)
+    sys_descr: str | None = Field(None, max_length=4096)
+    sys_object_id: str | None = Field(None, max_length=64)
+    sys_location: str | None = Field(None, max_length=255)
+    sys_contact: str | None = Field(None, max_length=255)
+    device_type: str | None = Field(None, max_length=64)
+    os_hint: str | None = Field(None, max_length=255)
     open_ports: list[int] = []
     snmp_reachable: bool = False
     ping_rtt_ms: float | None = None

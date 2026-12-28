@@ -1,5 +1,5 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from uuid import UUID
 import json
@@ -21,45 +21,45 @@ FORMATS = ["csv", "xlsx", "json"]
 # ── Pydantic models ──────────────────────────────────────────────────────────
 
 class TemplateCreate(BaseModel):
-    name: str
-    entity_type: str
+    name: str = Field(..., max_length=255)
+    entity_type: str = Field(..., max_length=64)
     columns: list = []
     filters: dict = {}
-    format: str = "csv"
+    format: str = Field("csv", max_length=32)
 
 
 class ExportCreate(BaseModel):
-    entity_type: str
-    format: str = "csv"
+    entity_type: str = Field(..., max_length=64)
+    format: str = Field("csv", max_length=32)
     columns: list = []
     filters: dict = {}
-    template_id: Optional[str] = None
+    template_id: Optional[str] = Field(None, max_length=255)
 
 
 class ExportWorkerUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     row_count: Optional[int] = None
     file_size_bytes: Optional[int] = None
-    file_key: Optional[str] = None
-    error_message: Optional[str] = None
+    file_key: Optional[str] = Field(None, max_length=255)
+    error_message: Optional[str] = Field(None, max_length=4096)
 
 
 class ImportCreate(BaseModel):
-    entity_type: str
-    format: str = "csv"
-    file_name: str
+    entity_type: str = Field(..., max_length=64)
+    format: str = Field("csv", max_length=32)
+    file_name: str = Field(..., max_length=255)
     file_size_bytes: Optional[int] = None
-    file_key: Optional[str] = None
+    file_key: Optional[str] = Field(None, max_length=255)
     mapping: dict = {}
 
 
 class ImportWorkerUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     row_count: Optional[int] = None
     imported_count: Optional[int] = None
     error_count: Optional[int] = None
     errors: list = []
-    error_message: Optional[str] = None
+    error_message: Optional[str] = Field(None, max_length=4096)
 
 
 # ── Templates ─────────────────────────────────────────────────────────────────

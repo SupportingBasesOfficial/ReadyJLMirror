@@ -5,7 +5,7 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.audit import record_audit_event
 from shared.auth import _require_operate
@@ -43,7 +43,7 @@ def _inject_limit(sql: str) -> str:
 
 
 class ExecuteRequest(BaseModel):
-    query: str
+    query: str = Field(..., max_length=32768)
 
 
 # ── Execute ───────────────────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 ﻿from fastapi import APIRouter, Request, HTTPException, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime
 import uuid
@@ -26,12 +26,12 @@ def _ser(v):
 
 
 class ClusterCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    api_server: str
-    kubeconfig_ref: Optional[str] = None
-    credential_ref: Optional[str] = None
-    default_namespace: str = "default"
+    name: str = Field(..., max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    api_server: str = Field(..., max_length=2048)
+    kubeconfig_ref: Optional[str] = Field(None, max_length=255)
+    credential_ref: Optional[str] = Field(None, max_length=255)
+    default_namespace: str = Field("default", max_length=64)
     tls_verify: bool = True
     enabled: bool = True
 
@@ -51,25 +51,25 @@ class ClusterCreate(BaseModel):
 
 
 class ClusterUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    api_server: Optional[str] = None
-    kubeconfig_ref: Optional[str] = None
-    credential_ref: Optional[str] = None
-    default_namespace: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    api_server: Optional[str] = Field(None, max_length=2048)
+    kubeconfig_ref: Optional[str] = Field(None, max_length=255)
+    credential_ref: Optional[str] = Field(None, max_length=255)
+    default_namespace: Optional[str] = Field(None, max_length=64)
     tls_verify: Optional[bool] = None
     enabled: Optional[bool] = None
 
 
 class ResourceUpsert(BaseModel):
-    kind: str
-    api_version: str = "v1"
-    name: str
-    namespace: Optional[str] = None
+    kind: str = Field(..., max_length=64)
+    api_version: str = Field("v1", max_length=64)
+    name: str = Field(..., max_length=255)
+    namespace: Optional[str] = Field(None, max_length=64)
     labels: dict = {}
-    phase: Optional[str] = None
-    ready: Optional[str] = None
-    status_summary: Optional[str] = None
+    phase: Optional[str] = Field(None, max_length=64)
+    ready: Optional[str] = Field(None, max_length=64)
+    status_summary: Optional[str] = Field(None, max_length=4096)
     spec_summary: dict = {}
 
     @field_validator("kind")
@@ -81,12 +81,12 @@ class ResourceUpsert(BaseModel):
 
 
 class SyncLogUpdate(BaseModel):
-    status: str
+    status: str = Field(..., max_length=64)
     resource_count: Optional[int] = None
     kinds_synced: Optional[List[str]] = None
-    error_message: Optional[str] = None
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    error_message: Optional[str] = Field(None, max_length=4096)
+    started_at: Optional[str] = Field(None, max_length=64)
+    finished_at: Optional[str] = Field(None, max_length=64)
 
     @field_validator("status")
     @classmethod

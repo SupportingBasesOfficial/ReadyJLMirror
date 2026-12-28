@@ -1,5 +1,5 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 from datetime import datetime
 import uuid
@@ -42,14 +42,14 @@ def _rule_to_dict(r: dict) -> dict:
 
 
 class RulesetCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    device_id: Optional[str] = None
-    target_host: str
+    name: str = Field(..., max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    device_id: Optional[str] = Field(None, max_length=255)
+    target_host: str = Field(..., max_length=255)
     target_port: int = 22
-    target_user: str = "root"
-    backend: str = "iptables"
-    credential_ref: Optional[str] = None
+    target_user: str = Field("root", max_length=64)
+    backend: str = Field("iptables", max_length=64)
+    credential_ref: Optional[str] = Field(None, max_length=255)
     enabled: bool = True
 
     @field_validator("name")
@@ -75,14 +75,14 @@ class RulesetCreate(BaseModel):
 
 
 class RulesetUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    device_id: Optional[str] = None
-    target_host: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    device_id: Optional[str] = Field(None, max_length=255)
+    target_host: Optional[str] = Field(None, max_length=255)
     target_port: Optional[int] = None
-    target_user: Optional[str] = None
-    backend: Optional[str] = None
-    credential_ref: Optional[str] = None
+    target_user: Optional[str] = Field(None, max_length=64)
+    backend: Optional[str] = Field(None, max_length=64)
+    credential_ref: Optional[str] = Field(None, max_length=255)
     enabled: Optional[bool] = None
 
     @field_validator("backend")
@@ -95,14 +95,14 @@ class RulesetUpdate(BaseModel):
 
 class RuleCreate(BaseModel):
     position: int = 100
-    action: str = "ACCEPT"
-    direction: str = "INPUT"
-    protocol: Optional[str] = None
-    src_ip: Optional[str] = None
-    dst_ip: Optional[str] = None
-    src_port: Optional[str] = None
-    dst_port: Optional[str] = None
-    comment: Optional[str] = None
+    action: str = Field("ACCEPT", max_length=64)
+    direction: str = Field("INPUT", max_length=64)
+    protocol: Optional[str] = Field(None, max_length=32)
+    src_ip: Optional[str] = Field(None, max_length=64)
+    dst_ip: Optional[str] = Field(None, max_length=64)
+    src_port: Optional[str] = Field(None, max_length=32)
+    dst_port: Optional[str] = Field(None, max_length=32)
+    comment: Optional[str] = Field(None, max_length=4096)
     enabled: bool = True
 
     @field_validator("action")
@@ -122,14 +122,14 @@ class RuleCreate(BaseModel):
 
 class RuleUpdate(BaseModel):
     position: Optional[int] = None
-    action: Optional[str] = None
-    direction: Optional[str] = None
-    protocol: Optional[str] = None
-    src_ip: Optional[str] = None
-    dst_ip: Optional[str] = None
-    src_port: Optional[str] = None
-    dst_port: Optional[str] = None
-    comment: Optional[str] = None
+    action: Optional[str] = Field(None, max_length=64)
+    direction: Optional[str] = Field(None, max_length=64)
+    protocol: Optional[str] = Field(None, max_length=32)
+    src_ip: Optional[str] = Field(None, max_length=64)
+    dst_ip: Optional[str] = Field(None, max_length=64)
+    src_port: Optional[str] = Field(None, max_length=32)
+    dst_port: Optional[str] = Field(None, max_length=32)
+    comment: Optional[str] = Field(None, max_length=4096)
     enabled: Optional[bool] = None
 
     @field_validator("action")
@@ -141,11 +141,11 @@ class RuleUpdate(BaseModel):
 
 
 class DeploymentUpdate(BaseModel):
-    status: str
-    output: Optional[str] = None
-    error_message: Optional[str] = None
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    status: str = Field(..., max_length=64)
+    output: Optional[str] = Field(None, max_length=16384)
+    error_message: Optional[str] = Field(None, max_length=4096)
+    started_at: Optional[str] = Field(None, max_length=64)
+    finished_at: Optional[str] = Field(None, max_length=64)
 
     @field_validator("status")
     @classmethod

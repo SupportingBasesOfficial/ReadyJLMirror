@@ -12,7 +12,7 @@ import hashlib
 import os
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared import quota as quota_enforcement
@@ -50,7 +50,7 @@ def _digest(raw: str) -> str:
 
 
 class ApiKeyCreate(BaseModel):
-    label: str
+    label: str = Field(..., max_length=120)
     scopes: list[str] = ["read"]
 
 

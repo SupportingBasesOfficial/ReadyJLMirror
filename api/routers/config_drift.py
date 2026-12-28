@@ -11,7 +11,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
@@ -35,10 +35,10 @@ def _principal(request: Request) -> str:
 
 
 class CreateBaseline(BaseModel):
-    source_id: str
-    resource_ref: str
-    config_key: str
-    expected_value: str
+    source_id: str = Field(..., max_length=255)
+    resource_ref: str = Field(..., max_length=255)
+    config_key: str = Field(..., max_length=255)
+    expected_value: str = Field(..., max_length=4096)
 
 
 # ── Baselines ──────────────────────────────────────────────────────────────

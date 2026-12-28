@@ -5,7 +5,7 @@ import re
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, Query
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared.db import db_tenant_connection
 
@@ -34,10 +34,10 @@ def _require_admin_ctx(request: Request) -> tuple[str, str]:
 
 
 class LogEntry(BaseModel):
-    resource_id: Optional[str] = None
-    level: str = "INFO"
-    message: str
-    source: Optional[str] = None
+    resource_id: Optional[str] = Field(None, max_length=255)
+    level: str = Field("INFO", max_length=32)
+    message: str = Field(..., max_length=16384)
+    source: Optional[str] = Field(None, max_length=255)
     metadata: Optional[dict] = None
 
     @field_validator("level")

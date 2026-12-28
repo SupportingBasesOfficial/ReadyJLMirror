@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import db_connection, db_tenant_connection
 
@@ -44,7 +44,7 @@ def _token_hash(token: str) -> str:
 
 
 class CreateSource(BaseModel):
-    display_name: str
+    display_name: str = Field(..., max_length=255)
 
 
 @router.get("")

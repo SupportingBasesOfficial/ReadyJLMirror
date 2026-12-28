@@ -9,7 +9,7 @@ from typing import AsyncIterator
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.access import _require_ctx, _require_operate
 from shared.audit import record_audit_event
@@ -42,11 +42,11 @@ def _fingerprint(tenant_id: str, group_by: list[str], labels: dict) -> str:
 # ---------------------------------------------------------------------------
 
 class RuleCreate(BaseModel):
-    name: str
-    description: str | None = None
+    name: str = Field(..., max_length=255)
+    description: str | None = Field(None, max_length=4096)
     enabled: bool = True
     match_severity: list[str] = []
-    match_source_kind: str = "*"
+    match_source_kind: str = Field("*", max_length=64)
     match_labels: dict = {}
     group_by: list[str] = []
     group_window_seconds: int = 300
@@ -55,11 +55,11 @@ class RuleCreate(BaseModel):
 
 
 class RuleUpdate(BaseModel):
-    name: str | None = None
-    description: str | None = None
+    name: str | None = Field(None, max_length=255)
+    description: str | None = Field(None, max_length=4096)
     enabled: bool | None = None
     match_severity: list[str] | None = None
-    match_source_kind: str | None = None
+    match_source_kind: str | None = Field(None, max_length=64)
     match_labels: dict | None = None
     group_by: list[str] | None = None
     group_window_seconds: int | None = None
@@ -173,21 +173,21 @@ async def delete_rule(rule_id: str, request: Request):
 # ---------------------------------------------------------------------------
 
 class GroupCreate(BaseModel):
-    rule_id: str | None = None
-    fingerprint: str | None = None
-    severity: str = "unknown"
+    rule_id: str | None = Field(None, max_length=255)
+    fingerprint: str | None = Field(None, max_length=255)
+    severity: str = Field("unknown", max_length=64)
     labels: dict = {}
-    summary: str | None = None
+    summary: str | None = Field(None, max_length=4096)
     group_by: list[str] = []
 
 
 class MemberAdd(BaseModel):
-    alert_occurrence_id: str | None = None
-    alert_name: str
-    host_id: str | None = None
-    severity: str = "unknown"
+    alert_occurrence_id: str | None = Field(None, max_length=255)
+    alert_name: str = Field(..., max_length=255)
+    host_id: str | None = Field(None, max_length=255)
+    severity: str = Field("unknown", max_length=64)
     labels: dict = {}
-    summary: str | None = None
+    summary: str | None = Field(None, max_length=4096)
 
 
 @router.get("/alert-groups")

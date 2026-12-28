@@ -1,5 +1,5 @@
 ﻿from fastapi import APIRouter, Request, HTTPException
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, List
 from datetime import datetime
 import uuid
@@ -26,11 +26,11 @@ def _row_to_dict(keys, row):
 
 
 class JobCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    schedule_cron: Optional[str] = None
-    target_type: str = "local"
-    target_path: str = ""
+    name: str = Field(..., max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    schedule_cron: Optional[str] = Field(None, max_length=255)
+    target_type: str = Field("local", max_length=64)
+    target_path: str = Field("", max_length=2048)
     target_config: dict = {}
     pre_commands: List[str] = []
     post_commands: List[str] = []
@@ -68,11 +68,11 @@ class JobCreate(BaseModel):
 
 
 class JobUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    schedule_cron: Optional[str] = None
-    target_type: Optional[str] = None
-    target_path: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    description: Optional[str] = Field(None, max_length=4096)
+    schedule_cron: Optional[str] = Field(None, max_length=255)
+    target_type: Optional[str] = Field(None, max_length=64)
+    target_path: Optional[str] = Field(None, max_length=2048)
     target_config: Optional[dict] = None
     pre_commands: Optional[List[str]] = None
     post_commands: Optional[List[str]] = None
@@ -89,14 +89,14 @@ class JobUpdate(BaseModel):
 
 
 class SnapshotUpdate(BaseModel):
-    status: str
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    status: str = Field(..., max_length=64)
+    started_at: Optional[str] = Field(None, max_length=64)
+    finished_at: Optional[str] = Field(None, max_length=64)
     size_bytes: Optional[int] = None
-    checksum_sha256: Optional[str] = None
-    snapshot_path: Optional[str] = None
-    output: Optional[str] = None
-    error_message: Optional[str] = None
+    checksum_sha256: Optional[str] = Field(None, max_length=64)
+    snapshot_path: Optional[str] = Field(None, max_length=2048)
+    output: Optional[str] = Field(None, max_length=16384)
+    error_message: Optional[str] = Field(None, max_length=4096)
 
     @field_validator("status")
     @classmethod

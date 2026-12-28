@@ -5,7 +5,7 @@ import math
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared import access
 from shared.audit import record_audit_event
@@ -59,11 +59,11 @@ def _linear_forecast(values: list[float], steps: int = 24) -> list[float]:
 # Models
 
 class MetricSample(BaseModel):
-    resource_id: str
-    resource_name: Optional[str] = None
-    metric_name: str
+    resource_id: str = Field(..., max_length=255)
+    resource_name: Optional[str] = Field(None, max_length=255)
+    metric_name: str = Field(..., max_length=64)
     value: float
-    unit: str = "%"
+    unit: str = Field("%", max_length=32)
 
     @field_validator("metric_name")
     @classmethod
@@ -101,8 +101,8 @@ class MetricBatch(BaseModel):
 
 
 class ThresholdUpsert(BaseModel):
-    resource_id: str
-    metric_name: str
+    resource_id: str = Field(..., max_length=255)
+    metric_name: str = Field(..., max_length=64)
     warn_pct: float = 70.0
     crit_pct: float = 90.0
     enabled: bool = True

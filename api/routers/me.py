@@ -8,7 +8,7 @@ Auth: any authenticated principal (reads/writes own row only).
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import db_tenant_connection
 
@@ -68,8 +68,8 @@ async def get_preferences(request: Request) -> dict:
 
 
 class PreferencesUpdate(BaseModel):
-    timezone: str | None = None
-    date_format: str | None = None
+    timezone: str | None = Field(None, max_length=64)
+    date_format: str | None = Field(None, max_length=64)
 
 
 @router.put("/preferences")

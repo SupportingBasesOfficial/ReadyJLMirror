@@ -7,7 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.db import db_tenant_connection
 
@@ -31,7 +31,7 @@ def _require_tenant(request: Request) -> str:
 
 
 class CreateCert(BaseModel):
-    domain: str
+    domain: str = Field(..., max_length=255)
     port: int = 443
     alert_days: int = 30
 
@@ -135,21 +135,21 @@ async def delete_cert(request: Request, cert_id: str) -> Response:
 
 
 class CreateAsset(BaseModel):
-    name: str
-    asset_type: str = "other"
-    status: str = "active"
-    ip_address: Optional[str] = None
-    location: Optional[str] = None
-    owner: Optional[str] = None
+    name: str = Field(..., max_length=255)
+    asset_type: str = Field("other", max_length=64)
+    status: str = Field("active", max_length=64)
+    ip_address: Optional[str] = Field(None, max_length=64)
+    location: Optional[str] = Field(None, max_length=255)
+    owner: Optional[str] = Field(None, max_length=255)
 
 
 class UpdateAsset(BaseModel):
-    name: Optional[str] = None
-    asset_type: Optional[str] = None
-    status: Optional[str] = None
-    ip_address: Optional[str] = None
-    location: Optional[str] = None
-    owner: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    asset_type: Optional[str] = Field(None, max_length=64)
+    status: Optional[str] = Field(None, max_length=64)
+    ip_address: Optional[str] = Field(None, max_length=64)
+    location: Optional[str] = Field(None, max_length=255)
+    owner: Optional[str] = Field(None, max_length=255)
 
 
 @router.get("/assets")

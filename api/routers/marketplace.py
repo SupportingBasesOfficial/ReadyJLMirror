@@ -7,7 +7,7 @@ and per-tenant installation management.
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
 from shared.audit import record_audit_event
@@ -117,13 +117,13 @@ async def get_integration(request: Request, integration_id: str) -> dict:
 
 
 class CatalogCreate(BaseModel):
-    integration_id: str
-    name: str
-    description: str = ""
-    category: str = "other"
-    icon_emoji: str = "🔌"
-    vendor: str = ""
-    website_url: str | None = None
+    integration_id: str = Field(..., max_length=255)
+    name: str = Field(..., max_length=255)
+    description: str = Field("", max_length=4096)
+    category: str = Field("other", max_length=64)
+    icon_emoji: str = Field("🔌", max_length=32)
+    vendor: str = Field("", max_length=255)
+    website_url: str | None = Field(None, max_length=2048)
     config_schema: dict = {}
 
 
@@ -166,12 +166,12 @@ async def create_catalog_entry(request: Request, body: CatalogCreate) -> dict:
 
 
 class CatalogPatch(BaseModel):
-    name: str | None = None
-    description: str | None = None
-    category: str | None = None
-    icon_emoji: str | None = None
-    vendor: str | None = None
-    website_url: str | None = None
+    name: str | None = Field(None, max_length=255)
+    description: str | None = Field(None, max_length=4096)
+    category: str | None = Field(None, max_length=64)
+    icon_emoji: str | None = Field(None, max_length=32)
+    vendor: str | None = Field(None, max_length=255)
+    website_url: str | None = Field(None, max_length=2048)
     is_enabled: bool | None = None
 
 
@@ -292,7 +292,7 @@ async def install_integration(
 
 class UpdateInstallBody(BaseModel):
     config: dict | None = None
-    state: str | None = None
+    state: str | None = Field(None, max_length=64)
 
 
 @router.patch("/{integration_id}/install")
