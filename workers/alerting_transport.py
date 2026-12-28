@@ -23,6 +23,8 @@ import json
 import logging
 import secrets
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger("workers.alerting_transport")
 
 CONTRACTS = (
@@ -35,7 +37,19 @@ def _sha(payload: bytes) -> bytes:
     return hashlib.sha256(payload).digest()
 
 
-def _reread(conn, tenant_id: str, contract: str, payload: dict) -> tuple:
+def _audit_quarantine(conn, msg: dict, error_class: str) -> None:
+    record_audit_event_sync(
+        conn, msg["tenant_id"],
+        action="alerting.inbox.quarantined",
+        actor_kind="worker",
+        actor_id="alerting_transport",
+        subject_type="inbox_message",
+        subject_id=str(msg["message_id"]),
+        detail={"error_class": error_class},
+    )
+
+
+def _reread(conn,tenant_id: str, contract: str, payload: dict) -> tuple:
     """Re-read the canonical Monitoring owner state — currentness is
     decided by the owner projection, never by the event payload or
     broker order. Returns (result_class, current_revision)."""
@@ -110,6 +124,7 @@ def _process_message(conn, msg: dict) -> str:
              msg["contract_name"], msg["contract_version"], msg["producer"],
              msg["correlation_id"], msg["causation_id"], payload_hash,
              json.dumps(payload)))
+        _audit_quarantine(conn, msg, "envelope_invalid")
         conn.commit()
         return "quarantined"
 
@@ -152,6 +167,7 @@ def _process_message(conn, msg: dict) -> str:
                 """,
                 (tenant_id, msg["producer_message_scope"],
                  msg["message_id"]))
+            _audit_quarantine(conn, msg, "inbox.identity_conflict")
             conn.commit()
             logger.warning("inbox identity conflict: %s", msg["message_id"])
             return "quarantined"

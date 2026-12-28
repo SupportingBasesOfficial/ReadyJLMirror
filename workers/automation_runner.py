@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
 from shared.ssh_crypto import decrypt_key
 from shared.ssrf import validate_outbound_url
 
@@ -156,6 +157,20 @@ def _execute_ssh_command(config: dict, ctx: dict,
     return "success", None
 
 
+def _audit_run(conn: psycopg.Connection, tenant_id: str, run_id: str,
+               script_id: str, outcome: str) -> None:
+    # error_detail is left out on purpose: it can carry remote stderr.
+    record_audit_event_sync(
+        conn, tenant_id,
+        action="automation.run.completed",
+        actor_kind="worker",
+        actor_id="automation_runner",
+        subject_type="automation_run",
+        subject_id=run_id,
+        detail={"script_id": script_id, "outcome": outcome},
+    )
+
+
 def _execute_run(conn: psycopg.Connection, run_id: str, tenant_id: str,
                  script_id: str) -> None:
     """Execute one pending run (schedule or manual). Commits the result."""
@@ -174,6 +189,7 @@ def _execute_run(conn: psycopg.Connection, run_id: str, tenant_id: str,
             "error_detail='script not found', finished_at=now() "
             "WHERE run_id=%s",
             (run_id,))
+        _audit_run(conn, tenant_id, run_id, script_id, "skipped")
         conn.commit()
         return
 
@@ -211,6 +227,7 @@ def _execute_run(conn: psycopg.Connection, run_id: str, tenant_id: str,
          error[:512] if error else None,
          run_id),
     )
+    _audit_run(conn, tenant_id, run_id, script_id, outcome)
     conn.commit()
 
 
@@ -261,6 +278,15 @@ def _process_pending(conn: psycopg.Connection) -> int:
                 "UPDATE g1.automation_schedule SET enabled=false "
                 "WHERE schedule_id=%s",
                 (schedule_id,))
+            record_audit_event_sync(
+                conn, tenant_id,
+                action="automation.schedule.disabled",
+                actor_kind="worker",
+                actor_id="automation_runner",
+                subject_type="automation_schedule",
+                subject_id=schedule_id,
+                detail={"script_id": script_id, "reason": "script_unavailable"},
+            )
             conn.commit()
             continue
 

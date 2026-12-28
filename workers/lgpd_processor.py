@@ -18,6 +18,8 @@ import json
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger("workers.lgpd_processor")
 
 _BATCH = 5
@@ -73,6 +75,14 @@ def _kc_disable_user(principal_id: str, token: str) -> None:
 def _process_request(conn: psycopg.Connection,
                      request_id: str, principal_id: str,
                      kc_token: str | None) -> None:
+    # Look up tenant membership early, while it still exists (best-effort for audit)
+    tid_cur = conn.execute(
+        "SELECT tenant_id FROM g1.tenant_memberships WHERE principal_id=%s LIMIT 1",
+        (principal_id,),
+    )
+    tid_row = tid_cur.fetchone()
+    audit_tid = str(tid_row[0]) if tid_row else ""
+
     # Mark as processing (idempotent guard)
     cur = conn.execute(
         """
@@ -111,6 +121,15 @@ def _process_request(conn: psycopg.Connection,
             "UPDATE g1.lgpd_deletion_requests SET status='completed' WHERE request_id=%s",
             (request_id,),
         )
+        record_audit_event_sync(
+            conn, audit_tid,
+            action="lgpd.deletion.completed",
+            actor_kind="worker",
+            actor_id="lgpd_processor",
+            subject_type="principal",
+            subject_id=principal_id,
+            detail={"request_id": str(request_id)},
+        )
         conn.commit()
         logger.info("lgpd: request %s completed for principal %s",
                     request_id, principal_id[:12])
@@ -129,6 +148,15 @@ def _process_request(conn: psycopg.Connection,
         conn.execute(
             "UPDATE g1.lgpd_deletion_requests SET status='rejected' WHERE request_id=%s",
             (request_id,),
+        )
+        record_audit_event_sync(
+            conn, audit_tid,
+            action="lgpd.deletion.rejected",
+            actor_kind="worker",
+            actor_id="lgpd_processor",
+            subject_type="principal",
+            subject_id=principal_id,
+            detail={"request_id": str(request_id)},
         )
         conn.commit()
         logger.exception("lgpd: failed to process request %s", request_id)

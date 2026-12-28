@@ -19,10 +19,25 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import psycopg
 from croniter import croniter
 
+from shared.audit import record_audit_event_sync
 from shared.smtp_crypto import decrypt_password
 
 
 logger = logging.getLogger(__name__)
+
+
+def _audit_delivery(conn: psycopg.Connection, tenant_id: str,
+                    delivery_id: str, template_id: str, report_type: str,
+                    outcome: str) -> None:
+    record_audit_event_sync(
+        conn, tenant_id,
+        action=f"report.delivery.{outcome}",
+        actor_kind="worker",
+        actor_id="report_sender",
+        subject_type="report_delivery",
+        subject_id=delivery_id,
+        detail={"template_id": str(template_id), "report_type": report_type},
+    )
 
 # ---------------------------------------------------------------------------
 # Data collection helpers
@@ -520,6 +535,15 @@ def _process_pending(conn: psycopg.Connection) -> int:
                 "UPDATE g1.report_schedule SET enabled=false "
                 "WHERE report_schedule_id=%s",
                 (schedule_id,))
+            record_audit_event_sync(
+                conn, tenant_id,
+                action="report.schedule.disabled",
+                actor_kind="worker",
+                actor_id="report_sender",
+                subject_type="report_schedule",
+                subject_id=str(schedule_id),
+                detail={"reason": "template_disabled"},
+            )
             conn.commit()
             continue
 
@@ -607,6 +631,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                 "WHERE delivery_id=%s",
                 (total, _output, delivery_id),
             )
+            _audit_delivery(conn, tenant_id, delivery_id, template_id,
+                            report_type, "sent")
             conn.commit()
             logger.info("report sent: template=%s tenant=%s type=%s rows=%s",
                         name, tenant_id, report_type, total)
@@ -619,6 +645,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     "WHERE delivery_id=%s",
                     (err, delivery_id),
                 )
+                _audit_delivery(conn, tenant_id, delivery_id, template_id,
+                                report_type, "failed")
                 conn.commit()
             except Exception:
                 conn.rollback()
@@ -651,6 +679,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                 "error_detail='template disabled' WHERE delivery_id=%s",
                 (delivery_id,),
             )
+            _audit_delivery(conn, tenant_id, delivery_id, template_id,
+                            report_type, "failed")
             conn.commit()
             processed += 1
             continue
@@ -709,6 +739,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                 "WHERE delivery_id=%s",
                 (total, _output, delivery_id),
             )
+            _audit_delivery(conn, tenant_id, delivery_id, template_id,
+                            report_type, "sent")
             conn.commit()
             logger.info("manual report sent: template=%s tenant=%s type=%s rows=%s",
                         name, tenant_id, report_type, total)
@@ -721,6 +753,8 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     "WHERE delivery_id=%s",
                     (err, delivery_id),
                 )
+                _audit_delivery(conn, tenant_id, delivery_id, template_id,
+                                report_type, "failed")
                 conn.commit()
             except Exception:
                 conn.rollback()

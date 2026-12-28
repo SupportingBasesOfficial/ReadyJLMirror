@@ -24,6 +24,7 @@ import secrets
 import psycopg
 
 from shared import itsm_adapter
+from shared.audit import record_audit_event_sync
 
 logger = logging.getLogger(__name__)
 
@@ -173,6 +174,25 @@ def _process_tenant(conn: psycopg.Connection, tenant_id: str) -> int:
     _call(conn, "g11_complete_action",
           (tenant_id, request_id, _EXECUTOR_ID,
            result_state, provider_ref, failure_class))
+    with conn.transaction():
+        # _call's SET LOCAL ROLE outlives its savepoint, and that role
+        # cannot write the audit table.
+        conn.execute("SET LOCAL ROLE NONE")
+        record_audit_event_sync(
+            conn, tenant_id,
+            action="incident_response.action.completed",
+            actor_kind="worker",
+            actor_id="incident_response",
+            subject_type="action_request",
+            subject_id=str(request_id),
+            detail={
+                "action_kind": action_kind,
+                "result_state": result_state,
+                "provider_ref": provider_ref,
+                # class only: the suffix can carry destination data
+                "failure_class": (failure_class or "").split(":")[0] or None,
+            },
+        )
     return 1
 
 

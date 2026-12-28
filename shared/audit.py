@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import secrets
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, Connection
 
 
 def new_audit_id() -> str:
@@ -56,6 +56,38 @@ async def record_audit_event(
         (tenant_id, event_id, action, actor_kind, actor_id,
          subject_type, subject_id, json.dumps(detail or {}),
          correlation_id, ip_address, user_agent, session_ref))
+    return event_id
+
+
+def record_audit_event_sync(
+    conn: Connection,
+    tenant_id: str,
+    *,
+    action: str,
+    actor_kind: str,
+    subject_type: str,
+    subject_id: str,
+    actor_id: str | None = None,
+    detail: dict | None = None,
+    correlation_id: str | None = None,
+    audit_event_id: str | None = None,
+) -> str:
+    """Sync version of record_audit_event for use in ResilientWorker subclasses.
+
+    Uses psycopg sync Connection. The caller must commit after this call
+    (or rely on the surrounding transaction to commit).
+    """
+    event_id = audit_event_id or new_audit_id()
+    conn.execute(
+        """
+        INSERT INTO audit.audit_event
+            (tenant_id, audit_event_id, action, actor_kind, actor_id,
+             subject_type, subject_id, detail, correlation_id)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s)
+        """,
+        (tenant_id, event_id, action, actor_kind, actor_id,
+         subject_type, subject_id, json.dumps(detail or {}),
+         correlation_id))
     return event_id
 
 

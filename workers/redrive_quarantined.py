@@ -21,6 +21,7 @@ import logging
 import psycopg
 
 from shared import telemetry
+from shared.audit import record_audit_event_sync
 
 logger = logging.getLogger("workers.redrive_quarantined")
 
@@ -58,6 +59,15 @@ def _process_pending(conn: psycopg.Connection) -> int:
             )
             ok = cur.fetchone()[0]
             if ok:
+                record_audit_event_sync(
+                    conn, tenant_id,
+                    action="monitoring.outbox.redriven",
+                    actor_kind="worker",
+                    actor_id="redrive_quarantined",
+                    subject_type="outbox_message",
+                    subject_id=str(record_id),
+                    detail={"redrive_count": redrive_count + 1},
+                )
                 logger.warning(
                     "outbox %s/%s redriven (attempt_count was %s, "
                     "redrive_count now %s)",

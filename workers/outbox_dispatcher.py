@@ -29,6 +29,7 @@ import psycopg
 from api.routers.async_ops import _outbox
 from jlmirror_async.outbox import BrokerPublicationReceipt
 from shared import telemetry
+from shared.audit import record_audit_event_sync
 from workers.base import ResilientWorker
 
 logger = logging.getLogger(__name__)
@@ -211,6 +212,15 @@ def _publish_durable(conn: psycopg.Connection) -> int:
                          WHERE tenant_id = %s AND record_id = %s
                         """,
                         (tenant_id, record_id),
+                    )
+                    record_audit_event_sync(
+                        conn, tenant_id,
+                        action="monitoring.outbox.quarantined",
+                        actor_kind="worker",
+                        actor_id="outbox_dispatcher",
+                        subject_type="outbox_message",
+                        subject_id=str(record_id),
+                        detail={"attempts": attempts + 1},
                     )
                     logger.warning("outbox %s/%s quarantined after %s attempts: %s",
                                    tenant_id, message_id, attempts + 1, error)

@@ -25,6 +25,7 @@ from email.mime.text import MIMEText
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
 from shared.smtp_crypto import decrypt_password
 
 logger = logging.getLogger(__name__)
@@ -280,6 +281,16 @@ def _fire_step(conn: psycopg.Connection,
                     """,
                     (tenant_id, dispatch_id, intent_id,
                      f"dispatch:{intent_id}:1"))
+            # Before SET LOCAL ROLE: the invoker role cannot write audit.
+            record_audit_event_sync(
+                conn, tenant_id,
+                action="alerting.escalation.step_fired",
+                actor_kind="worker",
+                actor_id="escalation",
+                subject_type="alert",
+                subject_id=alert_id,
+                detail={"step": step_no, "channel_class": channel},
+            )
             # Advance or complete the escalation
             conn.execute(
                 f"SET LOCAL ROLE {_WORKER_ROLE}")

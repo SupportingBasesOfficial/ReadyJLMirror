@@ -11,6 +11,8 @@ import uuid
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger("workers.config_drift")
 
 
@@ -82,6 +84,16 @@ def _scan_tenant(conn: psycopg.Connection, tenant_id: str) -> int:
             """,
             (drift_id, bid, tenant_id, source_id,
              resource_ref, config_key, expected, actual),
+        )
+        # expected/actual values stay out: config values may be sensitive.
+        record_audit_event_sync(
+            conn, tenant_id,
+            action="config.drift.detected",
+            actor_kind="worker",
+            actor_id="config_drift",
+            subject_type="config_drift_event",
+            subject_id=drift_id,
+            detail={"baseline_id": str(bid), "config_key": config_key},
         )
         new_drifts += 1
         logger.info(
