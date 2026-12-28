@@ -373,6 +373,15 @@ async def clear_resources(request: Request, cluster_id: str, kind: Optional[str]
                 "DELETE FROM g1.k8s_resource WHERE cluster_id=%s AND tenant_id=%s",
                 (uuid.UUID(cluster_id), tid)
             )
+        await record_audit_event(
+            conn, tid,
+            action="k8s.resources.cleared",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="k8s_cluster",
+            subject_id=cluster_id,
+            detail={"kind": kind},
+        )
 
 
 @router.get("/k8s/clusters/{cluster_id}/summary")

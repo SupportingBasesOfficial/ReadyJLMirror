@@ -7,6 +7,7 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException, Request, Query
 from pydantic import BaseModel, Field, field_validator
 
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/logs", tags=["logs"])
@@ -252,5 +253,14 @@ async def clear_old_logs(
         await conn.execute(
             "DELETE FROM g1.log_entry WHERE logged_at < now() - (%s::text || ' days')::interval",
             (str(days),),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="logs.old_entries.purged",
+            actor_kind="principal",
+            actor_id=principal_id,
+            subject_type="log_partition",
+            subject_id=tenant_id,
+            detail={"older_than_days": days},
         )
         await conn.commit()

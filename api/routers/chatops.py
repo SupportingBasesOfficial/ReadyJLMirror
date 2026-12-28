@@ -153,8 +153,16 @@ async def update_workspace(request: Request, workspace_id: UUID, body: Workspace
         )
         cols = [d.name for d in cur.description]
         raw = await cur.fetchone()
-    if not raw:
-        raise HTTPException(404, "workspace não encontrado")
+        if not raw:
+            raise HTTPException(404, "workspace não encontrado")
+        await record_audit_event(
+            conn, tid,
+            action="chatops.workspace.updated",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="chatops_workspace",
+            subject_id=str(workspace_id),
+        )
     return dict(zip(cols, raw))
 
 
@@ -282,6 +290,14 @@ async def create_binding(request: Request, workspace_id: UUID, body: BindingCrea
             raise HTTPException(409, "binding já existe para este canal e entity_type")
         cols = [d.name for d in cur.description]
         row = dict(zip(cols, await cur.fetchone()))
+        await record_audit_event(
+            conn, tid,
+            action="chatops.binding.created",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="chatops_binding",
+            subject_id=str(row["id"]),
+        )
     return row
 
 
@@ -293,8 +309,16 @@ async def delete_binding(request: Request, workspace_id: UUID, binding_id: UUID)
             "DELETE FROM g1.chatops_channel_binding WHERE id=%s AND workspace_id=%s AND tenant_id=%s",
             (binding_id, workspace_id, tid),
         )
-    if cur.rowcount == 0:
-        raise HTTPException(404, "binding não encontrado")
+        if cur.rowcount == 0:
+            raise HTTPException(404, "binding não encontrado")
+        await record_audit_event(
+            conn, tid,
+            action="chatops.binding.deleted",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="chatops_binding",
+            subject_id=str(binding_id),
+        )
 
 
 # ── Outbound messages ─────────────────────────────────────────────────────────

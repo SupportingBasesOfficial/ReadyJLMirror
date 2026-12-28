@@ -351,6 +351,16 @@ async def lgpd_export(request: Request) -> dict:
         "exported_at": int(time.time() * 1000),
         "note": "Este arquivo contém todos os dados pessoais associados à sua conta conforme a LGPD (Lei nº 13.709/2018).",
     }
+    from shared.db import db_connection  # noqa: PLC0415
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant_id,
+            action="lgpd.data.exported",
+            actor_kind="principal",
+            actor_id=principal_id,
+            subject_type="principal",
+            subject_id=principal_id,
+        )
     return {"data": export}
 
 
@@ -390,6 +400,15 @@ async def lgpd_request_deletion(body: LGPDDeletionBody, request: Request) -> dic
             (principal_id,),
         )
         row = await ins.fetchone()
+        tenant_id = ctx.get("tenant_id", "")
+        await record_audit_event(
+            conn, tenant_id,
+            action="lgpd.deletion.requested",
+            actor_kind="principal",
+            actor_id=principal_id,
+            subject_type="principal",
+            subject_id=principal_id,
+        )
         await conn.commit()
 
     return {
@@ -512,6 +531,7 @@ async def set_avatar(body: AvatarBody, request: Request) -> dict:
 
     ctx = _ctx(request)
     principal_id = ctx["principal_id"]
+    tenant_id = ctx.get("tenant_id", "")
 
     allowed_types = {"image/jpeg", "image/png", "image/webp", "image/gif"}
     if body.content_type not in allowed_types:
@@ -532,6 +552,14 @@ async def set_avatar(body: AvatarBody, request: Request) -> dict:
             "UPDATE g1.principals SET avatar_data = %s, avatar_content_type = %s WHERE principal_id = %s",
             (body.data, body.content_type, principal_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="auth.avatar.updated",
+            actor_kind="principal",
+            actor_id=principal_id,
+            subject_type="principal",
+            subject_id=principal_id,
+        )
         await conn.commit()
 
     return {"ok": True}
@@ -543,11 +571,20 @@ async def delete_avatar(request: Request) -> dict:
 
     ctx = _ctx(request)
     principal_id = ctx["principal_id"]
+    tenant_id = ctx.get("tenant_id", "")
 
     async with db_connection() as conn:
         await conn.execute(
             "UPDATE g1.principals SET avatar_data = NULL, avatar_content_type = NULL WHERE principal_id = %s",
             (principal_id,),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="auth.avatar.deleted",
+            actor_kind="principal",
+            actor_id=principal_id,
+            subject_type="principal",
+            subject_id=principal_id,
         )
         await conn.commit()
 
