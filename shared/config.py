@@ -181,6 +181,7 @@ class Settings:
         return (
             f"postgresql://{self.db_user}:{self.db_password}"
             f"@{self.db_host}:{self.db_port}/{self.db_name}"
+            f"?connect_timeout=5"
         )
 
     @property
