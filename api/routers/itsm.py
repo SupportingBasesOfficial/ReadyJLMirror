@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/alerting", tags=["itsm"])
@@ -100,6 +101,16 @@ async def create_incident(alert_id: str, request: Request,
         (tenant, alert_id, body.title, body.description, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.created",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident",
+            subject_id=res.get("incident_id", "") if isinstance(res, dict) else "",
+            detail={"alert_id": alert_id, "title": body.title},
+        )
+        await conn.commit()
     return res
 
 
@@ -138,11 +149,21 @@ async def transition_incident(incident_id: str, request: Request,
                               tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_transition_incident",
         (tenant, incident_id, body.target_state, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.transitioned",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"target_state": body.target_state},
+        )
+        await conn.commit()
+    return res
 
 
 class AssignmentCreate(BaseModel):
@@ -157,11 +178,21 @@ async def assign_incident(incident_id: str, request: Request,
                           tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_assign_incident",
         (tenant, incident_id, body.assignee_principal_id, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.assigned",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"assignee_principal_id": body.assignee_principal_id},
+        )
+        await conn.commit()
+    return res
 
 
 class CommentCreate(BaseModel):
@@ -176,11 +207,21 @@ async def add_comment(incident_id: str, request: Request,
                       tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_add_comment",
         (tenant, incident_id, body.body, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.commented",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={},
+        )
+        await conn.commit()
+    return res
 
 
 class TimeEntryCreate(BaseModel):
@@ -196,11 +237,21 @@ async def log_time(incident_id: str, request: Request,
                    tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
     actor = _actor(request)
-    return await _g10(
+    res = await _g10(
         "g10_log_time",
         (tenant, incident_id, body.minutes, body.description, actor,
          _logical(body.logical_action_id),
          _snapshot(tenant, actor, "alerting:operate")))
+    async with db_connection() as conn:
+        await record_audit_event(
+            conn, tenant,
+            action="itsm.incident.time_logged",
+            actor_kind="principal", actor_id=actor,
+            subject_type="incident", subject_id=incident_id,
+            detail={"minutes": body.minutes},
+        )
+        await conn.commit()
+    return res
 
 
 @router.get("/incidents/{incident_id}/time-entries")
