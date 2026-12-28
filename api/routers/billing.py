@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, EmailStr, Field
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
@@ -110,7 +111,7 @@ async def list_invoices(
 
 @router.post("/invoices", status_code=status.HTTP_201_CREATED)
 async def create_invoice(request: Request, body: InvoiceCreate) -> dict:
-    _principal_id, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
 
     if body.currency not in _VALID_CURRENCIES:
         raise HTTPException(status_code=422,
@@ -146,6 +147,13 @@ async def create_invoice(request: Request, body: InvoiceCreate) -> dict:
              body.amount_cents, body.currency,
              json.dumps(body.line_items), due_at),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="billing.invoice.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="billing_invoice", subject_id=invoice_id,
+            detail={"amount_cents": body.amount_cents, "currency": body.currency},
+        )
         await conn.commit()
     return {"invoice_id": invoice_id, "status": "draft",
             "amount_cents": body.amount_cents, "currency": body.currency}
@@ -180,7 +188,7 @@ async def get_invoice(request: Request, invoice_id: str) -> dict:
 
 @router.post("/invoices/{invoice_id}/mark-paid")
 async def mark_invoice_paid(request: Request, invoice_id: str) -> dict:
-    _principal_id, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "SELECT status FROM g1.billing_invoice "
@@ -199,13 +207,20 @@ async def mark_invoice_paid(request: Request, invoice_id: str) -> dict:
             "WHERE invoice_id=%s AND tenant_id=%s",
             (invoice_id, tenant_id),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="billing.invoice.paid",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="billing_invoice", subject_id=invoice_id,
+            detail={},
+        )
         await conn.commit()
     return {"invoice_id": invoice_id, "status": "paid"}
 
 
 @router.post("/invoices/{invoice_id}/void")
 async def void_invoice(request: Request, invoice_id: str) -> dict:
-    _principal_id, tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     async with db_tenant_connection(tenant_id) as conn:
         cur = await conn.execute(
             "SELECT status FROM g1.billing_invoice "
@@ -224,6 +239,13 @@ async def void_invoice(request: Request, invoice_id: str) -> dict:
             "SET status='void', updated_at=now() "
             "WHERE invoice_id=%s AND tenant_id=%s",
             (invoice_id, tenant_id),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="billing.invoice.voided",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="billing_invoice", subject_id=invoice_id,
+            detail={},
         )
         await conn.commit()
     return {"invoice_id": invoice_id, "status": "void"}
@@ -550,6 +572,15 @@ async def provision_stripe_customer(
             "UPDATE g1.tenants SET stripe_customer_id=%s, stripe_subscription_id=%s "
             "WHERE tenant_id=%s",
             (customer_id, subscription_id, body.tenant_id),
+        )
+        await conn.commit()
+        await record_audit_event(
+            conn, body.tenant_id,
+            action="billing.stripe_customer.provisioned",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant", subject_id=body.tenant_id,
+            detail={"stripe_customer_id": customer_id,
+                    "has_subscription": subscription_id is not None},
         )
         await conn.commit()
 
