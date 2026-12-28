@@ -506,6 +506,16 @@ async def recheck_source(source_id: str, request: Request,
         )
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="source not found")
+        ctx = getattr(request.state, "jlmirror_context", {}) or {}
+        await record_audit_event(
+            conn, tenant,
+            action="monitoring.source.rechecked",
+            actor_kind="principal",
+            actor_id=ctx.get("principal_id"),
+            subject_type="monitoring_source",
+            subject_id=source_id,
+            correlation_id=ctx.get("correlation_id"),
+        )
         await conn.commit()
     return {"source_id": source_id, "status": "recheck_queued"}
 
@@ -722,6 +732,18 @@ async def enqueue_inventory(source_id: str, request: Request,
                 conn, tenant_id=tenant, source_id=source_id,
                 responsibility_kind="host_inventory_sync",
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.inventory.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -839,6 +861,18 @@ async def enqueue_metric_poll(source_id: str, request: Request,
             op_id = await enqueue_metric_definition_poll(
                 conn, tenant_id=tenant, source_id=source_id
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.metrics.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -892,6 +926,18 @@ async def enqueue_current_poll(source_id: str, request: Request,
             op_id = await enqueue_current_state_poll(
                 conn, tenant_id=tenant, source_id=source_id
             )
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.current_state.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     except ValueError:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
@@ -952,6 +998,20 @@ async def enqueue_history_poll(source_id: str, request: Request,
         op_id = await enqueue_history_sync(
             conn, tenant, source_id, time_from=frm, time_till=till
         )
+        if op_id is not None:
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.history.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id,
+                        "time_from": frm, "time_till": till},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     if op_id is None:
         raise HTTPException(status_code=404, detail="source not found")
     return {
@@ -1085,6 +1145,19 @@ async def enqueue_problem_poll(source_id: str, request: Request,
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         op_id = await enqueue_problem_state_sync(conn, tenant, source_id)
+        if op_id is not None:
+            ctx = getattr(request.state, "jlmirror_context", {}) or {}
+            await record_audit_event(
+                conn, tenant,
+                action="monitoring.problems.enqueued",
+                actor_kind="principal",
+                actor_id=ctx.get("principal_id"),
+                subject_type="monitoring_source",
+                subject_id=source_id,
+                detail={"monitoring_sync_operation_id": op_id},
+                correlation_id=ctx.get("correlation_id"),
+            )
+            await conn.commit()
     if op_id is None:
         raise HTTPException(status_code=404, detail="source not found")
     return {"monitoring_sync_operation_id": op_id, "state": "pending"}
