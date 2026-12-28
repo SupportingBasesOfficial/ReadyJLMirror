@@ -31,6 +31,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.proxy_headers import ProxyHeadersMiddleware
 from starlette.requests import Request as StarletteRequest
 
 from shared.config import settings
@@ -45,8 +46,9 @@ from bff.identity import (
 )
 from bff.sessions import PgSessionStore, digest_handle, digest_token
 
+from shared.logging_config import configure_logging
+configure_logging(level=settings.log_level, fmt=settings.log_format)
 logger = logging.getLogger(__name__)
-logging.basicConfig(level=settings.log_level)
 
 # Shell index.html cached in memory — nonce is injected per-request at serve time.
 SESSION_COOKIE = "jl_session"
@@ -185,9 +187,52 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+_MAX_BODY_BYTES = 1 * 1024 * 1024  # 1 MiB — reject oversized bodies before JSON parsing
+_SLOW_REQUEST_MS = 3_000           # warn when a single request exceeds this latency
+
 app = FastAPI(title="ReadyJLMirror BFF", version="0.1.0", lifespan=lifespan)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
+# Trust X-Forwarded-For from Caddy: safe because BFF port is not externally
+# exposed — only Caddy:443 is. Caddy overwrites the header with the real IP.
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
+
+
+@app.middleware("http")
+async def _body_size_guard(request: Request, call_next):
+    """Reject requests whose Content-Length exceeds 1 MiB before body parsing."""
+    cl = request.headers.get("content-length")
+    if cl:
+        try:
+            if int(cl) > _MAX_BODY_BYTES:
+                return JSONResponse(
+                    status_code=413,
+                    content={"error": "request_too_large",
+                             "detail": "Request body exceeds 1 MiB limit"},
+                )
+        except ValueError:
+            pass
+    return await call_next(request)
+
+
+@app.middleware("http")
+async def _slow_request_guard(request: Request, call_next):
+    """Emit a structured warning for requests that exceed the slow threshold."""
+    import time as _time
+    start = _time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (_time.perf_counter() - start) * 1000
+    if duration_ms > _SLOW_REQUEST_MS:
+        logger.warning(
+            "slow_request",
+            extra={
+                "method": request.method,
+                "path": request.url.path,
+                "duration_ms": round(duration_ms, 2),
+                "status_code": response.status_code,
+            },
+        )
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -1033,6 +1078,9 @@ async def proxy_to_api(request: Request, path: str) -> Response:
         "X-JLMirror-Tenant-Id": effective_tenant or "",
         "X-JLMirror-Context-Ts": str(ts),
         "X-JLMirror-Correlation-Id": corr,
+        # W3C traceparent so OTel-aware middleware (Caddy, Envoy, Jaeger)
+        # can stitch BFF→API spans using the same trace-id.
+        "traceparent": telemetry.to_traceparent(corr),
         "X-JLMirror-Context-Sig": signature,
     }
     if imp_principal:
@@ -1682,6 +1730,20 @@ async def readiness() -> JSONResponse:
         api_dep["state"] = "unavailable"
         degraded = True
     deps["api"] = api_dep
+
+    kc_dep = {"state": "ok", "mode": "degraded"}
+    try:
+        kc_health_url = (
+            f"{settings.keycloak_internal_url}/health/ready"
+        )
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            resp = await client.get(kc_health_url)
+            if resp.status_code != 200:
+                raise RuntimeError(f"keycloak health {resp.status_code}")
+    except Exception:
+        kc_dep["state"] = "unavailable"
+        degraded = True
+    deps["keycloak"] = kc_dep
 
     return JSONResponse(
         {"status": "degraded" if degraded else "ready",

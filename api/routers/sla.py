@@ -7,24 +7,25 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared import access
+from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/sla", tags=["sla"])
 
 
 class CreateSLA(BaseModel):
-    name: str
-    severity_match: Optional[str] = None
+    name: str = Field(..., max_length=255)
+    severity_match: Optional[str] = Field(None, max_length=64)
     response_secs: int
     resolve_secs: int
 
 
 class UpdateSLA(BaseModel):
-    name: Optional[str] = None
-    severity_match: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    severity_match: Optional[str] = Field(None, max_length=64)
     response_secs: Optional[int] = None
     resolve_secs: Optional[int] = None
     enabled: Optional[bool] = None
@@ -47,7 +48,7 @@ async def _require_admin(request: Request) -> str:
         perms = await access.effective_permissions(conn, principal_id, tenant_id)
     if "tenant:admin" not in perms:
         raise HTTPException(status_code=403, detail="tenant:admin permission required")
-    return tenant_id
+    return principal_id, tenant_id
 
 
 # ── SLA policies ──────────────────────────────────────────────────────────────
@@ -72,7 +73,7 @@ async def list_policies(request: Request) -> list:
 
 @router.post("/policies", status_code=status.HTTP_201_CREATED)
 async def create_policy(request: Request, body: CreateSLA) -> dict:
-    tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     name = body.name.strip()
     if not name:
         raise HTTPException(status_code=422, detail="name is required")
@@ -93,13 +94,20 @@ async def create_policy(request: Request, body: CreateSLA) -> dict:
             (sla_id, tenant_id, name, body.severity_match,
              body.response_secs, body.resolve_secs),
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="sla.policy.created",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="sla_policy", subject_id=sla_id,
+            detail={"name": name},
+        )
         await conn.commit()
     return {"sla_id": sla_id, "name": name}
 
 
 @router.put("/policies/{sla_id}")
 async def update_policy(request: Request, sla_id: str, body: UpdateSLA) -> dict:
-    tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     if body.response_secs is not None and body.response_secs <= 0:
         raise HTTPException(status_code=422, detail="response_secs must be positive")
     if body.resolve_secs is not None and body.resolve_secs <= 0:
@@ -129,13 +137,20 @@ async def update_policy(request: Request, sla_id: str, body: UpdateSLA) -> dict:
             f"WHERE tenant_id=%s AND sla_id=%s",
             vals,
         )
+        await record_audit_event(
+            conn, tenant_id,
+            action="sla.policy.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="sla_policy", subject_id=sla_id,
+            detail={},
+        )
         await conn.commit()
     return {"sla_id": sla_id, "updated": True}
 
 
 @router.delete("/policies/{sla_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_policy(request: Request, sla_id: str) -> Response:
-    tenant_id = await _require_admin(request)
+    principal_id, tenant_id = await _require_admin(request)
     async with db_tenant_connection(tenant_id) as conn:
         row = await conn.execute(
             "SELECT sla_id FROM g1.sla_policy WHERE tenant_id=%s AND sla_id=%s",
@@ -147,6 +162,13 @@ async def delete_policy(request: Request, sla_id: str) -> Response:
             "UPDATE g1.sla_policy SET enabled=false, updated_at=now() "
             "WHERE tenant_id=%s AND sla_id=%s",
             (tenant_id, sla_id),
+        )
+        await record_audit_event(
+            conn, tenant_id,
+            action="sla.policy.deleted",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="sla_policy", subject_id=sla_id,
+            detail={},
         )
         await conn.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

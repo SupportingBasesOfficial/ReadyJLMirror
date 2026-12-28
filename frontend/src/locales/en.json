@@ -53,9 +53,6 @@
     "patches": "Patches",
     "assets": "Assets",
     "client_portal": "Client Portal",
-    "feature_flags": "Feature Flags",
-    "tenant_settings": "Tenant Settings",
-    "config_drift": "Config Drift",
     "groups": {
       "Operações": "Operations",
       "ITSM": "ITSM",
@@ -66,7 +63,9 @@
       "Equipe & Acesso": "Team & Access",
       "MSP": "MSP",
       "Plataforma": "Platform"
-    }
+    },
+    "security_audit": "Security Audit",
+    "workflows": "Workflows"
   },
   "plans": {
     "header": "Plan Catalog",
@@ -138,7 +137,7 @@
     "filter": "Filter",
     "export": "Export",
     "refresh": "Refresh",
-    "back": "Back",
+    "back": "← Back",
     "next": "Next",
     "previous": "Previous",
     "yes": "Yes",
@@ -174,7 +173,19 @@
     "collapse": "Collapse",
     "expand": "Expand",
     "deactivate": "Deactivate",
-    "reactivate": "Reactivate"
+    "reactivate": "Reactivate",
+    "continue": "Continue",
+    "start": "Start",
+    "end": "End",
+    "confirmDelete": "Are you sure? This action cannot be undone.",
+    "saving": "Saving...",
+    "view_arrow": "View →",
+    "total": "Total",
+    "confirm_irreversible": "Are you sure? This action cannot be undone.",
+    "by": "by",
+    "from": "from",
+    "select_placeholder": "Select…",
+    "understood": "Got it"
   },
   "auth": {
     "title": "Argos",
@@ -197,7 +208,14 @@
   "msp": {
     "managedClient_one": "1 managed client",
     "managedClient_other": "{{count}} managed clients",
-    "viewPortfolio": "View client portfolio →"
+    "viewPortfolio": "View client portfolio →",
+    "subtitle": "Aggregated summary of all managed tenants",
+    "stat_clients": "Clients",
+    "stat_active_alerts": "Active alerts",
+    "critical_plural": "critical",
+    "stat_open_incidents": "Open incidents",
+    "stat_in_progress": "In progress",
+    "empty": "No MSP clients configured. Create MSP relationships in Platform → MSP / Grants."
   },
   "bugs": {
     "title": "Report bug",
@@ -221,7 +239,16 @@
     "resolutionPlaceholder": "Describe how it was handled or why it won't be fixed…",
     "noReports": "No bug reports found.",
     "filterStatus": "Status:",
-    "allStatuses": "All"
+    "allStatuses": "All",
+    "status": {
+      "open": "Open",
+      "in_progress": "In Progress",
+      "resolved": "Resolved",
+      "wont_fix": "Won't Fix"
+    },
+    "resolution_label": "Resolution",
+    "resolution_ph": "Describe how it was resolved...",
+    "save_error": "Error saving."
   },
   "pageInfo": {
     "permissions": "Required permissions",
@@ -317,7 +344,26 @@
     "ackSuccess": "Alert acknowledged",
     "ackError": "Error acknowledging alert",
     "incidentCreated": "Incident created",
-    "noteLogged": "Note logged"
+    "noteLogged": "Note logged",
+    "acknowledged": "Acknowledged",
+    "timeline_title": "Action Timeline",
+    "timeline_load_error": "Failed to load timeline.",
+    "current_action": "Current action:",
+    "no_operator_actions": "No operator actions recorded.",
+    "action_assigned": "Action assigned",
+    "action_closed": "Action closed",
+    "acknowledged_by": "Acknowledged",
+    "visibility_required": "Visibility required",
+    "visibility_confirmed": "Visibility confirmed",
+    "operator_notes": "Operator notes",
+    "incident": {
+      "open": "Open",
+      "in_progress": "In progress",
+      "resolved": "Resolved",
+      "closed": "Closed",
+      "none": "No linked incident."
+    },
+    "no_articles": "No articles found for this alert."
   },
   "alertPolicies": {
     "title": "Alert policies",
@@ -340,7 +386,105 @@
     "history": "History ({{count}})"
   },
   "itsm": {
-    "title": "Change Management"
+    "title": "Change Management",
+    "rfcCancelled": "RFC cancelled",
+    "states": {
+      "draft": "Draft",
+      "review": "In review",
+      "approved": "Approved",
+      "scheduled": "Scheduled",
+      "implementing": "Implementing",
+      "complete": "Complete",
+      "cancelled": "Cancelled"
+    },
+    "categories": {
+      "standard": "Standard",
+      "normal": "Normal",
+      "emergency": "Emergency"
+    },
+    "risks": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    },
+    "form": {
+      "newRFC": "New change request (RFC)",
+      "titleLabel": "Title *",
+      "titlePlaceholder": "Brief change summary",
+      "descLabel": "Description — impact, rollback plan, test steps *",
+      "descPlaceholder": "Describe the expected impact, how to revert if needed, and validation steps...",
+      "category": "Category",
+      "risk": "Risk",
+      "plannedStart": "Planned start",
+      "plannedEnd": "Planned end",
+      "createBtn": "Create RFC",
+      "cancelBtn": "Cancel",
+      "createError": "Error creating RFC."
+    },
+    "detail": {
+      "backLink": "← Changes",
+      "riskLabel": "Risk",
+      "cancelRFC": "Cancel RFC",
+      "createdBy": "Created by",
+      "createdAt": "On",
+      "until": "until",
+      "incident": "Incident",
+      "submitReview": "Submit for review →",
+      "start": "Start",
+      "end": "End",
+      "schedule": "Schedule →",
+      "startImpl": "Start implementation →",
+      "completeRFC": "Complete RFC"
+    },
+    "tasks": {
+      "heading": "Tasks",
+      "tasksDone": "tasks completed",
+      "empty": "No tasks. Add execution steps.",
+      "newTask": "New task…",
+      "assignee": "Assignee",
+      "states": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done",
+        "skipped": "Skipped"
+      }
+    },
+    "approvals": {
+      "heading": "Approvals",
+      "rejectedMsg": "RFC rejected — review and resubmit if needed.",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "pending": "Pending",
+      "decide": "Record decision",
+      "selectApprover": "Select approver…",
+      "approverPlaceholder": "Approver name or ID",
+      "notesPlaceholder": "Notes (optional)",
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "cancel": {
+      "title": "Cancel RFC",
+      "message": "Are you sure you want to cancel this RFC? This action cannot be undone.",
+      "confirm": "Cancel RFC",
+      "back": "Back"
+    },
+    "list": {
+      "subtitle": "RFCs, approvals and change tasks.",
+      "newRFC": "New RFC",
+      "tabActive": "In progress",
+      "tabDone": "Done",
+      "tabAll": "All",
+      "colState": "State",
+      "colTitle": "Title",
+      "colCategory": "Category",
+      "colRisk": "Risk",
+      "colScheduled": "Scheduled",
+      "colCreated": "Created",
+      "emptyActive": "No RFC in progress. Create one to get started.",
+      "emptyCategory": "No RFC in this category.",
+      "loadError": "Failed to load changes."
+    }
   },
   "incidents": {
     "title": "Incidents",
@@ -412,7 +556,13 @@
     "payloadRef": "Payload ref (optional)",
     "after": "after",
     "remove": "remove",
-    "delete": "delete"
+    "delete": "delete",
+    "link_modal": {
+      "title": "Link alert policy",
+      "none": "No alert policies found.",
+      "policy_label": "Alert policy",
+      "link": "Link"
+    }
   },
   "sla": {
     "title": "SLA Management",
@@ -445,7 +595,10 @@
     "noBreaches": "No SLA breaches recorded.",
     "colType": "Type",
     "colDeadline": "Deadline was",
-    "colBreachedAt": "Breached at"
+    "colBreachedAt": "Breached at",
+    "filter": {
+      "any_severity": "Any severity"
+    }
   },
   "automation": {
     "title": "Automation",
@@ -511,12 +664,100 @@
     "policyName": "Name",
     "reportType": "Report type",
     "deliveryEmail": "Delivery email",
-    "intervalHours": "Interval (hours, min 1)"
+    "intervalHours": "Interval (hours, min 1)",
+    "not_configured": "Not configured",
+    "edit_template": {
+      "title": "Edit template"
+    },
+    "edit_schedule": {
+      "title": "Edit schedule"
+    },
+    "subscribers": {
+      "title": "Subscribers",
+      "none": "No subscribers."
+    },
+    "preview": {
+      "load_error": "Error loading preview.",
+      "no_data": "No data in the last 30 days."
+    },
+    "form": {
+      "name": "Name",
+      "email": "Email",
+      "interval_hours": "Interval (hours)",
+      "cron_expression": "Cron expression",
+      "presets": "Presets…",
+      "timezone": "Timezone"
+    }
   },
   "ir": {
     "title": "Incident Response",
     "tabEvents": "Events",
-    "tabPolicy": "Policy"
+    "tabPolicy": "Policy",
+    "eventDetail": {
+      "title": "Error Event — Details",
+      "actions": "Actions",
+      "back": "Back",
+      "ticketCreated": "ITSM ticket created successfully.",
+      "ticketError": "Error creating ITSM ticket.",
+      "markedProcessed": "Event marked as processed.",
+      "markProcessedError": "Error marking event as processed.",
+      "assignError": "Error assigning event.",
+      "colApp": "Application",
+      "colCode": "Error code",
+      "colMsg": "Message",
+      "colOccurredAt": "Occurred at",
+      "colReceivedAt": "Received at",
+      "colOperation": "Operation",
+      "colPrincipal": "Principal",
+      "openTicket": "Open ITSM ticket",
+      "ticketCreateFail": "Failed to create ticket.",
+      "ticketCreatedShort": "Ticket created.",
+      "markProcessed": "Mark as processed",
+      "markProcessedFail": "Failed to update status.",
+      "assignTo": "Assign to…",
+      "assignPlaceholder": "Name or email of responsible",
+      "assign": "Assign",
+      "assignFail": "Failed to assign."
+    },
+    "events": {
+      "description": "Error events from integrated applications via webhook G11.",
+      "loadError": "Failed to load events.",
+      "empty": "No error events recorded.",
+      "colSeverity": "Severity",
+      "colApp": "Application",
+      "colCode": "Code",
+      "colMsg": "Message",
+      "colStatus": "Status",
+      "colOccurredAt": "Occurred at"
+    },
+    "policy": {
+      "description": "Defines automatic behavior when receiving error events from applications.",
+      "title": "Incident Response Policy",
+      "updatedAt": "updated at ",
+      "loadError": "Failed to load policy.",
+      "severityLabel": "Minimum severity to trigger",
+      "autoTicketLabel": "Open ticket automatically",
+      "autoTicketDesc": "Creates an ITSM ticket when the severity threshold is reached.",
+      "manualLabel": "Manual action only",
+      "manualDesc": "Disables all automatic actions — requires manual intervention.",
+      "channelsLabel": "Notification channels",
+      "selectHint": "(select one or more)",
+      "scriptsLabel": "Automation scripts to trigger",
+      "save": "Save policy",
+      "saveFail": "Failed to save. Please try again.",
+      "saveSuccess": "Policy saved successfully.",
+      "toastSuccess": "Policy saved successfully."
+    },
+    "channels": {
+      "loading": "Loading channels…",
+      "empty": "No channels configured. ",
+      "configure": "Add in Notification Channels."
+    },
+    "scripts": {
+      "loading": "Loading scripts…",
+      "empty": "No active automation scripts. ",
+      "configure": "Create in Automation."
+    }
   },
   "kb": {
     "title": "Knowledge Base",
@@ -570,7 +811,47 @@
     "prevPage": "← Previous",
     "nextPage": "Next →",
     "page": "Page {{page}}",
-    "events": "{{count}} events · page {{page}}"
+    "events": "{{count}} events · page {{page}}",
+    "tab_findings": "Findings",
+    "tab_rules": "Rules",
+    "scan_error": "Error running scan.",
+    "rule_deleted": "Rule removed.",
+    "delete_rule_error": "Error removing rule.",
+    "finding_updated": "Finding updated.",
+    "update_finding_error": "Error updating finding.",
+    "rule_created": "Rule created.",
+    "create_rule_error": "Error creating rule.",
+    "scanning": "Scanning...",
+    "run_scan": "Run scan",
+    "status_open": "Open",
+    "status_resolved": "Resolved",
+    "status_fp": "False Positive",
+    "col_rule": "Rule",
+    "col_severity": "Severity",
+    "col_resource": "Resource",
+    "col_status": "Status",
+    "col_found": "Detected",
+    "col_actions": "Actions",
+    "col_type": "Type",
+    "col_created": "Created",
+    "finding_open": "Open",
+    "finding_resolved": "Resolved",
+    "finding_fp": "False positive",
+    "resolve": "Resolve",
+    "false_positive_short": "F.P.",
+    "no_findings": "No findings found.",
+    "no_rules": "No rules configured.",
+    "cond_manual": "Manual",
+    "cond_threshold": "Threshold",
+    "rule_active": "Active",
+    "rule_inactive": "Inactive",
+    "remove_rule": "Remove rule",
+    "remove_rule_msg": "This action cannot be undone.",
+    "new_rule": "New rule",
+    "form_name": "Name",
+    "form_desc": "Description",
+    "form_cond_type": "Condition type",
+    "create_rule": "Create rule"
   },
   "apikeys": {
     "title": "API Keys",
@@ -616,15 +897,33 @@
     "noLog": "No deliveries recorded."
   },
   "oncall": {
-    "title": "On-Call",
     "subtitle": "On-call schedules by period — who handles alerts outside business hours.",
     "newSchedule": "New schedule",
     "newScheduleTitle": "New on-call schedule",
-    "prevWeek": "← Previous week",
-    "nextWeek": "Next week →",
+    "schedulePlaceholder": "e.g. NOC On-Call",
+    "descOptional": "Description (optional)",
+    "descPlaceholder": "e.g. Overnight and weekend on-call",
+    "create": "Create",
+    "noSchedules": "No schedules configured.",
+    "noSchedulesHint": "Create a schedule to define who is on-call for each period.",
+    "removeScheduleLink": "remove schedule",
+    "removeSchedule": "Remove schedule",
+    "removeSchedulePre": "Remove",
+    "removeSchedulePost": "and all shifts? This action cannot be undone.",
+    "scheduleCreated": "Schedule created.",
+    "scheduleCreateError": "Error creating schedule.",
+    "scheduleRemoved": "Schedule removed.",
+    "scheduleRemoveError": "Error removing schedule.",
+    "prevWeek": "Previous week",
     "thisWeek": "this week",
     "today": "today",
-    "removeSchedule": "remove schedule"
+    "nextWeek": "Next week",
+    "removeShift": "Remove shift",
+    "removeShiftOf": "Remove shift of",
+    "shiftRemoved": "Shift removed.",
+    "shiftRemoveError": "Error removing shift.",
+    "shiftAdded": "Shift added.",
+    "shiftAddError": "Error adding shift."
   },
   "noc": {
     "live": "live",
@@ -648,7 +947,8 @@
       "activeAlerts": "Active alerts",
       "critical": "Critical",
       "degraded": "Degraded",
-      "activeSources": "Active sources"
+      "activeSources": "Active sources",
+      "maintenance": "maintenance"
     },
     "tableHeaders": {
       "severity": "Severity",
@@ -667,7 +967,21 @@
     "noOpenIncidents": "No open incidents.",
     "viewAll": "View all →",
     "noChanges": "No changes in progress.",
-    "viewAllChanges": "View all →"
+    "viewAllChanges": "View all →",
+    "templateSaved": "✓ Template saved!",
+    "followingTemplate": "Following admin template",
+    "restoreTemplate": "Restore admin template",
+    "tvModeNote": "TV Mode and new users will follow this template.",
+    "incidentState": {
+      "inProgress": "in progress",
+      "open": "open"
+    },
+    "rfcState": {
+      "implementing": "implementing",
+      "review": "in review",
+      "approved": "approved",
+      "scheduled": "scheduled"
+    }
   },
   "users": {
     "title": "Users",
@@ -703,7 +1017,18 @@
     "confirmReactivate": "Reactivate user",
     "msgDelete": "This will remove {{name}} from the workspace and revoke access. The audit record is preserved.",
     "msgDeactivate": "{{name}} will not be able to log in until reactivated.",
-    "msgReactivate": "{{name}} will regain access to the workspace."
+    "msgReactivate": "{{name}} will regain access to the workspace.",
+    "tv_token": {
+      "new_title": "New TV token",
+      "token_label": "Token",
+      "label_field": "Label",
+      "default_view": "Default view",
+      "theme": "Theme",
+      "rotation": "Rotation",
+      "load_error": "Error loading tokens",
+      "none": "No active tokens.",
+      "col_label": "Label"
+    }
   },
   "companies": {
     "title": "Client Companies",
@@ -939,7 +1264,37 @@
     "statusPageTitle": "Public Status Page",
     "pageEnabled": "enabled",
     "pageDisabled": "disabled",
-    "statusPageNotConfigured": "Not configured. Set up a public URL for customers to check service status."
+    "statusPageNotConfigured": "Not configured. Set up a public URL for customers to check service status.",
+    "audit": {
+      "title": "Audit Log",
+      "all_tenants": "All tenants",
+      "all_categories": "All categories",
+      "load_error": "Error loading audit log",
+      "no_events": "No events found",
+      "col_when": "When",
+      "col_tenant": "Tenant",
+      "col_action": "Action",
+      "col_actor": "Actor",
+      "col_subject": "Subject"
+    },
+    "quota": {
+      "title": "Quota Health",
+      "load_error": "Error loading quota health",
+      "no_active": "No active tenants."
+    },
+    "billing": {
+      "provider_config": "Billing Provider Configuration"
+    },
+    "org": {
+      "col_user": "User",
+      "col_email": "E-mail",
+      "col_workspace": "Workspace",
+      "col_role": "Role",
+      "col_state": "State"
+    },
+    "form": {
+      "slug": "Slug (URL)"
+    }
   },
   "infra": {
     "domainPlaceholder": "domain (e.g. api.example.com)",
@@ -970,7 +1325,62 @@
     "colPath": "Route",
     "colNotes": "Notes",
     "noResults": "No pages found for this filter.",
-    "footnote": "Permissions are managed by Keycloak and validated on the backend. This catalog is a navigation reference."
+    "footnote": "Permissions are managed by Keycloak and validated on the backend. This catalog is a navigation reference.",
+    "legend": "Legend:",
+    "readOnlyTooltip": "Read only",
+    "roles": {
+      "msp_operator": "MSP Operator",
+      "tenant_operator": "Operator"
+    },
+    "groups": {
+      "Operações": "Operations",
+      "ITSM": "ITSM",
+      "Inteligência": "Intelligence",
+      "Integrações": "Integrations",
+      "Infraestrutura": "Infrastructure",
+      "Notificações": "Notifications",
+      "Base de Conhecimento": "Knowledge Base",
+      "Equipe & Acesso": "Team & Access",
+      "MSP": "MSP",
+      "Plataforma": "Platform"
+    },
+    "routeNames": {
+      "Meu Dashboard": "My Dashboard",
+      "Alertas": "Alerts",
+      "Incidentes": "Incidents",
+      "Políticas de Alerta": "Alert Policies",
+      "Mudanças (ITSM)": "Changes (ITSM)",
+      "Automação": "Automation",
+      "Relatórios": "Reports",
+      "Resposta a Incidentes": "Incident Response",
+      "Monitoramento": "Monitoring",
+      "Inventário": "Inventory",
+      "Sintético": "Synthetic",
+      "Manutenção": "Maintenance",
+      "Configurações (Tenant)": "Settings (Tenant)",
+      "Página de Status": "Status Page",
+      "Canais de Notificação": "Notification Channels",
+      "Escalonamento": "Escalation",
+      "Plantão (On-call)": "On-call",
+      "Base de Conhecimento": "Knowledge Base",
+      "Usuários": "Users",
+      "Equipe": "Team",
+      "Auditoria": "Audit",
+      "Bugs Reportados": "Reported Bugs",
+      "Empresas / Clientes": "Companies / Clients",
+      "Administração da Plataforma": "Platform Administration",
+      "Catálogo de Permissões": "Permission Catalog",
+      "TV / NOC Display": "TV / NOC Display",
+      "Status Público": "Public Status"
+    },
+    "routeNotes": {
+      "viewerReadOnly": "Viewer: read only",
+      "editAdminsOnly": "Edit restricted to admins",
+      "requiresOperate": "Requires monitoring:operate permission",
+      "createAdminsOnly": "Create restricted to admins",
+      "requiresOperate2": "Requires monitoring:operate",
+      "publicPage": "Public page, no authentication"
+    }
   },
   "platformAdmin": {
     "subtitle": "Global Argos platform administration · requires platform:admin",
@@ -1469,5 +1879,1057 @@
     "path": "Path",
     "count": "Req",
     "latencyLegend": "Latency:"
+  },
+  "workflows": {
+    "status": {
+      "running": "Running",
+      "waiting_approval": "Awaiting approval",
+      "completed": "Completed",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "pending": "Pending",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "tab": {
+      "flows": "Flows",
+      "runs": "Runs"
+    },
+    "subtitle": "Sequential workflows with per-step approval",
+    "newFlow": "New flow",
+    "execute": "Run",
+    "steps": "Steps",
+    "cloned": "Cloned",
+    "archived": "Archived ({{count}})",
+    "addStepsFirst": "Add steps first",
+    "empty": "No flows created. Click New flow to start.",
+    "noRuns": "No runs recorded.",
+    "viewDetails": "View details",
+    "archiveTitle": "Archive flow",
+    "archiveConfirm": "Archive this flow? Runs in progress are not affected.",
+    "archive": "Archive",
+    "tableHeaders": {
+      "name": "Name",
+      "steps": "Steps",
+      "lastRun": "Last run",
+      "actions": "Actions",
+      "flow": "Flow",
+      "status": "Status",
+      "progress": "Progress",
+      "start": "Start"
+    },
+    "form": {
+      "namePlaceholder": "Flow name *",
+      "descPlaceholder": "Description",
+      "creating": "Creating…"
+    },
+    "stepsModal": {
+      "title": "Flow steps",
+      "empty": "No steps. Add one below.",
+      "namePlaceholder": "Step name",
+      "requireApproval": "Requires approval",
+      "newStep": "+ New step",
+      "adding": "Adding…",
+      "addStep": "Add step",
+      "removeStep": "Remove step",
+      "removeConfirm": "Permanently remove this step?"
+    },
+    "runDetail": {
+      "title": "Run details",
+      "cancelRun": "Cancel run",
+      "start": "Start:",
+      "end": "End:",
+      "stepsProgress": "Steps:",
+      "type": "Type:",
+      "rejectionReason": "Rejection reason:",
+      "outputOptional": "Output (optional)",
+      "completeStep": "Complete step",
+      "approve": "Approve",
+      "reject": "Reject",
+      "rejectStep": "Reject step",
+      "rejectReason": "Enter rejection reason:",
+      "reasonOptional": "Reason (optional)"
+    },
+    "clone": {
+      "title": "Clone",
+      "tenantLabel": "Target tenant (UUID)",
+      "newNameLabel": "New name (optional)",
+      "error": "Clone error. Check the tenant UUID.",
+      "confirm": "Clone"
+    }
+  },
+  "k8s": {
+    "table": {
+      "name": "Name",
+      "namespace": "Namespace",
+      "status": "Status",
+      "ready": "Ready",
+      "updated": "Updated",
+      "date": "Date",
+      "resources": "Resources",
+      "duration": "Duration",
+      "trigger": "Trigger",
+      "error": "Error"
+    },
+    "empty": "No {{kind}} in cache.",
+    "noSyncLogs": "No syncs performed.",
+    "search": "search...",
+    "sync": "Sync",
+    "newCluster": "New cluster",
+    "loadingClusters": "Loading clusters...",
+    "noClusters": "No Kubernetes clusters configured.",
+    "disabled": "disabled",
+    "resourcesInCache": "{{count}} resources in cache · ns:",
+    "resources": "resources",
+    "noSync": "no sync",
+    "modal": {
+      "editTitle": "Edit cluster",
+      "newTitle": "New Kubernetes cluster",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "apiServerLabel": "API Server *",
+      "nsLabel": "Default namespace",
+      "kubeconfigLabel": "Kubeconfig ref (optional)",
+      "credentialLabel": "Credential ref (optional)",
+      "tlsVerify": "Verify TLS",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "deleteTitle": "Delete cluster",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "firewall": {
+    "newRuleset": "New ruleset",
+    "loading": "Loading rulesets...",
+    "empty": "No rulesets configured.",
+    "disabled": "disabled",
+    "noDeploy": "no deploy",
+    "rule": "rule",
+    "rules_plural": "rules",
+    "ruleModal": {
+      "editTitle": "Edit rule",
+      "newTitle": "New rule",
+      "action": "Action",
+      "direction": "Direction",
+      "protocol": "Protocol",
+      "anyOption": "(any)",
+      "srcIp": "Source IP",
+      "srcPort": "Source port",
+      "dstIp": "Dest IP",
+      "dstPort": "Dest port",
+      "position": "Position",
+      "enabled": "Enabled",
+      "comment": "Comment",
+      "saving": "Saving…"
+    },
+    "rulesetModal": {
+      "editTitle": "Edit ruleset",
+      "newTitle": "New ruleset",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "hostLabel": "SSH Host",
+      "portLabel": "Port",
+      "userLabel": "User",
+      "backendLabel": "Backend",
+      "credentialLabel": "Credential ref (optional)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "detail": {
+      "rulesTab": "Rules ({{count}})",
+      "deploysTab": "Deploys",
+      "versionsTab": "Versions",
+      "addRule": "+ Rule",
+      "noRules": "No rules. Click \"+ Rule\" to add.",
+      "colAction": "Action",
+      "colDirection": "Direction",
+      "colProtocol": "Protocol",
+      "colSrc": "Source",
+      "colDst": "Destination",
+      "colComment": "Comment",
+      "noDeploys": "No deploys performed.",
+      "colStatus": "Status",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colTrigger": "Trigger",
+      "colError": "Error",
+      "noVersions": "No versions. Perform a deploy to create a snapshot.",
+      "colDate": "Date",
+      "colRules": "Rules",
+      "colBy": "By",
+      "colCommentV": "Comment",
+      "deployTitle": "Confirm deploy",
+      "deployConfirm": "Deploy current rules to the host?",
+      "deployLabel": "Deploy",
+      "deleteRuleTitle": "Delete rule"
+    },
+    "deleteTitle": "Delete ruleset",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "backup": {
+    "newJob": "New job",
+    "loading": "Loading jobs...",
+    "empty": "No backup jobs configured.",
+    "disabled": "disabled",
+    "noSnapshot": "no snapshot",
+    "stats": {
+      "activeJobs": "Active jobs",
+      "snapshots24h": "Snapshots 24h",
+      "success24h": "Success 24h",
+      "failed24h": "Failed 24h",
+      "pending": "Pending",
+      "totalStored": "Total stored"
+    },
+    "snapshotList": {
+      "loading": "Loading...",
+      "empty": "No snapshots.",
+      "colStatus": "Status",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colSize": "Size",
+      "colTrigger": "Trigger",
+      "colSha256": "SHA256",
+      "colPath": "Path",
+      "deleteTitle": "Delete snapshot"
+    },
+    "jobModal": {
+      "editTitle": "Edit job",
+      "newTitle": "New backup job",
+      "nameLabel": "Name *",
+      "descLabel": "Description",
+      "cronLabel": "Schedule (cron)",
+      "targetTypeLabel": "Target type",
+      "targetPathLabel": "Target path / URL",
+      "retentionLabel": "Retention (days)",
+      "maxSnapshotsLabel": "Max snapshots",
+      "preCommandsLabel": "Pre-backup commands (one per line)",
+      "postCommandsLabel": "Post-backup commands (one per line)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "runNow": "Run now",
+    "deleteTitle": "Delete backup job",
+    "deleteConfirm": "Are you sure? This action cannot be undone."
+  },
+  "device": {
+    "sections": {
+      "overview": "Overview",
+      "problems": "Active Problems",
+      "inventory": "Device Data",
+      "tags": "Groups & Tags",
+      "metrics": "All Metrics"
+    },
+    "back": "Inventory",
+    "loadError": "Failed to load device.",
+    "status": {
+      "online": "Online",
+      "offline": "Offline",
+      "noData": "No data",
+      "maintenance": "Maintenance",
+      "maintenanceNoData": " (no collection)",
+      "disabled": "Disabled",
+      "removed": "Removed"
+    },
+    "refresh": "Refresh",
+    "kpi": {
+      "activeProblems": "Active problems",
+      "metrics": "Metrics",
+      "ipAddress": "IP Address",
+      "system": "System"
+    },
+    "inv": {
+      "ipAddress": "IP Address",
+      "dns": "DNS",
+      "port": "Port",
+      "protocol": "Protocol",
+      "os": "OS",
+      "vendor": "Vendor",
+      "model": "Model",
+      "type": "Type",
+      "hardware": "Hardware",
+      "serial": "Serial",
+      "assetTag": "Asset tag",
+      "macPrimary": "Primary MAC",
+      "macSecondary": "Secondary MAC",
+      "lastSeen": "Last seen"
+    },
+    "location": {
+      "title": "Location & contact",
+      "empty": "No location data registered in Zabbix inventory.",
+      "mapTitle": "Location map",
+      "location": "Location",
+      "address": "Address",
+      "state": "State",
+      "country": "Country",
+      "rack": "Rack",
+      "city": "City",
+      "coords": "Coordinates",
+      "notes": "Notes",
+      "contact": "Contact",
+      "poc1": "Responsible 1",
+      "email1": "Email 1",
+      "phone1": "Phone 1",
+      "poc2": "Responsible 2",
+      "email2": "Email 2",
+      "remoteAccess": "Remote access",
+      "viewMap": "View on map",
+      "openMaps": "Open in Google Maps",
+      "interfaces": "Interfaces",
+      "primary": "(primary)",
+      "agentError": "Agent error: ",
+      "snmpError": "SNMP error: "
+    },
+    "metrics": {
+      "loadError": "Failed to load metrics.",
+      "none": "No metrics collected. The Zabbix agent may be inactive or have no configured items for this host.",
+      "allZero": "All metrics have zero value.",
+      "allInOverview": "All available metrics are already displayed in the Overview section above.",
+      "showAll": "Show all",
+      "clickHint": "Click on a numeric metric to view its history."
+    },
+    "problems": {
+      "none": "No active problems.",
+      "openedAt": "Opened "
+    },
+    "chart": {
+      "noData": "No data for this period.",
+      "noNumeric": "No numeric values.",
+      "alert": "Alert",
+      "critical": "Critical"
+    },
+    "period": {
+      "customTitle": "Select custom range",
+      "customLabel": "Custom",
+      "panelTitle": "Custom range",
+      "from": "From",
+      "till": "Until",
+      "apply": "Apply"
+    },
+    "net": {
+      "both": "Both",
+      "in": "▼ In",
+      "out": "▲ Out",
+      "inLabel": "In",
+      "outLabel": "Out"
+    },
+    "section": {
+      "moveUp": "Move section up",
+      "moveDown": "Move section down",
+      "show": "Show section",
+      "hide": "Hide section"
+    },
+    "overviewTitles": {
+      "memory": "Memory",
+      "disk": "Disk",
+      "network": "Network"
+    }
+  },
+  "discovery": {
+    "modal": {
+      "editTitle": "Edit session",
+      "newTitle": "New discovery session",
+      "fieldName": "Name *",
+      "fieldScanType": "Scan type",
+      "fieldCidr": "CIDR ranges (one per line)",
+      "fieldSnmpVersion": "SNMP version",
+      "fieldSnmpPort": "SNMP port",
+      "fieldTimeout": "Timeout (ms)",
+      "fieldPorts": "Ports (comma-separated)",
+      "enabled": "Enabled",
+      "saving": "Saving…"
+    },
+    "detail": {
+      "tabDevices": "Devices ({{count}})",
+      "running": "Running...",
+      "scan": "Scan",
+      "emptyDevices": "No devices discovered yet.",
+      "emptyScanLogs": "No scans performed.",
+      "colHostname": "Hostname/SysName",
+      "colType": "Type",
+      "colPorts": "Ports",
+      "colSeenAt": "Last seen",
+      "isNew": "new",
+      "markImported": "Mark as imported",
+      "colStarted": "Started",
+      "colDuration": "Duration",
+      "colScanned": "Scanned",
+      "colNew": "New",
+      "colUpdated": "Updated",
+      "colError": "Error"
+    },
+    "newSession": "New session",
+    "stats": {
+      "activeSessions": "Active sessions",
+      "runningScans": "Running scans",
+      "totalDiscovered": "Total discovered",
+      "newDevices": "New devices",
+      "withSnmp": "With SNMP",
+      "pendingImport": "Pending import"
+    },
+    "loading": "Loading sessions...",
+    "empty": "No discovery sessions configured.",
+    "disabled": "disabled",
+    "devices": "{{count}} device",
+    "devices_plural": "{{count}} devices",
+    "deleteTitle": "Delete session",
+    "deleteMessage": "Are you sure? This action cannot be undone."
+  },
+  "team": {
+    "subtitle": "Tenant scope · requires tenant:admin",
+    "credCard": {
+      "title": "User created successfully",
+      "close": "✕ Close",
+      "notice1": "Note the credentials below — the temporary password",
+      "notice2": "will not be shown again",
+      "notice3": "The user must change it on first login.",
+      "email": "Email",
+      "tempPwd": "Temporary password",
+      "role": "Role",
+      "url": "URL",
+      "copied": "Copied!",
+      "copyBtn": "Copy credentials"
+    },
+    "createUser": {
+      "title": "Create new user",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "email": "Email (will be the login)",
+      "role": "Role",
+      "roleViewer": "viewer — read-only (TV, monitor, stakeholder)",
+      "roleOperator": "operator — operations (ack, assign, notes)",
+      "roleAdmin": "admin — tenant administrator",
+      "roleAuditor": "auditor — read + audit trail",
+      "createBtn": "Create user",
+      "cancelBtn": "Cancel"
+    },
+    "members": {
+      "heading": "Members",
+      "activeCount": "{{n}} active{{s}}",
+      "searchPlaceholder": "Search member…",
+      "loadError": "Could not load members.",
+      "empty": "No active members.",
+      "colUser": "User",
+      "colRole": "Role",
+      "colSince": "Since",
+      "changeRole": "Change",
+      "revoke": "Revoke",
+      "revokedToast": "Access revoked",
+      "revokeError": "Error revoking access",
+      "roleUpdated": "Role updated",
+      "roleUpdateError": "Error updating role",
+      "revokedCount": "{{n}} revoked"
+    },
+    "roles": {
+      "heading": "Custom roles",
+      "activeCount": "{{n}} active{{s}}",
+      "createBtn": "Create role",
+      "nameLabel": "Role name (slug)",
+      "permsLabel": "Permissions",
+      "createRoleBtn": "Create",
+      "builtinLabel": "Built-in roles",
+      "customLabel": "Custom",
+      "empty": "No custom roles defined.",
+      "retire": "Retire",
+      "retiredCount": "{{n}} retired{{s}}"
+    }
+  },
+  "statuspage": {
+    "badge": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "viewPublic": "View public page",
+    "loadError": "Failed to load configuration.",
+    "notConfigured": "No status page configured yet. Fill in the fields below to create one.",
+    "generalConfig": "General Configuration",
+    "slugLabel": "Public slug",
+    "publicNameLabel": "Public name",
+    "enabledLabel": "Public page active",
+    "componentsHeading": "Components",
+    "noComponents": "No components. Add services to show their status on the public page.",
+    "linkPreview": "Link Preview",
+    "saveBtn": "Save changes",
+    "createBtn": "Create status page",
+    "savedToast": "Status page saved",
+    "saveError": "Error saving",
+    "componentRow": {
+      "namePlaceholder": "Component name",
+      "descPlaceholder": "Description (optional)"
+    },
+    "status": {
+      "operational": "Operational",
+      "degraded": "Degraded",
+      "outage": "Outage",
+      "maintenance": "Maintenance"
+    }
+  },
+  "onboarding": {
+    "creating": "Creating workspace…",
+    "binding": "Configuring session…",
+    "done": {
+      "title": "Workspace ready!",
+      "loading": "Loading…"
+    },
+    "features": {
+      "monitoring": {
+        "title": "Unified monitoring",
+        "desc": "Natively integrated Zabbix — alerts, inventory and real-time metrics."
+      },
+      "alerts": {
+        "title": "Smart alerts",
+        "desc": "Alert policies with suppression, escalation and automatic response."
+      },
+      "automation": {
+        "title": "Automation and ITSM",
+        "desc": "Tickets, SLA, changes and automations integrated into the operations flow."
+      }
+    },
+    "welcome": {
+      "subtitle": "Operations platform for MSPs and IT teams",
+      "createBtn": "Create my workspace",
+      "logout": "Sign out"
+    },
+    "profile": {
+      "title": "How do you use Argos?",
+      "subtitle": "Choose the profile that best describes your organization.",
+      "selfManaged": {
+        "title": "Company with in-house IT",
+        "desc": "My team manages its own environment, without an external MSP."
+      },
+      "msp": {
+        "title": "MSP / Service provider",
+        "desc": "I monitor and operate environments for multiple clients."
+      }
+    },
+    "selfManaged": {
+      "orgTitle": "Your organization",
+      "orgSubtitle": "Company data. Can be changed later in settings.",
+      "orgName": "Company name *",
+      "orgSlug": "Unique identifier (slug) *",
+      "slugInvalid": "Minimum 3 characters: lowercase letters, digits and hyphens.",
+      "slugHint": "Used as internal identifier. Lowercase letters, digits and hyphens.",
+      "workspaceName": "Workspace name",
+      "workspaceNameDefault": "default: company name"
+    },
+    "generic": {
+      "title": "Name your workspace",
+      "subtitle": "Use your company or team name. Can be changed later.",
+      "workspaceLabel": "Workspace name"
+    },
+    "createWorkspaceBtn": "Create workspace"
+  },
+  "datatransfer": {
+    "status": {
+      "pending": "Pending",
+      "running": "Exporting",
+      "completed": "Completed",
+      "failed": "Failed",
+      "validating": "Validating",
+      "importing": "Importing",
+      "cancelled": "Cancelled"
+    },
+    "entity": "Entity",
+    "format": "Format",
+    "fileSize": "Size",
+    "rows": "rows",
+    "row": "Row",
+    "errors": "error(s)",
+    "export": {
+      "title": "New Export",
+      "templateLabel": "Template (optional)",
+      "noTemplate": "— no template —",
+      "start": "Start export"
+    },
+    "import": {
+      "title": "New Import",
+      "fileName": "File name",
+      "create": "Create import",
+      "doImport": "Import"
+    },
+    "template": "Template",
+    "no_exports": "No exports yet"
+  },
+  "dashboard": {
+    "subtitle": "Customizable widgets — drag to rearrange",
+    "saveLayout": "Save layout",
+    "customize": "Customize",
+    "layoutSaved": "Layout saved.",
+    "layoutError": "Error saving layout.",
+    "alertsOpen": "Open alerts",
+    "total": "Total",
+    "critical": "Critical",
+    "degraded": "Degraded",
+    "info": "Info",
+    "incidentsOpen": "Open incidents",
+    "slaBreaches": "SLA Breaches",
+    "activeBreaches": "Active breaches",
+    "oncallNow": "On-call now",
+    "nobodyOncall": "Nobody on call",
+    "recentAlerts": "Recent alerts",
+    "noAlertsOpen": "No open alerts.",
+    "resource": "Resource",
+    "severity": "Severity",
+    "openedAt": "Opened at",
+    "syntheticHealth": "Synthetic health",
+    "noSyntheticChecks": "No synthetic checks configured.",
+    "monitoringSources": "Monitoring sources",
+    "noSources": "No sources configured.",
+    "state": "State",
+    "changesPending": "Pending changes",
+    "noChangesPending": "No pending changes.",
+    "allWidgetsActive": "All widgets are already active.",
+    "widget": {
+      "alerts_summary": {
+        "label": "Alerts by Severity",
+        "description": "Count of open alerts by level"
+      },
+      "incidents_open": {
+        "label": "Open Incidents",
+        "description": "Total incidents in progress"
+      },
+      "sla_breaches": {
+        "label": "SLA Breaches",
+        "description": "SLA violations in the last 24h"
+      },
+      "oncall_now": {
+        "label": "On-call Now",
+        "description": "Who is on call right now"
+      },
+      "alerts_feed": {
+        "label": "Alerts Feed",
+        "description": "Most recent alerts"
+      },
+      "synthetic_health": {
+        "label": "Synthetic Health",
+        "description": "Status of periodic HTTP checks"
+      },
+      "sources_status": {
+        "label": "Sources Status",
+        "description": "State of monitoring sources"
+      },
+      "changes_pending": {
+        "label": "Pending Changes",
+        "description": "RFCs awaiting approval or in draft"
+      }
+    }
+  },
+  "contracts": {
+    "tabHours": "Hour entries",
+    "tabClosures": "Closures",
+    "descriptionPlaceholder": "Service description",
+    "hoursPlaceholder": "Hours",
+    "addHours": "Log",
+    "noEntries": "No entries yet.",
+    "deleteEntry": "Delete entry",
+    "closePeriod": "Close period",
+    "noClosures": "No closures.",
+    "close": "Close",
+    "invoice": "Invoice",
+    "editContract": "Edit contract",
+    "newContract": "New contract",
+    "deleteContract": "Delete contract",
+    "noContracts": "No contracts found.",
+    "open": "open",
+    "form": {
+      "name": "Contract name",
+      "type": "Type",
+      "status": "Status",
+      "endOptional": "End date (optional)",
+      "monthlyHours": "Hours/month",
+      "hourlyRate": "Rate/hour",
+      "clientId": "Client ID",
+      "currency": "Currency",
+      "notes": "Notes"
+    }
+  },
+  "marketplace": {
+    "inCatalog": "In catalog",
+    "installed": "Installed",
+    "active": "Active",
+    "inactive": "Inactive",
+    "withError": "With error",
+    "tabCatalog": "Catalog",
+    "tabInstalled": "Installed",
+    "loadingCatalog": "Loading catalog…",
+    "deactivate": "Deactivate",
+    "activate": "Activate",
+    "remove": "Remove",
+    "installedOn": "Installed",
+    "uninstallTitle": "Uninstall integration",
+    "uninstall": "Uninstall",
+    "categories": {
+      "monitoring": "Monitoring",
+      "alerting": "Alerting",
+      "itsm": "ITSM",
+      "chatops": "ChatOps",
+      "security": "Security",
+      "automation": "Automation",
+      "storage": "Storage",
+      "other": "Other"
+    }
+  },
+  "billing": {
+    "subtitle": "Plan, quotas and invoices",
+    "myPlan": "My Plan",
+    "planActive": "Active",
+    "perMonth": "month",
+    "validUntil": "Valid until",
+    "noPlan": "No active plan found.",
+    "paymentPortal": "Payment portal",
+    "planUsage": "Plan usage",
+    "quotaWarning": "One or more resources are near the limit. Contact us to upgrade.",
+    "markPaid": "Mark as paid",
+    "cancelInvoice": "Cancel",
+    "total": "Total",
+    "status": "Status",
+    "dueDate": "Due date",
+    "paidAt": "Paid on",
+    "lineItems": "Line items",
+    "description": "Description",
+    "qty": "Qty",
+    "unit": "Unit",
+    "openInvoices": "Open",
+    "invoiceCount": "invoice(s)",
+    "lastPayment": "Last payment",
+    "billingEngine": "Billing engine",
+    "currentMonthUsage": "Current month usage",
+    "noInvoices": "No invoices found",
+    "duePrefix": "Due",
+    "invoiceStatus": {
+      "draft": "Draft",
+      "open": "Open",
+      "paid": "Paid",
+      "void": "Void"
+    },
+    "meterLabels": {
+      "api_requests": "API Requests",
+      "monitors": "Monitors",
+      "agents": "Agents",
+      "alerts": "Alerts",
+      "users": "Users",
+      "devices": "Devices",
+      "incidents": "Incidents",
+      "reports": "Reports",
+      "integrations": "Integrations",
+      "storage_gb": "Storage (GB)"
+    },
+    "quotaLabels": {
+      "devices": "Devices",
+      "monitors": "Monitors",
+      "users": "Users",
+      "agents": "Agents"
+    }
+  },
+  "capacity": {
+    "subtitle": "Utilization metrics, thresholds and linear regression forecast",
+    "calcForecast": "Calculating forecast...",
+    "insufficientData": "Insufficient data for forecast (min. 3 samples).",
+    "trend": "Trend",
+    "trendIncreasing": "increasing",
+    "trendDecreasing": "decreasing",
+    "trendStable": "stable",
+    "peakForecast": "Forecast peak 24h",
+    "alert": "Alert",
+    "critical": "Critical",
+    "last1h": "Last 1h",
+    "last6h": "Last 6h",
+    "last24h": "Last 24h",
+    "lastWeek": "Last week",
+    "stateOK": "OK",
+    "stateAlert": "Alert",
+    "stateCritical": "Critical",
+    "loadingMetrics": "Loading metrics...",
+    "noMetrics": "No capacity metrics in the selected period.",
+    "metrics": {
+      "cpu": "CPU",
+      "memory": "Memory",
+      "disk": "Disk",
+      "swap": "Swap",
+      "iops": "IOPS",
+      "bandwidth": "Bandwidth",
+      "connections": "Connections",
+      "load": "Load"
+    }
+  },
+  "webhooks": {
+    "noDeliveries": "No deliveries yet",
+    "event": "Event",
+    "deliveryStatus": "Status",
+    "code": "Code",
+    "date": "Date",
+    "editEndpoint": "Edit endpoint",
+    "newEndpoint": "New endpoint",
+    "form": {
+      "name": "Name",
+      "url": "URL (https://)",
+      "secret": "Secret (min. 16 chars — used for HMAC-SHA256)",
+      "events": "Events",
+      "enabled": "Enabled"
+    },
+    "active": "active",
+    "inactive": "inactive",
+    "test": "Test",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deliveryHistory": "Delivery history (last 50)",
+    "deleteWebhook": "Delete webhook"
+  },
+  "logs": {
+    "subtitle": "Log ingestion and search per tenant",
+    "clearOld": "Clear >30d",
+    "tabLogs": "Logs",
+    "tabStats": "Statistics",
+    "searchPlaceholder": "Search (regex)...",
+    "entries": "entries",
+    "loadError": "Error loading logs. Check if the search pattern is a valid regex.",
+    "noLogs": "No logs found for the selected filters.",
+    "clearTitle": "Clear old logs",
+    "clearMessage": "Delete all logs older than 30 days? This action cannot be undone.",
+    "errorOccurrences": "occurrences of ERROR/WARN in the last",
+    "topResources": "Top resources"
+  },
+  "helpdesk": {
+    "subtitle": "Support tickets with SLA and comment history",
+    "newTicket": "New ticket",
+    "createError": "Error creating ticket.",
+    "noTickets": "No tickets found",
+    "inProgress": "In progress",
+    "resolve": "Resolve",
+    "close": "Close",
+    "slaResponse": "Response SLA",
+    "slaResolution": "Resolution SLA",
+    "openedAt": "Opened at",
+    "comments": "Comments",
+    "internalNote": "Internal note",
+    "commentPlaceholder": "Add a comment...",
+    "comment": "Comment",
+    "openTicket": "Open ticket",
+    "form": {
+      "title": "Title *",
+      "titlePlaceholder": "Summary of the issue or request",
+      "description": "Description",
+      "descPlaceholder": "Describe the issue in detail...",
+      "priority": "Priority",
+      "category": "Category",
+      "noCategory": "No category"
+    },
+    "priority": {
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "critical": "Critical"
+    }
+  },
+  "sql": {
+    "no_rows": "Query executed — 0 rows returned.",
+    "ctrl_enter": "Ctrl+Enter to run",
+    "execute": "Execute",
+    "limited_rows": "Result limited to 500 rows",
+    "exec_error": "Execution error"
+  },
+  "portal": {
+    "operational": "Operational",
+    "degraded": "Degraded",
+    "outage": "Outage",
+    "refresh_now": "Refresh now",
+    "col_title": "Title",
+    "col_severity": "Severity",
+    "col_since": "Since",
+    "col_detected": "Detected",
+    "col_state": "State",
+    "col_policy": "Policy",
+    "col_response": "Response",
+    "col_resolution": "Resolution",
+    "col_compliance": "Compliance"
+  },
+  "teia": {
+    "load_error": "Error loading Platform Teia data.",
+    "stat_tenants": "Tenants",
+    "stat_members": "Members",
+    "stat_sources": "Sources",
+    "detail_state": "State",
+    "detail_org": "Organization",
+    "detail_sources": "Monitoring sources",
+    "empty": "No tenants found."
+  },
+  "chatops": {
+    "tab_messages": "Messages sent",
+    "tab_commands": "Commands received",
+    "stat_ws": "Workspaces",
+    "stat_bindings": "Bindings",
+    "stat_messages_7d": "Messages (7d)",
+    "new_workspace": "New workspace",
+    "empty_ws": "No workspace configured.",
+    "confirm_remove_ws": "Remove workspace",
+    "confirm_remove_ws_msg": "This will remove all associated bindings.",
+    "remove_ws_ok": "Workspace removed.",
+    "remove_ws_error": "Error removing workspace.",
+    "edit_workspace": "Edit workspace",
+    "platform": "Platform",
+    "bot_token_ref": "Bot Token Reference (credential_ref)",
+    "inbound_secret": "Inbound Webhook Secret (to validate received commands)",
+    "keep_current": "Leave blank to keep current",
+    "secret_token": "secret token",
+    "test_webhook": "Test webhook",
+    "no_bindings": "No channels bound yet.",
+    "stat_active": "Active",
+    "stat_failed": "Messages failed",
+    "no_workspaces": "No workspace configured",
+    "no_workspaces_hint": "Add a Slack or Microsoft Teams workspace to get started.",
+    "no_messages": "No messages sent yet",
+    "no_commands": "No commands received yet",
+    "no_commands_hint": "Configure the inbound webhook endpoint in your Slack/Teams app.",
+    "delete_workspace": "Delete workspace"
+  },
+  "patches": {
+    "stat_available": "Available",
+    "stat_critical": "Critical",
+    "stat_approved": "Approved",
+    "stat_installed": "Installed",
+    "stat_active_jobs": "Active jobs",
+    "col_sev": "Sev",
+    "col_package": "Package",
+    "col_host": "Host",
+    "col_version": "Version",
+    "col_critical": "Critical",
+    "col_started": "Started",
+    "col_finished": "Finished",
+    "col_type": "Type",
+    "requires_reboot": "Requires reboot",
+    "reboot_allowed": "Reboot allowed",
+    "subtitle": "Patch scan, approval and installation per host",
+    "no_patches": "No patches found",
+    "no_scans": "No scans performed yet",
+    "no_jobs": "No installation jobs created yet",
+    "filter": {
+      "all_severities": "All severities",
+      "all_statuses": "All statuses"
+    },
+    "action": {
+      "approve": "Approve",
+      "reject": "Reject"
+    },
+    "scan_modal": {
+      "title": "Start Patch Scan",
+      "host_target": "Target host",
+      "type": "Type",
+      "single_host": "Single host",
+      "device_group": "Device group",
+      "all_hosts": "All hosts",
+      "start": "Start scan"
+    },
+    "job_modal": {
+      "title": "Create Installation Job",
+      "allow_reboot": "Allow automatic reboot",
+      "create": "Create job"
+    }
+  },
+  "assets": {
+    "tab_licenses": "Licenses",
+    "stat_expiring": "Expiring (30d)",
+    "stat_expired": "Expired",
+    "search_ph": "Search name, serial, key...",
+    "col_type": "Type",
+    "col_category": "Category",
+    "col_vendor": "Manufacturer / Vendor",
+    "col_serial": "Serial / Key",
+    "col_validity": "Validity",
+    "col_owner": "Owner",
+    "asset": "asset",
+    "deleting": "Deleting...",
+    "expiry_badge": {
+      "expired": "Expired",
+      "expires_in": "Expires in {{diff}}d"
+    },
+    "no_assets": "No assets found",
+    "modal_title": "asset",
+    "save_error": "Error saving. Please check the data.",
+    "delete_warning": "This action cannot be undone.",
+    "form": {
+      "name": "Name",
+      "type": "Type",
+      "status": "Status",
+      "category": "Category",
+      "location": "Location",
+      "manufacturer": "Manufacturer",
+      "model": "Model",
+      "serial": "Serial number",
+      "warranty_until": "Warranty until",
+      "purchase_date": "Purchase date",
+      "version": "Version",
+      "installed_host": "Installed host",
+      "vendor": "Vendor",
+      "license_key": "License key",
+      "seats_total": "Total seats",
+      "seats_in_use": "Seats in use",
+      "validity": "Validity",
+      "notes": "Notes"
+    },
+    "status": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "retired": "Retired",
+      "discarded": "Discarded"
+    },
+    "type": {
+      "license": "License"
+    }
+  },
+  "synthetic": {
+    "subtitle": "Periodic HTTP checks to verify URL availability.",
+    "new_check": "New check",
+    "created": "Check created.",
+    "create_error": "Error creating check.",
+    "deleted": "Check removed.",
+    "delete_error": "Error removing.",
+    "run_error": "Error running check.",
+    "update_error": "Error updating check.",
+    "updated": "Check updated.",
+    "update_fallback_error": "Error updating.",
+    "remove_title": "Remove check",
+    "remove_prefix": "Remove",
+    "remove_history": "Historical results will also be deleted.",
+    "load_error": "Error loading checks.",
+    "empty": "No checks configured.",
+    "empty_hint": "Add an HTTP check to monitor site and API availability.",
+    "form_desc_tcp": "Verifies TCP connectivity at host:port",
+    "form_desc_http": "Verifies HTTP response from a URL",
+    "form_name_ph": "e.g. Main site",
+    "hide_auth": "Hide authentication",
+    "add_auth": "Add authentication token (optional)",
+    "form_value": "Value",
+    "form_bearer_ph": "Bearer your-token",
+    "status": {
+      "pending": "Pending"
+    },
+    "form": {
+      "host": "Host",
+      "port": "Port",
+      "method": "Method",
+      "expected_status": "Expected status",
+      "interval": "Interval",
+      "timeout": "Timeout (s)",
+      "header": "Header"
+    },
+    "row": {
+      "load_error": "Error loading results.",
+      "no_results": "No results yet."
+    }
+  },
+  "tv": {
+    "stat_alerts": "Alerts",
+    "stat_critical": "Critical",
+    "stat_warnings": "Warnings",
+    "stat_sources": "Sources",
+    "panel_alerts": "Active Alerts",
+    "panel_sources": "Sources",
+    "rfc_state": {
+      "draft": "Draft",
+      "review": "In Review",
+      "approved": "Approved",
+      "scheduled": "Scheduled",
+      "implementing": "Implementing",
+      "complete": "Complete"
+    }
   }
 }

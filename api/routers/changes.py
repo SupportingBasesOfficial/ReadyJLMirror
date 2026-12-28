@@ -6,7 +6,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
@@ -17,40 +17,40 @@ router = APIRouter(prefix="/api/v1/itsm", tags=["changes"])
 # ── Models ────────────────────────────────────────────────────────────────────
 
 class CreateRFC(BaseModel):
-    title: str
-    description: str = ""
-    category: str = "normal"
-    risk: str = "medium"
-    planned_start: Optional[str] = None
-    planned_end: Optional[str] = None
-    incident_id: Optional[str] = None
+    title: str = Field(..., max_length=512)
+    description: str = Field("", max_length=16384)
+    category: str = Field("normal", max_length=64)
+    risk: str = Field("medium", max_length=64)
+    planned_start: Optional[str] = Field(None, max_length=64)
+    planned_end: Optional[str] = Field(None, max_length=64)
+    incident_id: Optional[str] = Field(None, max_length=255)
 
 
 class UpdateRFC(BaseModel):
-    title: Optional[str] = None
-    description: Optional[str] = None
-    category: Optional[str] = None
-    risk: Optional[str] = None
-    state: Optional[str] = None
-    planned_start: Optional[str] = None
-    planned_end: Optional[str] = None
+    title: Optional[str] = Field(None, max_length=512)
+    description: Optional[str] = Field(None, max_length=16384)
+    category: Optional[str] = Field(None, max_length=64)
+    risk: Optional[str] = Field(None, max_length=64)
+    state: Optional[str] = Field(None, max_length=64)
+    planned_start: Optional[str] = Field(None, max_length=64)
+    planned_end: Optional[str] = Field(None, max_length=64)
 
 
 class CreateTask(BaseModel):
-    title: str
-    assignee_ref: Optional[str] = None
+    title: str = Field(..., max_length=512)
+    assignee_ref: Optional[str] = Field(None, max_length=255)
 
 
 class UpdateTask(BaseModel):
-    title: Optional[str] = None
-    state: Optional[str] = None
-    assignee_ref: Optional[str] = None
+    title: Optional[str] = Field(None, max_length=512)
+    state: Optional[str] = Field(None, max_length=64)
+    assignee_ref: Optional[str] = Field(None, max_length=255)
 
 
 class RecordApproval(BaseModel):
-    approver_ref: str
-    decision: str          # 'approved' | 'rejected'
-    notes: Optional[str] = None
+    approver_ref: str = Field(..., max_length=255)
+    decision: str = Field(..., max_length=64)   # 'approved' | 'rejected'
+    notes: Optional[str] = Field(None, max_length=4096)
 
 
 _VALID_CATEGORIES  = {"standard", "normal", "emergency"}

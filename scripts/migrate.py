@@ -95,8 +95,15 @@ def main() -> None:
 
     with psycopg.connect(dsn, autocommit=False) as conn:
         ensure_migrations_table(conn)
+        # g1/ must run first (creates roles/schemas other namespaces depend on),
+        # followed by remaining namespaces in lexical order.
+        def _migration_sort_key(p: Path) -> tuple:
+            rel = p.relative_to(sql_dir)
+            namespace = rel.parts[0]
+            return (0 if namespace == "g1" else 1, str(rel))
+
         applied = 0
-        for filepath in sorted(sql_dir.rglob("*.sql")):
+        for filepath in sorted(sql_dir.rglob("*.sql"), key=_migration_sort_key):
             rel_name = filepath.relative_to(sql_dir).as_posix()
             if is_applied(conn, rel_name):
                 logger.debug("Already applied: %s", rel_name)

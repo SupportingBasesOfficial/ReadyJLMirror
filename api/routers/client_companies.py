@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 import shared.quota as quota_enforcement
 
@@ -49,16 +49,16 @@ def _row_to_company(row: tuple, keys: tuple) -> dict:
 
 
 class CompanyCreateRequest(BaseModel):
-    tenant_id: str | None = None
-    name: str
-    slug: str
-    notes: str | None = None
+    tenant_id: str | None = Field(None, max_length=255)
+    name: str = Field(..., max_length=255)
+    slug: str = Field(..., max_length=64)
+    notes: str | None = Field(None, max_length=4096)
 
 
 class CompanyPatchRequest(BaseModel):
-    name: str | None = None
-    status: str | None = None
-    notes: str | None = None
+    name: str | None = Field(None, max_length=255)
+    status: str | None = Field(None, max_length=64)
+    notes: str | None = Field(None, max_length=4096)
 
 
 _COMPANY_KEYS = (
@@ -68,7 +68,9 @@ _COMPANY_KEYS = (
 
 @router.get("")
 async def list_companies(
-    request: Request, tenant_id: str | None = None
+    request: Request, tenant_id: str | None = None,
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
@@ -83,8 +85,9 @@ async def list_companies(
              WHERE cc.tenant_id = %s
              GROUP BY cc.company_id
              ORDER BY cc.name
+             LIMIT %s OFFSET %s
             """,
-            (tenant,),
+            (tenant, limit, offset),
         )
         rows = await cur.fetchall()
     keys = _COMPANY_KEYS + ("scope_count",)
@@ -242,8 +245,8 @@ _SCOPE_KEYS = (
 
 
 class ScopeSetRequest(BaseModel):
-    tenant_id: str | None = None
-    source_id: str
+    tenant_id: str | None = Field(None, max_length=255)
+    source_id: str = Field(..., max_length=255)
     entries: list[dict]  # [{hostgroup_id, hostgroup_name}]
 
 
@@ -354,9 +357,9 @@ async def remove_scope_entry(
 
 
 class MembershipCreateRequest(BaseModel):
-    tenant_id: str | None = None
-    principal_id: str
-    role: str = "viewer"
+    tenant_id: str | None = Field(None, max_length=255)
+    principal_id: str = Field(..., max_length=255)
+    role: str = Field("viewer", max_length=64)
 
 
 _MEMBERSHIP_KEYS = ("membership_id", "company_id", "tenant_id", "principal_id", "role", "created_at")
@@ -364,7 +367,9 @@ _MEMBERSHIP_KEYS = ("membership_id", "company_id", "tenant_id", "principal_id", 
 
 @router.get("/{company_id}/members")
 async def list_members(
-    company_id: str, request: Request, tenant_id: str | None = None
+    company_id: str, request: Request, tenant_id: str | None = None,
+    limit: int = Query(default=200, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
@@ -377,8 +382,9 @@ async def list_members(
               JOIN g1.principals p USING (principal_id)
              WHERE cm.company_id = %s AND cm.tenant_id = %s
              ORDER BY cm.created_at
+             LIMIT %s OFFSET %s
             """,
-            (company_id, tenant),
+            (company_id, tenant, limit, offset),
         )
         rows = await cur.fetchall()
     keys = _MEMBERSHIP_KEYS + ("display_name", "email")

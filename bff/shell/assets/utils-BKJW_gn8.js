@@ -1,0 +1,1 @@
+import{D as e,E as t}from"./vendor-iUJ-kD5e.js";function n(...n){return t(e(n))}export{n as t};

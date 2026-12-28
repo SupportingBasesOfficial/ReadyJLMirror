@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 from api.routers.api_keys import _tenant_ctx, _require_admin
 
@@ -61,6 +62,15 @@ async def update_flag(flag_key: str, body: FlagUpdate, request: Request):
         )
         cols = [d[0] for d in cur.description]
         row = await cur.fetchone()
+        await record_audit_event(
+            conn, tenant_id,
+            action="feature_flag.updated",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="feature_flag",
+            subject_id=flag_key,
+            detail={"enabled": body.enabled},
+        )
         await conn.commit()
     return dict(zip(cols, row))
 
@@ -99,5 +109,14 @@ async def reset_flags(request: Request):
             )
             if cur.rowcount == 1:
                 inserted += 1
+        await record_audit_event(
+            conn, tenant_id,
+            action="feature_flags.reset",
+            actor_kind="operator",
+            actor_id=principal_id,
+            subject_type="tenant",
+            subject_id=tenant_id,
+            detail={"inserted": inserted},
+        )
         await conn.commit()
     return {"inserted": inserted, "tenant_id": tenant_id}

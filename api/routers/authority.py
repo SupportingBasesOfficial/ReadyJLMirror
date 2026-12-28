@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from shared.config import settings
 from shared.auth import (
@@ -32,8 +32,8 @@ router = APIRouter(prefix="/api/v1", tags=["authority"])
 
 
 class SessionIssueRequest(BaseModel):
-    principal_id: str
-    credential_generation: str
+    principal_id: str = Field(..., max_length=255)
+    credential_generation: str = Field(..., max_length=64)
 
 
 class SessionIssueResponse(BaseModel):
@@ -73,17 +73,38 @@ async def issue_session(
 
 
 class SessionRetireRequest(BaseModel):
-    session_handle: str
+    session_handle: str = Field(..., max_length=255)
 
 
 @router.post("/auth/session/retire", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def retire_session(body: SessionRetireRequest) -> None:
-    """Retire a browser session by handle."""
+    """Retire a browser session by handle.
+
+    Operates directly on g1.browser_sessions so retirement is durable
+    and cross-replica regardless of the in-memory session_store state.
+    """
     try:
         handle = BrowserSessionHandle(value=body.session_handle)
-        retire_browser_session(authority=session_store, handle=handle, now=utcnow())
-    except (AdmissionDenied, ValueError) as exc:
+    except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    from shared.db import db_connection
+    try:
+        async with db_connection() as conn:
+            cur = await conn.execute(
+                "UPDATE g1.browser_sessions SET retired = TRUE "
+                "WHERE handle_digest = %s AND retired = FALSE",
+                (handle.digest,),
+            )
+            await conn.commit()
+            if cur.rowcount == 0:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="session not found or already retired",
+                )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -92,8 +113,8 @@ async def retire_session(body: SessionRetireRequest) -> None:
 
 
 class FenceBootstrapRequest(BaseModel):
-    fence_scope_id: str
-    generation_id: str
+    fence_scope_id: str = Field(..., max_length=255)
+    generation_id: str = Field(..., max_length=64)
 
 
 class FenceResponse(BaseModel):
@@ -118,10 +139,10 @@ async def bootstrap_fence(body: FenceBootstrapRequest) -> FenceResponse:
 
 
 class FenceAcquireRequest(BaseModel):
-    fence_scope_id: str
+    fence_scope_id: str = Field(..., max_length=255)
     expected_predecessor_epoch: int
-    expected_predecessor_generation_id: str
-    successor_generation_id: str
+    expected_predecessor_generation_id: str = Field(..., max_length=64)
+    successor_generation_id: str = Field(..., max_length=64)
 
 
 @router.post("/fence/acquire", response_model=FenceResponse)

@@ -13,8 +13,9 @@ import re
 import secrets
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from shared.audit import record_audit_event
 from shared.db import db_connection
 
 router = APIRouter(prefix="/api/v1/onboarding", tags=["onboarding"])
@@ -32,7 +33,7 @@ def _principal_id(request: Request) -> str:
 
 
 class RegisterTenant(BaseModel):
-    tenant_name: str
+    tenant_name: str = Field(..., max_length=120)
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -46,8 +47,8 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
         raise HTTPException(status_code=422, detail="tenant_name too long (max 120 chars)")
 
     async with db_connection() as conn:
-        await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
         try:
+            await conn.execute(f"SET LOCAL ROLE {_APP_ROLE}")
             cur = await conn.execute(
                 "SELECT tenant_id, membership_id FROM g1.g25_register_tenant(%s, %s)",
                 (principal_id, name),
@@ -59,7 +60,15 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
                 raise HTTPException(status_code=403, detail="principal not active")
             if "too long" in msg:
                 raise HTTPException(status_code=422, detail="tenant_name too long")
-            raise HTTPException(status_code=500, detail="registration failed")
+            raise HTTPException(status_code=500, detail=f"registration failed: {msg}")
+        await conn.commit()
+        await record_audit_event(
+            conn, row[0],
+            action="onboarding.tenant.registered",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant", subject_id=row[0],
+            detail={"membership_id": row[1]},
+        )
         await conn.commit()
 
     return {
@@ -73,9 +82,9 @@ async def register_tenant(request: Request, body: RegisterTenant) -> dict:
 # ── Self-managed profile ───────────────────────────────────────────────────────
 
 class RegisterSelfManaged(BaseModel):
-    organization_name: str
-    organization_slug: str          # e.g. "minha-empresa"
-    tenant_name: str
+    organization_name: str = Field(..., max_length=255)
+    organization_slug: str = Field(..., max_length=64)   # e.g. "minha-empresa"
+    tenant_name: str = Field(..., max_length=120)
 
 
 @router.post("/self-managed", status_code=status.HTTP_201_CREATED)
@@ -157,6 +166,13 @@ async def register_self_managed(request: Request, body: RegisterSelfManaged) -> 
             (membership_id, tenant_id, principal_id),
         )
 
+        await record_audit_event(
+            conn, tenant_id,
+            action="onboarding.tenant.registered",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="tenant", subject_id=tenant_id,
+            detail={"org_kind": "client", "organization_id": org_id},
+        )
         await conn.commit()
 
     return {

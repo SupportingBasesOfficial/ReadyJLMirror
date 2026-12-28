@@ -4,8 +4,8 @@ from __future__ import annotations
 import math
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, field_validator
+from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field, field_validator
 
 from shared import access
 from shared.audit import record_audit_event
@@ -13,7 +13,8 @@ from shared.db import db_connection, db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/capacity", tags=["capacity"])
 
-VALID_METRICS = {"cpu", "memory", "disk", "swap", "iops", "bandwidth", "connections", "load"}
+VALID_METRICS = {"cpu", "cpu_percent", "memory", "memory_percent", "disk", "disk_percent",
+                 "swap", "iops", "bandwidth", "connections", "load"}
 MAX_BATCH = 500
 FORECAST_POINTS = 100  # data points used for linear regression
 
@@ -58,11 +59,11 @@ def _linear_forecast(values: list[float], steps: int = 24) -> list[float]:
 # Models
 
 class MetricSample(BaseModel):
-    resource_id: str
-    resource_name: Optional[str] = None
-    metric_name: str
+    resource_id: str = Field(..., max_length=255)
+    resource_name: Optional[str] = Field(None, max_length=255)
+    metric_name: str = Field(..., max_length=64)
     value: float
-    unit: str = "%"
+    unit: str = Field("%", max_length=32)
 
     @field_validator("metric_name")
     @classmethod
@@ -100,8 +101,8 @@ class MetricBatch(BaseModel):
 
 
 class ThresholdUpsert(BaseModel):
-    resource_id: str
-    metric_name: str
+    resource_id: str = Field(..., max_length=255)
+    metric_name: str = Field(..., max_length=64)
     warn_pct: float = 70.0
     crit_pct: float = 90.0
     enabled: bool = True
@@ -145,16 +146,17 @@ async def ingest_metric(request: Request, body: MetricSample) -> dict:
 async def ingest_batch(request: Request, body: MetricBatch) -> dict:
     tid, pid = await _require_operate(request)
     async with db_tenant_connection(tid) as conn:
-        await conn.executemany(
-            """
-            INSERT INTO g1.capacity_metric (tenant_id, resource_id, resource_name, metric_name, value, unit)
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            [
-                (tid, s.resource_id, s.resource_name, s.metric_name, s.value, s.unit)
-                for s in body.samples
-            ],
-        )
+        async with conn.cursor() as cur:
+            await cur.executemany(
+                """
+                INSERT INTO g1.capacity_metric (tenant_id, resource_id, resource_name, metric_name, value, unit)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                [
+                    (tid, s.resource_id, s.resource_name, s.metric_name, s.value, s.unit)
+                    for s in body.samples
+                ],
+            )
         await conn.commit()
     return {"inserted": len(body.samples)}
 
@@ -256,13 +258,15 @@ async def get_summary(request: Request) -> dict:
 # Thresholds
 
 @router.get("/thresholds")
-async def list_thresholds(request: Request) -> list[dict]:
+async def list_thresholds(request: Request,
+                          limit: int = Query(default=200, ge=1, le=1000),
+                          offset: int = Query(default=0, ge=0)) -> list[dict]:
     tid, _ = _require_ctx(request)
     async with db_connection() as conn:
         cur = await conn.execute(
             "SELECT threshold_id, resource_id, metric_name, warn_pct, crit_pct, enabled, created_at "
-            "FROM g1.capacity_threshold WHERE tenant_id = %s ORDER BY resource_id, metric_name",
-            (tid,),
+            "FROM g1.capacity_threshold WHERE tenant_id = %s ORDER BY resource_id, metric_name LIMIT %s OFFSET %s",
+            (tid, limit, offset),
         )
         rows = await cur.fetchall()
     return [
@@ -296,9 +300,15 @@ async def upsert_threshold(request: Request, body: ThresholdUpsert) -> dict:
             (tid, body.resource_id, body.metric_name, body.warn_pct, body.crit_pct, body.enabled, pid),
         )
         row = await cur.fetchone()
-        await record_audit_event(conn, pid, tid, "capacity.threshold_upserted",
-                                 {"resource_id": body.resource_id, "metric_name": body.metric_name,
-                                  "warn_pct": body.warn_pct, "crit_pct": body.crit_pct})
+        await record_audit_event(
+            conn, tid,
+            action="capacity.threshold_upserted",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="capacity_threshold",
+            subject_id=body.resource_id,
+            detail={"metric_name": body.metric_name, "warn_pct": body.warn_pct, "crit_pct": body.crit_pct},
+        )
     return {"threshold_id": str(row[0])}
 
 
@@ -312,7 +322,14 @@ async def delete_threshold(request: Request, threshold_id: str) -> None:
         )
         if not await cur.fetchone():
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "capacity.threshold_deleted", {"threshold_id": threshold_id})
+        await record_audit_event(
+            conn, tid,
+            action="capacity.threshold_deleted",
+            actor_kind="principal",
+            actor_id=pid,
+            subject_type="capacity_threshold",
+            subject_id=threshold_id,
+        )
 
 
 # ---------------------------------------------------------------------------

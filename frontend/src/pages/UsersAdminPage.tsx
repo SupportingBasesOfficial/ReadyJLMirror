@@ -450,6 +450,7 @@ function TvTokenNewModal({
   onClose: () => void;
   onCreated: (token: string, label: string) => void;
 }) {
+  const { t: tTN } = useTranslation();
   const [label, setLabel] = useState("");
   const [expiryDays, setExpiryDays] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -478,7 +479,7 @@ function TvTokenNewModal({
 
   return (
     <Modal onClose={onClose}>
-      <h3 className="text-sm font-semibold mb-4">Novo token TV</h3>
+      <h3 className="text-sm font-semibold mb-4">{tTN("users.tv_token.new_title", "Novo token TV")}</h3>
       <div className="space-y-3">
         <div>
           <label className="block text-xs text-[var(--text-muted)] mb-1">
@@ -531,6 +532,7 @@ function TvTokenRevealModal({
   label: string;
   onClose: () => void;
 }) {
+  const { t: tTR } = useTranslation();
   return (
     <Modal onClose={onClose}>
       <div className="flex flex-col items-center gap-4 text-center">
@@ -544,13 +546,13 @@ function TvTokenRevealModal({
           </p>
         </div>
         <div className="w-full text-left">
-          <p className="text-xs text-[var(--text-muted)] mb-1">Token</p>
+          <p className="text-xs text-[var(--text-muted)] mb-1">{tTR("users.tv_token.token_label", "Token")}</p>
           <div className="flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--surface-2)]">
             <span className="text-xs flex-1 font-mono break-all">{token}</span>
             <CopyButton text={token} />
           </div>
         </div>
-        <Button onClick={onClose} className="w-full">Entendido</Button>
+        <Button onClick={onClose} className="w-full">{tTR("common.understood", "Entendido")}</Button>
       </div>
     </Modal>
   );
@@ -574,6 +576,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
   const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t: tDC } = useTranslation();
 
   const q = useQuery<DeviceConfig>({
     queryKey: ["tv-device-config", principalId],
@@ -626,11 +629,11 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] text-[var(--text-muted)]">Rótulo</label>
+                  <label className="text-[10px] text-[var(--text-muted)]">{tDC("users.tv_token.label_field", "Rótulo")}</label>
                   <input value={label} onChange={e => setLabel(e.target.value)} className={inputCls} />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] text-[var(--text-muted)]">Vista padrão</label>
+                  <label className="text-[10px] text-[var(--text-muted)]">{tDC("users.tv_token.default_view", "Vista padrão")}</label>
                   <select
                     value={eff.default_view}
                     onChange={e => setDefaultView(e.target.value)}
@@ -642,7 +645,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] text-[var(--text-muted)]">Tema</label>
+                  <label className="text-[10px] text-[var(--text-muted)]">{tDC("users.tv_token.theme", "Tema")}</label>
                   <select
                     value={eff.theme}
                     onChange={e => setTheme(e.target.value)}
@@ -663,7 +666,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] text-[var(--text-muted)]">Rotação</label>
+                  <label className="text-[10px] text-[var(--text-muted)]">{tDC("users.tv_token.rotation", "Rotação")}</label>
                   <select
                     value={eff.rotation}
                     onChange={e => setRotation(parseInt(e.target.value))}
@@ -684,7 +687,7 @@ function TvDeviceConfigPanel({ principalId, currentLabel, onClose }: {
                 <Button size="sm" onClick={() => mut.mutate()} disabled={mut.isPending}>
                   {mut.isPending ? <Spinner className="w-3 h-3 mr-1" /> : null}Salvar
                 </Button>
-                <Button variant="ghost" size="sm" onClick={onClose}>Cancelar</Button>
+                <Button variant="ghost" size="sm" onClick={onClose}>{tDC("common.cancel", "Cancelar")}</Button>
               </div>
             </>
           )}
@@ -698,6 +701,7 @@ function TvTokensSection({ tenantId }: { tenantId: string }) {
   const fmt = useFmt();
   const qc = useQueryClient();
   const { toast } = useToast();
+  const { t: tTS } = useTranslation();
   const [showNew, setShowNew] = useState(false);
   const [revealToken, setRevealToken] = useState<{ token: string; label: string } | null>(null);
   const [expandedConfigId, setExpandedConfigId] = useState<string | null>(null);
@@ -741,15 +745,15 @@ function TvTokensSection({ tenantId }: { tenantId: string }) {
         {q.isLoading ? (
           <Spinner className="w-5 h-5" />
         ) : q.isError ? (
-          <p className="text-xs text-[var(--red)]">Erro ao carregar tokens</p>
+          <p className="text-xs text-[var(--red)]">{tTS("users.tv_token.load_error", "Erro ao carregar tokens")}</p>
         ) : active.length === 0 ? (
-          <p className="text-xs text-[var(--text-muted)]">Nenhum token ativo.</p>
+          <p className="text-xs text-[var(--text-muted)]">{tTS("users.tv_token.none", "Nenhum token ativo.")}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs min-w-[480px]">
               <thead>
                 <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
-                  <th className="text-left px-2 py-1.5 font-medium">Rótulo</th>
+                  <th className="text-left px-2 py-1.5 font-medium">{tTS("users.tv_token.col_label", "Rótulo")}</th>
                   <th className="text-left px-2 py-1.5 font-medium">Criado</th>
                   <th className="text-left px-2 py-1.5 font-medium">Expira</th>
                   <th className="px-2 py-1.5" />

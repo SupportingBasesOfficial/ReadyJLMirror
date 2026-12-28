@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { usePermission } from "@/hooks/usePermission";
+import { useTranslation } from "react-i18next";
 import {
   Gauge, AlertTriangle, CheckCircle2, XCircle,
   TrendingUp, TrendingDown, Minus, Settings, Trash2, ChevronDown, ChevronRight,
@@ -78,16 +79,17 @@ function StateIcon({ state }: { state: string }) {
 }
 
 function MetricBar({ m }: { m: CapacityMetric }) {
+  const { t: tMB } = useTranslation();
   const pct = Math.min(m.value ?? 0, 100);
   return (
     <div className="space-y-0.5">
       <div className="flex items-center justify-between text-xs">
-        <span className="text-gray-600 dark:text-gray-400">{METRIC_LABELS[m.metric_name] ?? m.metric_name}</span>
+        <span className="text-[var(--text-muted)]">{tMB(`capacity.metrics.${m.metric_name}`, METRIC_LABELS[m.metric_name] ?? m.metric_name)}</span>
         <span className={`font-mono font-medium ${stateColor(m.state)}`}>
           {m.value != null ? `${m.value.toFixed(1)}${m.unit}` : "—"}
         </span>
       </div>
-      <div className="bg-gray-200 dark:bg-gray-700 rounded-full h-2 relative">
+      <div className="bg-[var(--surface-2)] rounded-full h-2 relative">
         <div className={`${barColor(m.state)} h-2 rounded-full transition-all`} style={{ width: `${pct}%` }} />
         {m.warn_pct != null && (
           <div className="absolute top-0 bottom-0 w-px bg-yellow-400/70" style={{ left: `${m.warn_pct}%` }} />
@@ -101,22 +103,23 @@ function MetricBar({ m }: { m: CapacityMetric }) {
 }
 
 function ForecastPanel({ resourceId, metric }: { resourceId: string; metric: string }) {
+  const { t: tFP } = useTranslation();
   const q = useQuery<Forecast>({
     queryKey: ["capacity-forecast", resourceId, metric],
     queryFn: () => api.get<Forecast>(`/api/v1/capacity/forecast?resource_id=${encodeURIComponent(resourceId)}&metric_name=${metric}&hours_ahead=24`),
   });
   const trend = q.data?.trend;
-  if (q.isLoading) return <div className="text-xs text-gray-400">Calculando previsão...</div>;
-  if (!q.data || q.data.insufficient_data) return <div className="text-xs text-gray-400">Dados insuficientes para previsão (mín. 3 amostras).</div>;
+  if (q.isLoading) return <div className="text-xs text-gray-400">{tFP("capacity.calcForecast", "Calculando previsão...")}</div>;
+  if (!q.data || q.data.insufficient_data) return <div className="text-xs text-gray-400">{tFP("capacity.insufficientData", "Dados insuficientes para previsão (mín. 3 amostras).")}</div>;
   const peak = Math.max(...q.data.forecast.map(f => f.value));
   return (
     <div className="flex items-center gap-3 text-xs">
       {trend === "increasing" && <TrendingUp className="w-4 h-4 text-red-500" />}
       {trend === "decreasing" && <TrendingDown className="w-4 h-4 text-green-500" />}
       {trend === "stable" && <Minus className="w-4 h-4 text-gray-400" />}
-      <span className="text-gray-600 dark:text-gray-400">
-        Tendência: <strong className="text-gray-800 dark:text-gray-200">{trend === "increasing" ? "crescente" : trend === "decreasing" ? "decrescente" : "estável"}</strong>
-        {" "} · Pico previsto 24h: <strong className={peak >= 90 ? "text-red-600" : peak >= 70 ? "text-yellow-600" : "text-green-600"}>{peak.toFixed(1)}%</strong>
+      <span className="text-[var(--text-muted)]">
+        {tFP("capacity.trend", "Tendência")}: <strong className="text-[var(--text)]">{trend === "increasing" ? tFP("capacity.trendIncreasing", "crescente") : trend === "decreasing" ? tFP("capacity.trendDecreasing", "decrescente") : tFP("capacity.trendStable", "estável")}</strong>
+        {" "} · {tFP("capacity.peakForecast", "Pico previsto 24h")}: <strong className={peak >= 90 ? "text-red-600" : peak >= 70 ? "text-yellow-600" : "text-green-600"}>{peak.toFixed(1)}%</strong>
       </span>
     </div>
   );
@@ -132,23 +135,24 @@ function ThresholdForm({
   onDelete?: (id: string) => void;
   saving: boolean;
 }) {
+  const { t: tTF } = useTranslation();
   const [warn, setWarn] = useState(existing?.warn_pct?.toString() ?? "70");
   const [crit, setCrit] = useState(existing?.crit_pct?.toString() ?? "90");
   return (
     <div className="flex items-center gap-2 text-xs flex-wrap">
-      <span className="text-gray-500">Alerta</span>
+      <span className="text-gray-500">{tTF("capacity.alert", "Alerta")}</span>
       <input type="number" min="0" max="100" step="1"
-        className="w-16 border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        className="w-16 border border-[var(--border)] rounded px-1.5 py-0.5 text-xs bg-[var(--surface)] text-[var(--text)]"
         value={warn} onChange={e => setWarn(e.target.value)} />
-      <span className="text-gray-500">% · Crítico</span>
+      <span className="text-gray-500">% · {tTF("capacity.critical", "Crítico")}</span>
       <input type="number" min="0" max="100" step="1"
-        className="w-16 border border-gray-200 dark:border-gray-700 rounded px-1.5 py-0.5 text-xs bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100"
+        className="w-16 border border-[var(--border)] rounded px-1.5 py-0.5 text-xs bg-[var(--surface)] text-[var(--text)]"
         value={crit} onChange={e => setCrit(e.target.value)} />
       <span className="text-gray-500">%</span>
       <Button size="sm" disabled={saving}
         onClick={() => onSave({ resource_id: resourceId, metric_name: metricName, warn_pct: parseFloat(warn), crit_pct: parseFloat(crit) })}
         className="h-6 text-xs bg-teal-700 hover:bg-teal-800 text-white px-2">
-        Salvar
+        {tTF("common.save", "Salvar")}
       </Button>
       {existing && onDelete && (
         <button onClick={() => onDelete(existing.threshold_id)} className="text-gray-400 hover:text-red-500">
@@ -160,6 +164,7 @@ function ThresholdForm({
 }
 
 export function CapacityPage({ tenantId }: { tenantId: string }) {
+  const { t } = useTranslation();
   const qc = useQueryClient();
   const canOperate = usePermission("monitoring:operate") || usePermission("tenant:admin");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -219,20 +224,20 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h1 className="text-xl font-bold text-[var(--text)] flex items-center gap-2">
             <Gauge className="w-5 h-5 text-teal-600" />
-            Capacidade
+            {t("nav.capacity", "Capacidade")}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
-            Métricas de utilização, thresholds e forecast por regressão linear
+          <p className="text-sm text-[var(--text-muted)] mt-0.5">
+            {t("capacity.subtitle", "Métricas de utilização, thresholds e forecast por regressão linear")}
           </p>
         </div>
         <select value={hoursFilter} onChange={e => setHoursFilter(parseInt(e.target.value))}
-          className="border border-gray-200 dark:border-gray-700 rounded px-2 py-1.5 text-sm bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300">
-          <option value={1}>Última 1h</option>
-          <option value={6}>Últimas 6h</option>
-          <option value={24}>Últimas 24h</option>
-          <option value={168}>Última semana</option>
+          className="border border-[var(--border)] rounded px-2 py-1.5 text-sm bg-[var(--surface)] text-[var(--text)]">
+          <option value={1}>{t("capacity.last1h", "Última 1h")}</option>
+          <option value={6}>{t("capacity.last6h", "Últimas 6h")}</option>
+          <option value={24}>{t("capacity.last24h", "Últimas 24h")}</option>
+          <option value={168}>{t("capacity.lastWeek", "Última semana")}</option>
         </select>
       </div>
 
@@ -240,15 +245,15 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
       {summary && (
         <div className="grid grid-cols-3 gap-3">
           {[
-            { label: "OK", value: summary.ok, icon: <CheckCircle2 className="w-4 h-4 text-green-500" />, bg: "bg-green-50 dark:bg-green-900/20" },
-            { label: "Alerta", value: summary.warning, icon: <AlertTriangle className="w-4 h-4 text-yellow-500" />, bg: "bg-yellow-50 dark:bg-yellow-900/20" },
-            { label: "Crítico", value: summary.critical, icon: <XCircle className="w-4 h-4 text-red-500" />, bg: "bg-red-50 dark:bg-red-900/20" },
+            { label: t("capacity.stateOK", "OK"), value: summary.ok, icon: <CheckCircle2 className="w-4 h-4 text-green-500" />, bg: "bg-green-50 dark:bg-green-900/20" },
+            { label: t("capacity.stateAlert", "Alerta"), value: summary.warning, icon: <AlertTriangle className="w-4 h-4 text-yellow-500" />, bg: "bg-yellow-50 dark:bg-yellow-900/20" },
+            { label: t("capacity.stateCritical", "Crítico"), value: summary.critical, icon: <XCircle className="w-4 h-4 text-red-500" />, bg: "bg-red-50 dark:bg-red-900/20" },
           ].map(card => (
             <div key={card.label} className={`${card.bg} rounded-lg p-3 flex items-center gap-3`}>
               {card.icon}
               <div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">{card.label}</p>
-                <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{card.value}</p>
+                <p className="text-xs text-[var(--text-muted)]">{card.label}</p>
+                <p className="text-xl font-bold text-[var(--text)]">{card.value}</p>
               </div>
             </div>
           ))}
@@ -257,11 +262,11 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
 
       {/* Resource list */}
       {resourcesQ.isLoading ? (
-        <div className="text-gray-400 text-sm">Carregando métricas...</div>
+        <div className="text-gray-400 text-sm">{t("capacity.loadingMetrics", "Carregando métricas...")}</div>
       ) : resources.length === 0 ? (
         <div className="text-center py-16 text-gray-400">
           <Gauge className="w-10 h-10 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">Nenhuma métrica de capacidade no período selecionado.</p>
+          <p className="text-sm">{t("capacity.noMetrics", "Nenhuma métrica de capacidade no período selecionado.")}</p>
           <p className="text-xs mt-1">Use POST /api/v1/capacity/metrics ou /metrics/batch para ingerir dados.</p>
         </div>
       ) : (
@@ -270,15 +275,15 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
             const ws = worstState(res);
             const isExp = expanded === res.resource_id;
             return (
-              <div key={res.resource_id} className="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
-                <div className="flex items-center gap-3 px-4 py-3 bg-white dark:bg-gray-900">
+              <div key={res.resource_id} className="border border-[var(--border)] rounded-lg overflow-hidden">
+                <div className="flex items-center gap-3 px-4 py-3 bg-[var(--surface)]">
                   <button onClick={() => setExpanded(isExp ? null : res.resource_id)}
                     className="text-gray-400 hover:text-gray-600 flex-shrink-0">
                     {isExp ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
                   </button>
                   <StateIcon state={ws} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-800 dark:text-gray-100 truncate">
+                    <p className="text-sm font-medium text-[var(--text)] truncate">
                       {res.resource_name ?? res.resource_id}
                     </p>
                     <p className="text-xs text-gray-400 font-mono truncate">{res.resource_id}</p>
@@ -289,16 +294,16 @@ export function CapacityPage({ tenantId }: { tenantId: string }) {
                         className={`text-xs px-1.5 py-0.5 rounded font-mono ${
                           m.state === "critical" ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
                           m.state === "warning" ? "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300" :
-                          "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                          "bg-gray-100 text-gray-600"
                         }`}>
-                        {METRIC_LABELS[m.metric_name] ?? m.metric_name}: {m.value?.toFixed(1) ?? "—"}{m.unit}
+                        {t(`capacity.metrics.${m.metric_name}`, METRIC_LABELS[m.metric_name] ?? m.metric_name)}: {m.value?.toFixed(1) ?? "—"}{m.unit}
                       </span>
                     ))}
                   </div>
                 </div>
 
                 {isExp && (
-                  <div className="border-t border-gray-100 dark:border-gray-800 p-4 bg-gray-50 dark:bg-gray-800/30 space-y-4">
+                  <div className="border-t border-[var(--border)] p-4 bg-[var(--surface)]/30 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {res.metrics.map(m => (
                         <div key={m.metric_name} className="space-y-2">

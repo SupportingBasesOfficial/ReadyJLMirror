@@ -11,14 +11,19 @@ from typing import Literal
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 
 from api.routers.monitoring import _authoritative_tenant
 from shared import quota as quota_enforcement
+from shared.audit import record_audit_event
 from shared.db import db_tenant_connection
 
 router = APIRouter(prefix="/api/v1/synthetic", tags=["synthetic"])
+
+
+def _require_principal(request: Request) -> str:
+    return (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id", "")
 
 _METHODS = ("GET", "HEAD", "POST")
 _MAX_INTERVAL = 86400  # 24 h
@@ -28,10 +33,10 @@ _MAX_PORT = 65535
 
 
 class CheckCreate(BaseModel):
-    name: str
+    name: str = Field(..., max_length=255)
     check_type: Literal["http", "tcp"] = "http"
-    url: str                        # HTTP: full URL; TCP: host (port in port field or host:port)
-    method: str = "GET"
+    url: str = Field(..., max_length=2048)
+    method: str = Field("GET", max_length=16)
     expected_status: int = 200
     timeout_seconds: int = 10
     interval_seconds: int = 300
@@ -41,10 +46,10 @@ class CheckCreate(BaseModel):
 
 
 class CheckUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(None, max_length=255)
     check_type: Literal["http", "tcp"] | None = None
-    url: str | None = None
-    method: str | None = None
+    url: str | None = Field(None, max_length=2048)
+    method: str | None = Field(None, max_length=16)
     expected_status: int | None = None
     timeout_seconds: int | None = None
     interval_seconds: int | None = None
@@ -177,7 +182,9 @@ def _validate_tcp_check(name: str, host: str, port: int, timeout: int, interval:
 
 @router.get("/checks")
 async def list_checks(request: Request,
-                      tenant_id: str | None = None) -> list[dict]:
+                      tenant_id: str | None = None,
+                      limit: int = Query(default=200, ge=1, le=1000),
+                      offset: int = Query(default=0, ge=0)) -> list[dict]:
     tenant = _authoritative_tenant(request, tenant_id)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
@@ -190,7 +197,8 @@ async def list_checks(request: Request,
               FROM monitoring.synthetic_check
              WHERE tenant_id = %s
              ORDER BY created_at DESC
-            """, (tenant,))
+             LIMIT %s OFFSET %s
+            """, (tenant, limit, offset))
         cols = [d.name for d in cur.description]
         rows = []
         for r in await cur.fetchall():
@@ -206,6 +214,7 @@ async def list_checks(request: Request,
 async def create_check(request: Request, body: CheckCreate,
                        tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    principal_id = _require_principal(request)
     import json
 
     if body.check_type == "tcp":
@@ -257,6 +266,13 @@ async def create_check(request: Request, body: CheckCreate,
                  method_stored, exp_status, body.timeout_seconds,
                  body.interval_seconds, headers_json, body.enabled))
             row = await cur.fetchone()
+            await record_audit_event(
+                conn, tenant,
+                action="synthetic.check.created",
+                actor_kind="principal", actor_id=principal_id,
+                subject_type="synthetic_check", subject_id=check_id,
+                detail={"name": body.name.strip(), "check_type": body.check_type},
+            )
             await conn.commit()
         except Exception as exc:
             if "unique" in str(exc).lower():
@@ -272,6 +288,7 @@ async def create_check(request: Request, body: CheckCreate,
 async def update_check(check_id: str, request: Request, body: CheckUpdate,
                        tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             """
@@ -311,6 +328,13 @@ async def update_check(check_id: str, request: Request, body: CheckUpdate,
                    updated_at = now()
              WHERE tenant_id = %s AND check_id = %s
             """, params)
+        await record_audit_event(
+            conn, tenant,
+            action="synthetic.check.updated",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="synthetic_check", subject_id=check_id,
+            detail={},
+        )
         await conn.commit()
     return {"ok": True}
 
@@ -319,6 +343,7 @@ async def update_check(check_id: str, request: Request, body: CheckUpdate,
 async def delete_check(check_id: str, request: Request,
                        tenant_id: str | None = None) -> dict:
     tenant = _authoritative_tenant(request, tenant_id)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             "DELETE FROM monitoring.synthetic_check "
@@ -326,6 +351,13 @@ async def delete_check(check_id: str, request: Request,
             (tenant, check_id))
         if await cur.fetchone() is None:
             raise HTTPException(status_code=404, detail="check not found")
+        await record_audit_event(
+            conn, tenant,
+            action="synthetic.check.deleted",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="synthetic_check", subject_id=check_id,
+            detail={},
+        )
         await conn.commit()
     return {"ok": True}
 
@@ -404,6 +436,7 @@ async def run_check_now(check_id: str, request: Request,
                         tenant_id: str | None = None) -> dict:
     """Trigger a check immediately, outside the scheduled cadence."""
     tenant = _authoritative_tenant(request, tenant_id)
+    principal_id = _require_principal(request)
     async with db_tenant_connection(tenant) as conn:
         cur = await conn.execute(
             """
@@ -447,6 +480,13 @@ async def run_check_now(check_id: str, request: Request,
              WHERE check_id = %s
             """,
             (ok, status_code, response_ms, error, check_id))
+        await record_audit_event(
+            conn, tenant,
+            action="synthetic.check.run",
+            actor_kind="principal", actor_id=principal_id,
+            subject_type="synthetic_check", subject_id=check_id,
+            detail={"ok": ok},
+        )
         await conn.commit()
 
     return {"ok": ok, "status_code": status_code,

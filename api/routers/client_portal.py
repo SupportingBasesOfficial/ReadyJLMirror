@@ -17,7 +17,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from api.routers.itsm import _INVOKER_ROLE
 from shared.db import db_connection, db_tenant_connection
@@ -52,7 +52,7 @@ async def _fetchall(conn, query: str, params: tuple = ()) -> list[dict]:
 
 
 class RedeemRequest(BaseModel):
-    token: str
+    token: str = Field(..., max_length=512)
 
 
 @router.post("/redeem")
@@ -211,12 +211,12 @@ async def list_alerts(request: Request, state: str = "active") -> list:
                 title,
                 severity,
                 lifecycle_state,
-                fired_at,
+                opened_at AS fired_at,
                 resolved_at
             FROM alerting.alert
             WHERE tenant_id = %s
               AND lifecycle_state = %s
-            ORDER BY fired_at DESC
+            ORDER BY opened_at DESC
             LIMIT 100
             """,
             (tenant_id, state),

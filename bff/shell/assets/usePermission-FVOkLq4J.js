@@ -1,0 +1,1 @@
+import{u as e}from"./index-C9kFkWV6.js";function t(t){let{data:n}=e();return n?.permissions?.includes(t)??!1}function n(){return t(`monitoring:operate`)}export{t as n,n as t};

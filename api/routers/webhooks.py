@@ -10,18 +10,20 @@ from typing import Optional
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 from shared import access
 from shared.audit import record_audit_event
 from shared.db import db_connection
-from shared.ssrf import validate_outbound_url
+from shared.ssrf import validate_outbound_url, validate_outbound_url_async
 
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
 VALID_EVENT_TYPES = {
+    "alert.created",
     "alert.triggered",
     "alert.resolved",
+    "alert.closed",
     "incident.opened",
     "incident.closed",
     "automation.run.succeeded",
@@ -65,7 +67,7 @@ async def _dispatch(conn, endpoint_id: str, tenant_id: str, event_type: str, pay
         raise HTTPException(status_code=404, detail="endpoint not found")
     url, secret, enabled = row
 
-    ssrf_err = validate_outbound_url(url)
+    ssrf_err = await validate_outbound_url_async(url)
     if ssrf_err:
         raise HTTPException(status_code=422, detail=f"webhook URL rejected: {ssrf_err}")
 
@@ -130,9 +132,9 @@ async def _dispatch(conn, endpoint_id: str, tenant_id: str, event_type: str, pay
 # Models
 
 class WebhookEndpointCreate(BaseModel):
-    name: str
-    url: str
-    secret: str
+    name: str = Field(..., max_length=255)
+    url: str = Field(..., max_length=2048)
+    secret: str = Field("", max_length=512)
     event_types: list[str] = list(VALID_EVENT_TYPES)
     enabled: bool = True
 
@@ -157,7 +159,7 @@ class WebhookEndpointCreate(BaseModel):
     @field_validator("secret")
     @classmethod
     def validate_secret(cls, v: str) -> str:
-        if len(v) < 16:
+        if v and len(v) < 16:
             raise ValueError("secret must be at least 16 characters")
         return v
 
@@ -170,9 +172,9 @@ class WebhookEndpointCreate(BaseModel):
 
 
 class WebhookEndpointUpdate(BaseModel):
-    name: Optional[str] = None
-    url: Optional[str] = None
-    secret: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=255)
+    url: Optional[str] = Field(None, max_length=2048)
+    secret: Optional[str] = Field(None, max_length=512)
     event_types: Optional[list[str]] = None
     enabled: Optional[bool] = None
 
@@ -249,8 +251,7 @@ async def create_endpoint(request: Request, body: WebhookEndpointCreate) -> dict
             (tid, body.name, body.url, body.secret, body.event_types, body.enabled, pid),
         )
         row = await cur.fetchone()
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.created",
-                                 {"endpoint_id": str(row[0]), "name": body.name, "url": body.url})
+        await record_audit_event(conn, tid, action="webhook_endpoint.created", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(row[0]), detail={"name": body.name, "url": body.url})
     return {"endpoint_id": str(row[0]), "created_at": row[1].isoformat()}
 
 
@@ -312,8 +313,7 @@ async def update_endpoint(request: Request, endpoint_id: str, body: WebhookEndpo
         row = await cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.updated",
-                                 {"endpoint_id": endpoint_id, **body.model_dump(exclude_none=True)})
+        await record_audit_event(conn, tid, action="webhook_endpoint.updated", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id), detail=body.model_dump(exclude_none=True))
     return {"endpoint_id": str(row[0])}
 
 
@@ -328,7 +328,7 @@ async def delete_endpoint(request: Request, endpoint_id: str) -> None:
         row = await cur.fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="not found")
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.deleted", {"endpoint_id": endpoint_id})
+        await record_audit_event(conn, tid, action="webhook_endpoint.deleted", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id))
 
 
 @router.post("/{endpoint_id}/test")
@@ -339,8 +339,7 @@ async def test_endpoint(request: Request, endpoint_id: str) -> dict:
             "message": "Test dispatch from JLMirror",
             "triggered_by": pid,
         })
-        await record_audit_event(conn, pid, tid, "webhook_endpoint.tested",
-                                 {"endpoint_id": endpoint_id, "status": result["status"]})
+        await record_audit_event(conn, tid, action="webhook_endpoint.tested", actor_kind="principal", actor_id=pid, subject_type="webhook_endpoint", subject_id=str(endpoint_id), detail={"status": result["status"]})
     return result
 
 

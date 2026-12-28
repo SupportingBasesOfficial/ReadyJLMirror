@@ -4,7 +4,8 @@
  * Access via /auth/tv?token=<TV_TOKEN> which sets the session and
  * redirects here.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useFmt } from "@/hooks/usePreferences";
 import { api } from "@/api/client";
 import { useSession } from "@/hooks/useSession";
@@ -122,6 +123,7 @@ const panelHeaderStyle: React.CSSProperties = {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 export function TVModePage() {
+  const { t } = useTranslation();
   const fmt = useFmt();
   const { data: session } = useSession();
   const [alerts, setAlerts] = useState<RawAlert[]>([]);
@@ -131,12 +133,10 @@ export function TVModePage() {
   const [connected, setConnected] = useState(false);
   const [reconnectKey, setReconnectKey] = useState(0);
   const [template, setTemplate] = useState<WidgetConfig | null>(null);
-  const esRef = useRef<EventSource | null>(null);
 
   const tenantId = session?.tenant_id;
 
   const handleReconnect = useCallback(() => {
-    esRef.current?.close();
     setConnected(false);
     setReconnectKey(k => k + 1);
   }, []);
@@ -158,36 +158,17 @@ export function TVModePage() {
       .catch(() => setTemplate(loadTemplate(tenantId)));
   }, [tenantId]);
 
-  // SSE + REST bootstrap — re-runs on manual reconnect
+  // Poll for alerts/sources every 15s — replaces SSE which cannot carry mTLS client certs
   useEffect(() => {
-    void api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=100")
-      .then(setAlerts).catch(() => null);
-    void api.get<RawSource[]>("/api/v1/monitoring/sources")
-      .then(setSources).catch(() => null);
-
-    let cancelled = false;
-    function connect() {
-      if (cancelled) return;
-      const es = new EventSource("/api/v1/noc/stream");
-      esRef.current = es;
-      es.onopen = () => { if (!cancelled) setConnected(true); };
-      es.onmessage = (ev) => {
-        if (cancelled) return;
-        try {
-          const snap = JSON.parse(ev.data);
-          setAlerts(snap.alerts ?? []);
-          setSources(snap.sources ?? []);
-        } catch { /* */ }
-      };
-      es.onerror = () => {
-        if (cancelled) return;
-        es.close();
-        setConnected(false);
-        setTimeout(connect, 10_000);
-      };
-    }
-    connect();
-    return () => { cancelled = true; esRef.current?.close(); };
+    const poll = () => {
+      void api.get<RawAlert[]>("/api/v1/alerting/alerts?lifecycle_state=active&limit=100")
+        .then(d => { setAlerts(d); setConnected(true); }).catch(() => setConnected(false));
+      void api.get<RawSource[]>("/api/v1/monitoring/sources")
+        .then(setSources).catch(() => null);
+    };
+    poll();
+    const timer = setInterval(poll, 15_000);
+    return () => clearInterval(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reconnectKey]);
 
@@ -224,22 +205,22 @@ export function TVModePage() {
   type KpiDef = { label: string; value: string | number; color: string };
   const kpiMap: Record<StatKey, KpiDef> = {
     stat_alerts: {
-      label: "Alertas",
+      label: t("tv.stat_alerts", "Alertas"),
       value: alerts.length,
       color: alerts.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },
     stat_critical: {
-      label: "Críticos",
+      label: t("tv.stat_critical", "Críticos"),
       value: critical.length,
       color: critical.length > 0 ? "var(--red, #ef4444)" : "var(--green, #22c55e)",
     },
     stat_degraded: {
-      label: "Avisos",
+      label: t("tv.stat_warnings", "Avisos"),
       value: degraded.length,
       color: degraded.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },
     stat_sources: {
-      label: "Fontes",
+      label: t("tv.stat_sources", "Fontes"),
       value: `${sourcesOk.length}/${sources.length}`,
       color: sourcesOk.length < sources.length && sources.length > 0 ? "var(--yellow, #f59e0b)" : "var(--green, #22c55e)",
     },
@@ -256,7 +237,7 @@ export function TVModePage() {
   function renderTvPanel(key: PanelKey) {
     if (key === "alerts") return (
       <div key="alerts" style={panelStyle}>
-        <div style={panelHeaderStyle}>Alertas Ativos ({alerts.length})</div>
+        <div style={panelHeaderStyle}>{t("tv.panel_alerts", "Alertas Ativos")} ({alerts.length})</div>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {alerts.length === 0 ? (
             <div style={{ padding: 32, textAlign: "center", color: "var(--green, #22c55e)", fontSize: 18, fontWeight: 500 }}>
@@ -279,7 +260,7 @@ export function TVModePage() {
 
     if (key === "sources") return (
       <div key="sources" style={panelStyle}>
-        <div style={panelHeaderStyle}>Fontes ({sources.length})</div>
+        <div style={panelHeaderStyle}>{t("tv.panel_sources", "Fontes")} ({sources.length})</div>
         <div style={{ overflowY: "auto", flex: 1 }}>
           {sources.map((s) => (
             <div key={s.monitoring_source_id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 20px", borderBottom: "1px solid var(--border, #262c3a)" }}>
@@ -331,7 +312,7 @@ export function TVModePage() {
                 {r.title}
               </span>
               <span style={{ fontSize: 11, color: "var(--text-muted)", flexShrink: 0 }}>
-                {rfcStateLabel(r.state)}
+                {t(`tv.rfc_state.${r.state}`, rfcStateLabel(r.state))}
               </span>
             </div>
           ))}

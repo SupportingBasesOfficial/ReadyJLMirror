@@ -22,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useToast } from "@/hooks/use-toast";
 import { PageInfoButton } from "@/components/PageInfoButton";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 interface Props {
   tenantId: string;
@@ -73,6 +74,7 @@ function SessionsTab() {
   const { t } = useTranslation();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
 
   const { data, isLoading, isError } = useQuery<{ sessions: Session[] }>({
     queryKey: ["account-sessions"],
@@ -85,6 +87,7 @@ function SessionsTab() {
     onSuccess: () => {
       toast({ title: t("accountSecurity.sessions.revokeSuccess") });
       qc.invalidateQueries({ queryKey: ["account-sessions"] });
+      setRevokeTarget(null);
     },
     onError: (e: Error) => {
       toast({
@@ -92,6 +95,7 @@ function SessionsTab() {
         description: e.message,
         variant: "destructive",
       });
+      setRevokeTarget(null);
     },
   });
 
@@ -104,55 +108,64 @@ function SessionsTab() {
   const sessions = data?.sessions ?? [];
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm font-semibold text-[var(--text)]">{t("accountSecurity.sessions.heading")}</p>
-      {sessions.length === 0 && (
-        <p className="text-sm text-[var(--text-muted)] py-4">{t("accountSecurity.sessions.empty")}</p>
+    <>
+      {revokeTarget && (
+        <ConfirmModal
+          title={t("accountSecurity.sessions.revoke")}
+          description={t("accountSecurity.sessions.revokeConfirm")}
+          confirmLabel={t("accountSecurity.sessions.revoke")}
+          destructive
+          isPending={revoke.isPending}
+          onConfirm={() => revoke.mutate(revokeTarget)}
+          onCancel={() => setRevokeTarget(null)}
+        />
       )}
-      {sessions.map((s) => (
-        <div
-          key={s.id}
-          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-        >
-          <div className="space-y-1 min-w-0">
-            <div className="flex items-center gap-2">
-              <MonitorSmartphone size={14} className="text-[var(--text-muted)] flex-shrink-0" />
-              <span className="text-sm font-mono text-[var(--text)]">{s.ipAddress || "—"}</span>
-              {s.current && (
-                <Badge variant="default" className="text-[10px] px-1.5">
-                  {t("accountSecurity.sessions.current")}
-                </Badge>
+      <div className="space-y-3">
+        <p className="text-sm font-semibold text-[var(--text)]">{t("accountSecurity.sessions.heading")}</p>
+        {sessions.length === 0 && (
+          <p className="text-sm text-[var(--text-muted)] py-4">{t("accountSecurity.sessions.empty")}</p>
+        )}
+        {sessions.map((s) => (
+          <div
+            key={s.id}
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+          >
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center gap-2">
+                <MonitorSmartphone size={14} className="text-[var(--text-muted)] flex-shrink-0" />
+                <span className="text-sm font-mono text-[var(--text)]">{s.ipAddress || "—"}</span>
+                {s.current && (
+                  <Badge variant="default" className="text-[10px] px-1.5">
+                    {t("accountSecurity.sessions.current")}
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-[var(--text-muted)]">
+                {t("accountSecurity.sessions.lastAccess")}: {fmt(s.lastAccess)} &middot;{" "}
+                {t("accountSecurity.sessions.started")}: {fmt(s.start)}
+              </p>
+              {s.clients.length > 0 && (
+                <p className="text-xs text-[var(--text-muted)] truncate">
+                  {t("accountSecurity.sessions.clients")}: {s.clients.join(", ")}
+                </p>
               )}
             </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              {t("accountSecurity.sessions.lastAccess")}: {fmt(s.lastAccess)} &middot;{" "}
-              {t("accountSecurity.sessions.started")}: {fmt(s.start)}
-            </p>
-            {s.clients.length > 0 && (
-              <p className="text-xs text-[var(--text-muted)] truncate">
-                {t("accountSecurity.sessions.clients")}: {s.clients.join(", ")}
-              </p>
+            {!s.current && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-[var(--red)] border-[var(--red)] hover:bg-[var(--red)]/10 flex-shrink-0"
+                disabled={revoke.isPending}
+                onClick={() => setRevokeTarget(s.id)}
+              >
+                <Trash2 size={13} className="mr-1" />
+                {t("accountSecurity.sessions.revoke")}
+              </Button>
             )}
           </div>
-          {!s.current && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-[var(--red)] border-[var(--red)] hover:bg-[var(--red)]/10 flex-shrink-0"
-              disabled={revoke.isPending}
-              onClick={() => {
-                if (window.confirm(t("accountSecurity.sessions.revokeConfirm"))) {
-                  revoke.mutate(s.id);
-                }
-              }}
-            >
-              <Trash2 size={13} className="mr-1" />
-              {t("accountSecurity.sessions.revoke")}
-            </Button>
-          )}
-        </div>
-      ))}
-    </div>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -200,6 +213,8 @@ function MFATab() {
   const [setup, setSetup] = useState<MFASetup | null>(null);
   const [code, setCode] = useState("");
   const [generatedCodes, setGeneratedCodes] = useState<string[] | null>(null);
+  const [showDisableConfirm, setShowDisableConfirm] = useState(false);
+  const [showRegenConfirm, setShowRegenConfirm] = useState(false);
 
   const { data, isLoading } = useQuery<MFAStatus>({
     queryKey: ["account-mfa-status"],
@@ -262,6 +277,29 @@ function MFATab() {
   const enabled = data?.totp_enabled ?? false;
 
   return (
+    <>
+      {showDisableConfirm && (
+        <ConfirmModal
+          title={t("accountSecurity.mfa.disable")}
+          description={t("accountSecurity.mfa.disableConfirm")}
+          confirmLabel={t("accountSecurity.mfa.disable")}
+          destructive
+          isPending={disable.isPending}
+          onConfirm={() => { disable.mutate(); setShowDisableConfirm(false); }}
+          onCancel={() => setShowDisableConfirm(false)}
+        />
+      )}
+      {showRegenConfirm && (
+        <ConfirmModal
+          title="Gerar novos códigos de recuperação"
+          description="Isso invalidará todos os códigos anteriores. Continuar?"
+          confirmLabel="Gerar novos"
+          destructive
+          isPending={generateCodes.isPending}
+          onConfirm={() => { generateCodes.mutate(); setShowRegenConfirm(false); }}
+          onCancel={() => setShowRegenConfirm(false)}
+        />
+      )}
     <div className="space-y-6">
       <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -281,11 +319,7 @@ function MFATab() {
             size="sm"
             className="text-[var(--red)] border-[var(--red)] hover:bg-[var(--red)]/10"
             disabled={disable.isPending}
-            onClick={() => {
-              if (window.confirm(t("accountSecurity.mfa.disableConfirm"))) {
-                disable.mutate();
-              }
-            }}
+            onClick={() => setShowDisableConfirm(true)}
           >
             {t("accountSecurity.mfa.disable")}
           </Button>
@@ -352,11 +386,10 @@ function MFATab() {
               size="sm"
               disabled={generateCodes.isPending}
               onClick={() => {
-                if (
-                  generatedCodes === null ||
-                  window.confirm("Isso invalidará todos os códigos anteriores. Continuar?")
-                ) {
+                if (generatedCodes === null) {
                   generateCodes.mutate();
+                } else {
+                  setShowRegenConfirm(true);
                 }
               }}
             >
@@ -403,6 +436,7 @@ function MFATab() {
         </div>
       )}
     </div>
+    </>
   );
 }
 

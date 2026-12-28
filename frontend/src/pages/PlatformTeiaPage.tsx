@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/api/client";
 import { Spinner } from "@/components/ui/spinner";
@@ -40,6 +41,7 @@ function stateDot(state: string) {
 }
 
 export function PlatformTeiaPage() {
+  const { t } = useTranslation();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   const { data, isLoading, isError } = useQuery<TeiaTenant[]>({
@@ -69,7 +71,7 @@ export function PlatformTeiaPage() {
   if (isError || !data) {
     return (
       <div className="p-6 text-sm text-red-400">
-        Erro ao carregar mapa relacional.
+        {t("teia.load_error", "Erro ao carregar mapa relacional.")}
       </div>
     );
   }
@@ -95,9 +97,9 @@ export function PlatformTeiaPage() {
       {/* Summary row */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: "Tenants", value: total, icon: Building2, color: "text-indigo-400" },
-          { label: "Membros", value: totalMembers, icon: Users, color: "text-emerald-400" },
-          { label: "Fontes", value: totalSources, icon: Server, color: "text-sky-400" },
+          { label: t("teia.stat_tenants", "Tenants"), value: total, icon: Building2, color: "text-indigo-400" },
+          { label: t("teia.stat_members", "Membros"), value: totalMembers, icon: Users, color: "text-emerald-400" },
+          { label: t("teia.stat_sources", "Fontes"), value: totalSources, icon: Server, color: "text-sky-400" },
         ].map(({ label, value, icon: Icon, color }) => (
           <div
             key={label}
@@ -193,9 +195,9 @@ export function PlatformTeiaPage() {
                     </p>
                     <div className="space-y-1">
                       {[
-                        { label: "Estado", value: tenant.state },
-                        { label: "Organização", value: tenant.organization_id ?? "—" },
-                        { label: "Fontes de monitoramento", value: String(tenant.source_count) },
+                        { label: t("teia.detail_state", "Estado"), value: tenant.state },
+                        { label: t("teia.detail_org", "Organização"), value: tenant.organization_id ?? "—" },
+                        { label: t("teia.detail_sources", "Fontes de monitoramento"), value: String(tenant.source_count) },
                       ].map(({ label, value }) => (
                         <div key={label} className="flex gap-2 text-xs">
                           <span style={{ color: "var(--fg-muted)", minWidth: "7rem" }}>{label}</span>
@@ -212,7 +214,7 @@ export function PlatformTeiaPage() {
 
         {data.length === 0 && (
           <p className="text-sm text-center py-8" style={{ color: "var(--fg-muted)" }}>
-            Nenhum tenant encontrado.
+            {t("teia.empty", "Nenhum tenant encontrado.")}
           </p>
         )}
       </div>

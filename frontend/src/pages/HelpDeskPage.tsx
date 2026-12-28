@@ -80,6 +80,7 @@ function slaColor(deadline?: string): string {
 function CreateTicketForm({
   tenantId, categories, onDone,
 }: { tenantId: string; categories: Category[]; onDone: () => void }) {
+  const { t: tCF } = useTranslation();
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -98,51 +99,51 @@ function CreateTicketForm({
       onDone();
     },
     onError: (e: unknown) =>
-      setErr((e as { detail?: string })?.detail ?? "Erro ao criar ticket."),
+      setErr((e as { detail?: string })?.detail ?? tCF("helpdesk.createError", "Erro ao criar ticket.")),
   });
 
   return (
     <Card className="p-4 space-y-3">
-      <h3 className="text-sm font-semibold">Novo chamado</h3>
+      <h3 className="text-sm font-semibold">{tCF("helpdesk.newTicket", "Novo chamado")}</h3>
 
       <div className="space-y-1">
-        <label className="text-xs text-[var(--text-muted)]">Título *</label>
+        <label className="text-xs text-[var(--text-muted)]">{tCF("helpdesk.form.title", "Título *")}</label>
         <input
           value={title} onChange={e => setTitle(e.target.value)}
-          placeholder="Resumo do problema ou solicitação"
+          placeholder={tCF("helpdesk.form.titlePlaceholder", "Resumo do problema ou solicitação")}
           className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
         />
       </div>
 
       <div className="space-y-1">
-        <label className="text-xs text-[var(--text-muted)]">Descrição</label>
+        <label className="text-xs text-[var(--text-muted)]">{tCF("helpdesk.form.description", "Descrição")}</label>
         <textarea
           value={desc} onChange={e => setDesc(e.target.value)} rows={3}
-          placeholder="Descreva o problema com detalhes..."
+          placeholder={tCF("helpdesk.form.descPlaceholder", "Descreva o problema com detalhes...")}
           className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)] resize-none"
         />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Prioridade</label>
+          <label className="text-xs text-[var(--text-muted)]">{tCF("helpdesk.form.priority", "Prioridade")}</label>
           <select
             value={priority} onChange={e => setPriority(e.target.value)}
             className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
           >
-            <option value="low">Baixa</option>
-            <option value="medium">Média</option>
-            <option value="high">Alta</option>
-            <option value="critical">Crítica</option>
+            <option value="low">{tCF("helpdesk.priority.low", "Baixa")}</option>
+            <option value="medium">{tCF("helpdesk.priority.medium", "Média")}</option>
+            <option value="high">{tCF("helpdesk.priority.high", "Alta")}</option>
+            <option value="critical">{tCF("helpdesk.priority.critical", "Crítica")}</option>
           </select>
         </div>
         <div className="space-y-1">
-          <label className="text-xs text-[var(--text-muted)]">Categoria</label>
+          <label className="text-xs text-[var(--text-muted)]">{tCF("helpdesk.form.category", "Categoria")}</label>
           <select
             value={categoryId} onChange={e => setCategoryId(e.target.value)}
             className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)]"
           >
-            <option value="">Sem categoria</option>
+            <option value="">{tCF("helpdesk.form.noCategory", "Sem categoria")}</option>
             {categories.map(c => (
               <option key={c.category_id} value={c.category_id}>{c.name}</option>
             ))}
@@ -153,14 +154,14 @@ function CreateTicketForm({
       {err && <p className="text-xs text-red-400">{err}</p>}
 
       <div className="flex gap-2 justify-end">
-        <Button variant="ghost" size="sm" onClick={onDone}>Cancelar</Button>
+        <Button variant="ghost" size="sm" onClick={onDone}>{tCF("common.cancel", "Cancelar")}</Button>
         <Button
           size="sm"
           onClick={() => { setErr(null); mut.mutate(); }}
           disabled={mut.isPending || !title.trim()}
         >
           {mut.isPending ? <Spinner className="w-3 h-3" /> : <Plus className="w-3 h-3" />}
-          Abrir chamado
+          {tCF("helpdesk.openTicket", "Abrir chamado")}
         </Button>
       </div>
     </Card>
@@ -172,6 +173,7 @@ function CreateTicketForm({
 function TicketDetail({
   ticket, tenantId, canOperate,
 }: { ticket: Ticket; tenantId: string; canOperate: boolean }) {
+  const { t: tTD } = useTranslation();
   const fmt = useFmt();
   const qc = useQueryClient();
   const [comment, setComment] = useState("");
@@ -215,19 +217,19 @@ function TicketDetail({
             {ticket.status !== "in_progress" && (
               <Button size="sm" variant="outline"
                 onClick={() => updateMut.mutate({ status: "in_progress" })}>
-                Em atendimento
+                {tTD("helpdesk.inProgress", "Em atendimento")}
               </Button>
             )}
             {ticket.status !== "resolved" && (
               <Button size="sm" variant="outline"
                 onClick={() => updateMut.mutate({ status: "resolved" })}>
-                <CheckCircle className="w-3 h-3" /> Resolver
+                <CheckCircle className="w-3 h-3" /> {tTD("helpdesk.resolve", "Resolver")}
               </Button>
             )}
             {ticket.status === "resolved" && (
               <Button size="sm" variant="outline"
                 onClick={() => updateMut.mutate({ status: "closed" })}>
-                <XCircle className="w-3 h-3" /> Encerrar
+                <XCircle className="w-3 h-3" /> {tTD("helpdesk.close", "Encerrar")}
               </Button>
             )}
           </div>
@@ -241,24 +243,24 @@ function TicketDetail({
       )}
 
       <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
-        <div className="text-[var(--text-muted)]">SLA resposta</div>
+        <div className="text-[var(--text-muted)]">{tTD("helpdesk.slaResponse", "SLA resposta")}</div>
         <div className={slaColor(ticket.response_sla_deadline_at)}>
           {fmt.dt(ticket.response_sla_deadline_at)}
           {ticket.first_response_at && <span className="ml-1 text-green-500">✓</span>}
         </div>
-        <div className="text-[var(--text-muted)]">SLA resolução</div>
+        <div className="text-[var(--text-muted)]">{tTD("helpdesk.slaResolution", "SLA resolução")}</div>
         <div className={slaColor(ticket.resolve_sla_deadline_at)}>
           {fmt.dt(ticket.resolve_sla_deadline_at)}
           {ticket.resolved_at && <span className="ml-1 text-green-500">✓</span>}
         </div>
-        <div className="text-[var(--text-muted)]">Aberto em</div>
+        <div className="text-[var(--text-muted)]">{tTD("helpdesk.openedAt", "Aberto em")}</div>
         <div>{fmt.dt(ticket.created_at)}</div>
       </div>
 
       {/* Comments */}
       <div className="space-y-2">
         <p className="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">
-          Comentários ({comments.length})
+          {tTD("helpdesk.comments", "Comentários")} ({comments.length})
         </p>
 
         {loadingComments && <Spinner className="w-4 h-4" />}
@@ -272,7 +274,7 @@ function TicketDetail({
               <span className="font-medium text-[var(--text)]">{c.author_id.split(":").pop()}</span>
               {c.is_internal && (
                 <span className="flex items-center gap-0.5 text-yellow-500 text-[10px]">
-                  <Lock className="w-2.5 h-2.5" /> Nota interna
+                  <Lock className="w-2.5 h-2.5" /> {tTD("helpdesk.internalNote", "Nota interna")}
                 </span>
               )}
               <span className="ml-auto text-[var(--text-muted)]">{fmt.dt(c.created_at)}</span>
@@ -285,7 +287,7 @@ function TicketDetail({
         <div className="space-y-2 pt-1">
           <textarea
             value={comment} onChange={e => setComment(e.target.value)} rows={2}
-            placeholder="Adicionar comentário..."
+            placeholder={tTD("helpdesk.commentPlaceholder", "Adicionar comentário...")}
             className="w-full text-xs bg-[var(--surface-2)] border border-[var(--border)] rounded px-2 py-1.5 text-[var(--text)] focus:outline-none focus:border-[var(--brand)] resize-none"
           />
           <div className="flex items-center gap-3 justify-between">
@@ -294,14 +296,14 @@ function TicketDetail({
                 <input type="checkbox" checked={isInternal}
                   onChange={e => setIsInternal(e.target.checked)}
                   className="w-3 h-3 rounded" />
-                Nota interna
+                {tTD("helpdesk.internalNote", "Nota interna")}
               </label>
             )}
             <Button size="sm" className="ml-auto"
               onClick={submitComment}
               disabled={submitting || !comment.trim()}>
               {submitting ? <Spinner className="w-3 h-3" /> : <MessageSquare className="w-3 h-3" />}
-              Comentar
+              {tTD("helpdesk.comment", "Comentar")}
             </Button>
           </div>
         </div>
@@ -347,11 +349,11 @@ export function HelpDeskPage({ tenantId, permissions = [] }: {
         <div>
           <h2 className="text-base font-semibold">{t("nav.helpdesk", "Helpdesk")}</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Chamados de suporte com SLA e histórico de comentários
+            {t("helpdesk.subtitle", "Chamados de suporte com SLA e histórico de comentários")}
           </p>
         </div>
         <Button size="sm" onClick={() => { setCreating(true); setSelected(null); }}>
-          <Plus className="w-3 h-3" /> Novo chamado
+          <Plus className="w-3 h-3" /> {t("helpdesk.newTicket", "Novo chamado")}
         </Button>
       </div>
 
@@ -375,7 +377,7 @@ export function HelpDeskPage({ tenantId, permissions = [] }: {
                 : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--brand)]"
             }`}
           >
-            {s ? STATUS_LABELS[s] : "Todos"}
+            {s ? STATUS_LABELS[s] : t("common.all", "Todos")}
           </button>
         ))}
       </div>
@@ -388,7 +390,7 @@ export function HelpDeskPage({ tenantId, permissions = [] }: {
           {!isLoading && tickets.length === 0 && (
             <Card className="p-8 text-center">
               <CheckCircle className="w-8 h-8 mx-auto text-[var(--text-muted)] mb-2" />
-              <p className="text-sm text-[var(--text-muted)]">Nenhum chamado encontrado</p>
+              <p className="text-sm text-[var(--text-muted)]">{t("helpdesk.noTickets", "Nenhum chamado encontrado")}</p>
             </Card>
           )}
 
