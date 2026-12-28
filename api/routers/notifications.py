@@ -454,6 +454,15 @@ async def add_destination(request: Request,
                 raise HTTPException(status_code=422,
                                     detail="label required")
             raise
+        actor = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id", "unknown")
+        await record_audit_event(
+            conn, tenant,
+            action="notification.destination.created",
+            actor_kind="principal",
+            actor_id=actor,
+            subject_type="notification_destination",
+            subject_id="",
+        )
         await conn.commit()
     return row[0] if row else {}
 
