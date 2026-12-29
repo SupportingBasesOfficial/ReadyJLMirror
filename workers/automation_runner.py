@@ -98,7 +98,7 @@ def _execute_ssh_command(config: dict, ctx: dict,
         # T1-1: SSH key is stored in OpenBao; resolve it live.
         # The PEM value never touches the DB in this path.
         try:
-            from providers.credentials import BaoCredentialResolver, CredentialResolutionError  # noqa: PLC0415
+            from providers.credentials import BaoCredentialResolver  # noqa: PLC0415
             bao = BaoCredentialResolver()
             key_pem = bao.resolve_ssh_key(ssh_key_ref)
         except Exception as exc:
