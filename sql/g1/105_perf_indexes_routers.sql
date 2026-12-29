@@ -1,4 +1,4 @@
--- Migration 097: performance indexes for router query patterns
+-- Migration 105 (ex-097): performance indexes for router query patterns
 -- Identified by auditing 12 routers: assets, patches, webhooks, data_transfer,
 -- chatops, backup, contracts, capacity, discovery, firewall, logs, marketplace.
 -- Patches/webhooks/logs/firewall/marketplace/contracts: indexes already adequate.

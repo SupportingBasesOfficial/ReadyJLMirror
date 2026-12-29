@@ -513,8 +513,8 @@ async def test_backup_jobs_no_cross_tenant_data(client_a, client_b):
     rb = await client_b.get("/api/v1/backup/jobs")
     assert ra.status_code == 200
     assert rb.status_code == 200
-    ids_a = {row["backup_job_id"] for row in ra.json()}
-    ids_b = {row["backup_job_id"] for row in rb.json()}
+    ids_a = {row["job_id"] for row in ra.json()}
+    ids_b = {row["job_id"] for row in rb.json()}
     overlap = ids_a & ids_b
     assert not overlap, f"Cross-tenant backup_job overlap: {overlap}"
 
@@ -526,7 +526,7 @@ async def test_backup_job_idor_404(client_a, client_b):
     items = ra.json()
     if not items:
         pytest.skip("tenant A has no backup jobs to test IDOR")
-    job_id = items[0]["backup_job_id"]
+    job_id = items[0]["job_id"]
     rb = await client_b.get(f"/api/v1/backup/jobs/{job_id}")
     assert rb.status_code == 404, (
         f"Expected 404 — tenant B should not read tenant A's backup_job; got {rb.status_code}"

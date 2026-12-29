@@ -100,6 +100,7 @@ async def add_member(request: Request, body: MemberCreate) -> dict:
             """,
             (membership_id, tenant, body.principal_id, body.role))
         membership_id = (await cur.fetchone())[0]
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, tenant,
             action="tenant.membership.granted",
@@ -142,6 +143,7 @@ async def update_member_role(
         if cur.rowcount != 1:
             raise HTTPException(status_code=404,
                                 detail="membership not found or inactive")
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, tenant,
             action="tenant.membership.role_changed",

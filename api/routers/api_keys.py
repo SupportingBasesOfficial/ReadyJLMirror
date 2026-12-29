@@ -117,6 +117,7 @@ async def create_api_key(request: Request, body: ApiKeyCreate) -> dict:
             key_id = (await cur.fetchone())[0]
         except Exception:
             raise HTTPException(status_code=500, detail="key creation failed")
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, tenant,
             action="api_key.created",
@@ -149,6 +150,7 @@ async def revoke_api_key(request: Request, key_id: str) -> dict:
         )
         found = (await cur.fetchone())[0]
         if found:
+            await conn.execute("RESET ROLE")
             await record_audit_event(
                 conn, tenant,
                 action="api_key.revoked",

@@ -115,23 +115,25 @@ def test_fence_current_nonexistent():
 
 def test_session_issue_and_retire():
     """Issue a browser session and then retire it."""
-    # Issue
-    response = client.post(
-        "/api/v1/auth/session/issue",
-        json={"principal_id": "dev-test-user", "credential_generation": "credential-gen-dev-1"},
-    )
-    assert response.status_code == 200
-    session = response.json()
-    assert "session_handle" in session
-    assert session["principal_id"] == "dev-test-user"
-    handle = session["session_handle"]
+    # Retire writes to the DB: run the lifespan so the pool exists.
+    with TestClient(client.app) as live:
+        # Issue
+        response = live.post(
+            "/api/v1/auth/session/issue",
+            json={"principal_id": "dev-test-user", "credential_generation": "credential-gen-dev-1"},
+        )
+        assert response.status_code == 200
+        session = response.json()
+        assert "session_handle" in session
+        assert session["principal_id"] == "dev-test-user"
+        handle = session["session_handle"]
 
-    # Retire
-    response = client.post(
-        "/api/v1/auth/session/retire",
-        json={"session_handle": handle},
-    )
-    assert response.status_code == 204
+        # Retire
+        response = live.post(
+            "/api/v1/auth/session/retire",
+            json={"session_handle": handle},
+        )
+        assert response.status_code == 204
 
 
 def test_monitoring_health_derive_healthy():

@@ -370,6 +370,7 @@ async def change_role(
         )
         if cur.rowcount != 1:
             raise HTTPException(404, detail="active membership not found")
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, tenant,
             action="user.role_changed",
