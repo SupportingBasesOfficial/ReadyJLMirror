@@ -2,6 +2,9 @@
 
 BEGIN;
 
+-- g1/ runs before aiops/, which is where the schema is otherwise created.
+CREATE SCHEMA IF NOT EXISTS aiops;
+
 CREATE TABLE IF NOT EXISTS aiops.prediction_outcome (
     outcome_id    UUID        NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
     tenant_id     TEXT        NOT NULL,
