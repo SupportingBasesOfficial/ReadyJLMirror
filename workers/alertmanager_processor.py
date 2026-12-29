@@ -261,7 +261,7 @@ def _process_pending(conn) -> int:
             # transaction, so this GUC applies to all subsequent DML
             # inside _process_event until the commit() there ends it.
             conn.execute(
-                "SET LOCAL jlmirror.tenant_id = %s", (ev["tenant_id"],))
+                "SELECT set_config('jlmirror.tenant_id', %s, true)", (ev["tenant_id"],))
             _process_event(conn, ev)
             total += 1
         except Exception:

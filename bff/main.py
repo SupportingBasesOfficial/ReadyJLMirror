@@ -522,7 +522,7 @@ async def _establish_session(
                     _rr = await _rc.fetchone()
                     if _rr:
                         await conn.execute(
-                            "SET LOCAL jlmirror.tenant_id = %s", (_rr[0],))
+                            "SELECT set_config('jlmirror.tenant_id', %s, true)", (_rr[0],))
                         await record_audit_event(
                             conn, _rr[0],
                             action="auth.login_failed",
@@ -575,7 +575,7 @@ async def _establish_session(
             _rr = await _rc.fetchone()
             if _rr:
                 await conn.execute(
-                    "SET LOCAL jlmirror.tenant_id = %s", (_rr[0],))
+                    "SELECT set_config('jlmirror.tenant_id', %s, true)", (_rr[0],))
                 _mfa_methods = [m for m in (amr or [])
                                 if m in ("otp", "mfa", "totp", "sms")]
                 _login_detail: dict = {"idp_issuer": idp_issuer}
@@ -655,7 +655,7 @@ async def auth_logout(request: Request) -> Response:
             if session.get("bound_tenant_id"):
                 try:
                     await conn.execute(
-                        "SET LOCAL jlmirror.tenant_id = %s",
+                        "SELECT set_config('jlmirror.tenant_id', %s, true)",
                         (session["bound_tenant_id"],))
                     await record_audit_event(
                         conn, session["bound_tenant_id"],

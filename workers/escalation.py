@@ -193,9 +193,12 @@ def _fire_step(conn: psycopg.Connection,
     # G21: skip if alert is snoozed
     snooze_cur = conn.execute(
         "SELECT alerting.g21_is_snoozed(%s, %s)", (tenant_id, alert_id))
-    if snooze_cur.fetchone()[0]:
+    snoozed = snooze_cur.fetchone()[0]
+    # Close the implicit transaction, or transaction() below is only a
+    # savepoint: nothing commits and SET LOCAL ROLE leaks out of it.
+    conn.rollback()
+    if snoozed:
         logger.info("escalation skipped — alert %s is snoozed", alert_id)
-        conn.rollback()
         return
 
     intent_id  = f"nti_{secrets.token_urlsafe(12)}"

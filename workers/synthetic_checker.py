@@ -197,7 +197,7 @@ def _open_alert(conn: psycopg.Connection,
         "error":      error,
         "source_kind": "synthetic_check",
     })
-    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
+    conn.execute("SELECT set_config('jlmirror.tenant_id', %s, true)", (tenant_id,))
     inserted = conn.execute(
         """
         INSERT INTO alerting.alert
@@ -256,7 +256,7 @@ def _resolve_alert(conn: psycopg.Connection,
         "recovery_ms": response_ms,
         "source_kind": "synthetic_check",
     })
-    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
+    conn.execute("SELECT set_config('jlmirror.tenant_id', %s, true)", (tenant_id,))
     updated = conn.execute(
         """
         UPDATE alerting.alert
