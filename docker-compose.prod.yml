@@ -8,6 +8,19 @@
 
 services:
 
+  # ── Portas internas: só loopback (Docker ignora o ufw; público entra pelo Caddy) ──
+  db:
+    ports: !override
+      - "127.0.0.1:5434:5432"
+
+  prometheus:
+    ports: !override
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    ports: !override
+      - "127.0.0.1:3300:3000"
+
   # ── Caddy: TLS automático via Let's Encrypt ──────────────────────────────────
   caddy:
     image: caddy:2-alpine
@@ -37,6 +50,8 @@ services:
 
   # ── BFF: sem volumes de dev, URL pública correta ─────────────────────────────
   bff:
+    ports: !override
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./secrets:/run/secrets:ro
     environment:
@@ -73,6 +88,8 @@ services:
 
   # ── Keycloak: modo produção com proxy reverso ─────────────────────────────────
   keycloak:
+    ports: !override
+      - "127.0.0.1:8180:8080"
     command: start --import-realm
     environment:
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN}
