@@ -25,6 +25,7 @@ from email.mime.text import MIMEText
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
 from shared.smtp_crypto import decrypt_password
 
 logger = logging.getLogger(__name__)
@@ -192,9 +193,12 @@ def _fire_step(conn: psycopg.Connection,
     # G21: skip if alert is snoozed
     snooze_cur = conn.execute(
         "SELECT alerting.g21_is_snoozed(%s, %s)", (tenant_id, alert_id))
-    if snooze_cur.fetchone()[0]:
+    snoozed = snooze_cur.fetchone()[0]
+    # Close the implicit transaction, or transaction() below is only a
+    # savepoint: nothing commits and SET LOCAL ROLE leaks out of it.
+    conn.rollback()
+    if snoozed:
         logger.info("escalation skipped — alert %s is snoozed", alert_id)
-        conn.rollback()
         return
 
     intent_id  = f"nti_{secrets.token_urlsafe(12)}"
@@ -280,6 +284,16 @@ def _fire_step(conn: psycopg.Connection,
                     """,
                     (tenant_id, dispatch_id, intent_id,
                      f"dispatch:{intent_id}:1"))
+            # Before SET LOCAL ROLE: the invoker role cannot write audit.
+            record_audit_event_sync(
+                conn, tenant_id,
+                action="alerting.escalation.step_fired",
+                actor_kind="worker",
+                actor_id="escalation",
+                subject_type="alert",
+                subject_id=alert_id,
+                detail={"step": step_no, "channel_class": channel},
+            )
             # Advance or complete the escalation
             conn.execute(
                 f"SET LOCAL ROLE {_WORKER_ROLE}")

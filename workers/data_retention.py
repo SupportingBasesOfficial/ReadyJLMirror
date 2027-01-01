@@ -12,6 +12,8 @@ import time
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger("workers.data_retention")
 
 _THROTTLE_SECS = 3600   # re-run per tenant at most once per hour
@@ -66,6 +68,16 @@ def _purge_tenant(conn: psycopg.Connection, tenant_id: str, days: int) -> int:
         )
         total += cur2.rowcount
 
+    if total:
+        record_audit_event_sync(
+            conn, tenant_id,
+            action="data_retention.purge.executed",
+            actor_kind="worker",
+            actor_id="data_retention",
+            subject_type="tenant_data",
+            subject_id=tenant_id,
+            detail={"rows_deleted": total, "retention_days": days},
+        )
     conn.commit()
     return total
 

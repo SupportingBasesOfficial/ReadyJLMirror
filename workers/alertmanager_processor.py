@@ -29,6 +29,8 @@ import json
 import logging
 import secrets
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger("workers.alertmanager_processor")
 
 _BATCH = 100  # max events per tick
@@ -40,6 +42,19 @@ def _alert_id() -> str:
 
 def _tr_id() -> str:
     return f"tr_{secrets.token_urlsafe(12)}"
+
+
+def _audit_alert(conn, tenant_id: str, alert_id: str, action: str,
+                 source_id: str) -> None:
+    record_audit_event_sync(
+        conn, tenant_id,
+        action=action,
+        actor_kind="worker",
+        actor_id="alertmanager_processor",
+        subject_type="alert",
+        subject_id=alert_id,
+        detail={"alertmanager_source_id": str(source_id)},
+    )
 
 
 def _process_event(conn, ev: dict) -> str:
@@ -94,7 +109,7 @@ def _process_event(conn, ev: dict) -> str:
             return "skipped"
 
         new_alert_id = _alert_id()
-        conn.execute(
+        inserted = conn.execute(
             """
             INSERT INTO alerting.alert
                 (tenant_id, alert_id, policy_id, policy_version,
@@ -147,6 +162,9 @@ def _process_event(conn, ev: dict) -> str:
             """,
             (new_alert_id, tenant_id, source_id, fingerprint),
         )
+        if inserted.rowcount == 1:
+            _audit_alert(conn, tenant_id, new_alert_id,
+                         "alerting.alert.opened", source_id)
         conn.commit()
         return "created"
 
@@ -199,6 +217,8 @@ def _process_event(conn, ev: dict) -> str:
         """,
         (alert_id, tenant_id, source_id, fingerprint),
     )
+    _audit_alert(conn, tenant_id, alert_id,
+                 "alerting.alert.resolved", source_id)
     conn.commit()
     return "resolved"
 
@@ -241,7 +261,7 @@ def _process_pending(conn) -> int:
             # transaction, so this GUC applies to all subsequent DML
             # inside _process_event until the commit() there ends it.
             conn.execute(
-                "SET LOCAL jlmirror.tenant_id = %s", (ev["tenant_id"],))
+                "SELECT set_config('jlmirror.tenant_id', %s, true)", (ev["tenant_id"],))
             _process_event(conn, ev)
             total += 1
         except Exception:

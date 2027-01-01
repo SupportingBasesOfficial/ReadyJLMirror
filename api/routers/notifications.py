@@ -455,6 +455,7 @@ async def add_destination(request: Request,
                                     detail="label required")
             raise
         actor = (getattr(request.state, "jlmirror_context", None) or {}).get("principal_id", "unknown")
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, tenant,
             action="notification.destination.created",

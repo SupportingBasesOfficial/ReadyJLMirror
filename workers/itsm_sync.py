@@ -17,6 +17,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from providers import itsm as itsm_adapter
+from shared.audit import record_audit_event_sync
 
 logger = logging.getLogger(__name__)
 
@@ -81,6 +82,17 @@ def _sync_tenant(conn: psycopg.Connection, tenant_id: str,
     if result_state in ("failed", "unknown"):
         _call(conn, "g10_schedule_sync_retry",
               (tenant_id, cand["incident_id"]))
+    with conn.transaction():  # outside _call: its role cannot write audit
+        record_audit_event_sync(
+            conn, tenant_id,
+            action="itsm.sync.completed",
+            actor_kind="worker",
+            actor_id="itsm_sync",
+            subject_type="incident",
+            subject_id=str(cand["incident_id"]),
+            detail={"result_state": result_state,
+                    "provider_ticket_ref": ticket_ref},
+        )
     logger.info("itsm sync %s incident %s -> %s",
                 outbox_id, cand["incident_id"], result_state)
     return 1

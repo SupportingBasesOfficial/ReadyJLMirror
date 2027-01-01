@@ -33,6 +33,7 @@ import os
 import psycopg
 
 from shared import telemetry
+from shared.audit import record_audit_event_sync
 from workers.base import ResilientWorker
 
 logger = logging.getLogger(__name__)
@@ -173,6 +174,16 @@ def _reconcile_terminal(conn: psycopg.Connection) -> int:
             "SELECT monitoring.requeue_sync_operation(%s, %s, %s)",
             (tenant_id, source_id, op_id))
         if cur.fetchone()[0]:
+            record_audit_event_sync(
+                conn, tenant_id,
+                action="monitoring.operation.requeued",
+                actor_kind="worker",
+                actor_id="reconciliation",
+                subject_type="sync_operation",
+                subject_id=str(op_id),
+                detail={"monitoring_source_id": str(source_id),
+                        "responsibility_kind": kind},
+            )
             requeued += 1
             telemetry.correlation_id_var.set(op_id)
             telemetry.tenant_id_var.set(tenant_id)

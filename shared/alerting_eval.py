@@ -19,6 +19,8 @@ import json
 import logging
 import secrets
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger(__name__)
 
 SEVERITY_ORDER = {
@@ -44,6 +46,19 @@ def _content_hash(version: dict) -> str:
         "monitoring_resource_id": version["monitoring_resource_id"],
     }, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _audit_alert(conn, tenant_id: str, alert_id: str, action: str,
+                 policy_id: str) -> None:
+    record_audit_event_sync(
+        conn, tenant_id,
+        action=action,
+        actor_kind="worker",
+        actor_id="alerting_eval",
+        subject_type="alert",
+        subject_id=alert_id,
+        detail={"policy_id": policy_id},
+    )
 
 
 def _notify_alert_created(conn, tenant_id: str, alert_id: str) -> None:
@@ -270,6 +285,8 @@ def evaluate_problem_policies(conn, *, tenant_id: str,
                     (tenant_id, f"dec_{secrets.token_urlsafe(12)}",
                      decision_hash, policy_id, version, problem_id,
                      revision, alert_id))
+                _audit_alert(conn, tenant_id, alert_id,
+                             "alerting.alert.opened", policy_id)
                 _notify_alert_created(conn, tenant_id, alert_id)
                 stats["created"] += 1
             elif not matches and existing is not None:
@@ -333,6 +350,8 @@ def evaluate_problem_policies(conn, *, tenant_id: str,
                                     revision, "resolve"),
                      policy_id, pinned_version, problem_id,
                      revision, alert_id))
+                _audit_alert(conn, tenant_id, alert_id,
+                             "alerting.alert.resolved", policy_id)
                 stats["resolved"] += 1
 
         # Resolve alerts whose problem disappeared from the
@@ -396,5 +415,7 @@ def evaluate_problem_policies(conn, *, tenant_id: str,
                                 subject, revision, "resolve"),
                  policy_id, pinned_version, subject, revision,
                  alert_id))
+            _audit_alert(conn, tenant_id, alert_id,
+                         "alerting.alert.resolved", policy_id)
             stats["resolved"] += 1
     return stats

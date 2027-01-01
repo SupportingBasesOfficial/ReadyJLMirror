@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 import httpx
 import psycopg
 
+from shared.audit import record_audit_event_sync
 from shared.smtp_crypto import decrypt_password
 
 logger = logging.getLogger("workers.synthetic_checker")
@@ -168,6 +169,19 @@ def _send_alert_email(smtp: dict, recipients: list[str],
         srv.sendmail(from_addr, recipients, msg.as_string())
 
 
+def _audit_alert(conn: psycopg.Connection, tenant_id: str, alert_id: str,
+                 action: str, check_id: str) -> None:
+    record_audit_event_sync(
+        conn, tenant_id,
+        action=action,
+        actor_kind="worker",
+        actor_id="synthetic_checker",
+        subject_type="alert",
+        subject_id=alert_id,
+        detail={"check_id": str(check_id)},
+    )
+
+
 def _open_alert(conn: psycopg.Connection,
                 tenant_id: str, check_id: str, check_name: str,
                 url: str, consecutive_failures: int,
@@ -183,8 +197,8 @@ def _open_alert(conn: psycopg.Connection,
         "error":      error,
         "source_kind": "synthetic_check",
     })
-    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
-    conn.execute(
+    conn.execute("SELECT set_config('jlmirror.tenant_id', %s, true)", (tenant_id,))
+    inserted = conn.execute(
         """
         INSERT INTO alerting.alert
             (tenant_id, alert_id, policy_id, policy_version,
@@ -224,6 +238,9 @@ def _open_alert(conn: psycopg.Connection,
         (tenant_id, f"tr_{secrets.token_urlsafe(12)}", alert_id,
          check_id, summary),
     )
+    if inserted.rowcount == 1:
+        _audit_alert(conn, tenant_id, alert_id,
+                     "alerting.alert.opened", check_id)
     return alert_id
 
 
@@ -239,8 +256,8 @@ def _resolve_alert(conn: psycopg.Connection,
         "recovery_ms": response_ms,
         "source_kind": "synthetic_check",
     })
-    conn.execute("SET LOCAL jlmirror.tenant_id = %s", (tenant_id,))
-    conn.execute(
+    conn.execute("SELECT set_config('jlmirror.tenant_id', %s, true)", (tenant_id,))
+    updated = conn.execute(
         """
         UPDATE alerting.alert
            SET lifecycle_state = 'resolved',
@@ -267,6 +284,9 @@ def _resolve_alert(conn: psycopg.Connection,
         (tenant_id, f"tr_{secrets.token_urlsafe(12)}", alert_id,
          check_id, summary),
     )
+    if updated.rowcount == 1:
+        _audit_alert(conn, tenant_id, alert_id,
+                     "alerting.alert.resolved", check_id)
 
 
 def _process_pending(conn: psycopg.Connection) -> int:

@@ -76,6 +76,18 @@ class SessionRetireRequest(BaseModel):
     session_handle: str = Field(..., max_length=255)
 
 
+def _retire_dev_session(handle: BrowserSessionHandle) -> bool:
+    """/auth/session/issue (development only) keeps sessions in memory."""
+    if not settings.is_development:
+        return False
+    try:
+        retire_browser_session(
+            authority=session_store, handle=handle, now=utcnow())
+    except AdmissionDenied:
+        return False
+    return True
+
+
 @router.post("/auth/session/retire", status_code=status.HTTP_204_NO_CONTENT, response_model=None)
 async def retire_session(body: SessionRetireRequest) -> None:
     """Retire a browser session by handle.
@@ -96,7 +108,7 @@ async def retire_session(body: SessionRetireRequest) -> None:
                 (handle.digest,),
             )
             await conn.commit()
-            if cur.rowcount == 0:
+            if cur.rowcount == 0 and not _retire_dev_session(handle):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="session not found or already retired",

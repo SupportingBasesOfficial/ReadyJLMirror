@@ -1247,6 +1247,7 @@ async def provision_user(request: Request, body: UserProvision,
             (membership_id, body.tenant_id, user_id, body.role))
         membership_id = (await cur.fetchone())[0]
 
+        await conn.execute("RESET ROLE")
         await record_audit_event(
             conn, "platform",
             action="platform.user.provisioned",

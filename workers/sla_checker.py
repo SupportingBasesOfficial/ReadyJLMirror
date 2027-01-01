@@ -16,7 +16,22 @@ import secrets
 
 import psycopg
 
+from shared.audit import record_audit_event_sync
+
 logger = logging.getLogger(__name__)
+
+
+def _audit_breach(conn: psycopg.Connection, tenant_id: str, breach_id: str,
+                  alert_id: str, breach_type: str) -> None:
+    record_audit_event_sync(
+        conn, tenant_id,
+        action="sla.breach.recorded",
+        actor_kind="worker",
+        actor_id="sla_checker",
+        subject_type="sla_breach",
+        subject_id=breach_id,
+        detail={"alert_id": str(alert_id), "breach_type": breach_type},
+    )
 
 
 def _process_pending(conn: psycopg.Connection) -> int:
@@ -61,6 +76,7 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     "WHERE tracker_id=%s AND response_breached=false",
                     (tracker_id,),
                 )
+                _audit_breach(conn, tenant_id, breach_id, alert_id, "response")
                 conn.commit()
                 breaches += 1
                 logger.warning(
@@ -100,6 +116,7 @@ def _process_pending(conn: psycopg.Connection) -> int:
                     "WHERE tracker_id=%s AND resolve_breached=false",
                     (tracker_id,),
                 )
+                _audit_breach(conn, tenant_id, breach_id, alert_id, "resolve")
                 conn.commit()
                 breaches += 1
                 logger.warning(

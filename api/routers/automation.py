@@ -10,8 +10,6 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-logger = logging.getLogger(__name__)
-
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -22,6 +20,8 @@ from shared.audit import record_audit_event
 from shared.db import db_connection, db_tenant_connection
 from shared.ssh_crypto import encrypt_key
 from shared.ssrf import validate_outbound_url_async
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/automation", tags=["automation"])
 

@@ -107,12 +107,16 @@ def test_process_pending_purges_due_tenant():
     auto_cur.rowcount = 3
 
     conn = MagicMock()
-    conn.execute.side_effect = [map_cur, audit_cur]
+    conn.execute.side_effect = [map_cur, audit_cur, MagicMock()]
     conn.cursor.return_value = auto_cur
 
     result = _process_pending(conn)
 
     assert result == 10  # 7 audit + 3 automation
+    sql, params = conn.execute.call_args_list[-1].args
+    assert "INSERT INTO audit.audit_event" in sql
+    assert params[0] == tid
+    assert "data_retention.purge.executed" in params
     conn.commit.assert_called()
     assert tid in data_retention._last_run
 
@@ -150,6 +154,7 @@ def test_process_pending_isolates_per_tenant_failure():
         map_cur,                        # _get_retention_map
         Exception("simulated failure"), # _purge_tenant tid_a audit call
         audit_cur_ok,                   # _purge_tenant tid_b audit call
+        MagicMock(),                    # tid_b audit event insert
     ]
 
     auto_cur = MagicMock()
